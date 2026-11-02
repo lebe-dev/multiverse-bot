@@ -19,6 +19,7 @@ import (
 	utls "github.com/refraction-networking/utls"
 
 	"gitlab.com/tiny-services/multiverse-bot/internal/adapter/threadsurl"
+	"gitlab.com/tiny-services/multiverse-bot/internal/domain"
 )
 
 // video represents an extracted video with its metadata.
@@ -91,7 +92,7 @@ func newClient(userAgent string) *client {
 func (c *client) extract(ctx context.Context, postURL string) ([]video, error) {
 	postURL, err := threadsurl.Resolve(ctx, c.pageClient, c.userAgent, postURL)
 	if err != nil {
-		return nil, fmt.Errorf("threads: invalid URL: %w", err)
+		return nil, fmt.Errorf("threads: resolve URL: %w", err)
 	}
 
 	// Primary: parse SSR data from the main page.
@@ -112,7 +113,7 @@ func (c *client) extract(ctx context.Context, postURL string) ([]video, error) {
 	if embedErr != nil {
 		return nil, fmt.Errorf("threads: embed extraction failed: %w", embedErr)
 	}
-	return nil, fmt.Errorf("threads: no video found in post")
+	return nil, fmt.Errorf("%w: threads post has no video", domain.ErrNoMedia)
 }
 
 func (c *client) extractFromMainPage(ctx context.Context, postURL string) ([]video, error) {
@@ -292,7 +293,7 @@ func extractVideosFromPost(post ssrPost) ([]video, error) {
 	case 2:
 		videoURL := bestVideoURL(post.VideoVersions)
 		if videoURL == "" {
-			return nil, fmt.Errorf("video post has no video_versions")
+			return nil, fmt.Errorf("%w: video post has no video_versions", domain.ErrNoMedia)
 		}
 		return []video{{URL: videoURL, Caption: captionText, Author: author}}, nil
 
@@ -308,7 +309,7 @@ func extractVideosFromPost(post ssrPost) ([]video, error) {
 			}
 		}
 		if len(videos) == 0 {
-			return nil, fmt.Errorf("carousel post has no video items")
+			return nil, fmt.Errorf("%w: carousel post has no video items", domain.ErrNoMedia)
 		}
 		return videos, nil
 
@@ -316,7 +317,7 @@ func extractVideosFromPost(post ssrPost) ([]video, error) {
 		if len(post.VideoVersions) > 0 {
 			return []video{{URL: bestVideoURL(post.VideoVersions), Caption: captionText, Author: author}}, nil
 		}
-		return nil, fmt.Errorf("post media_type %d has no video", post.MediaType)
+		return nil, fmt.Errorf("%w: post media_type %d has no video", domain.ErrNoMedia, post.MediaType)
 	}
 }
 

@@ -1,7 +1,10 @@
 package threads
 
 import (
+	"errors"
 	"testing"
+
+	"gitlab.com/tiny-services/multiverse-bot/internal/domain"
 )
 
 func TestParseSSRData(t *testing.T) {
@@ -11,6 +14,7 @@ func TestParseSSRData(t *testing.T) {
 		wantCount int
 		wantURL   string
 		wantErr   bool
+		wantIs    error
 	}{
 		{
 			name: "single video post",
@@ -33,6 +37,13 @@ func TestParseSSRData(t *testing.T) {
 			name:    "photo post",
 			html:    `<html>BarcelonaPostPage "edges":[{"node":{"thread_items":[{"post":{"code":"IMG","media_type":1,"caption":{"text":"photo"},"user":{"username":"alice"}}}]}}]</html>`,
 			wantErr: true,
+			wantIs:  domain.ErrNoMedia,
+		},
+		{
+			name:    "carousel without videos",
+			html:    `<html>BarcelonaPostPage "edges":[{"node":{"thread_items":[{"post":{"code":"CAR","media_type":8,"carousel_media":[{"media_type":1},{"media_type":1}]}}]}}]</html>`,
+			wantErr: true,
+			wantIs:  domain.ErrNoMedia,
 		},
 	}
 
@@ -42,6 +53,9 @@ func TestParseSSRData(t *testing.T) {
 			if tt.wantErr {
 				if err == nil {
 					t.Fatal("expected error")
+				}
+				if tt.wantIs != nil && !errors.Is(err, tt.wantIs) {
+					t.Errorf("error %v does not match %v", err, tt.wantIs)
 				}
 				return
 			}

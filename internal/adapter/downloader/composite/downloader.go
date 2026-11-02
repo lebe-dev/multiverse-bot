@@ -36,7 +36,7 @@ func (d *Downloader) DownloadMedia(ctx context.Context, url string, platform dom
 		}
 		if !errors.Is(err, domain.ErrNotImplemented) {
 			d.log.Warn("media download failed, trying next", "error", err, "backend", backendName)
-			lastErr = err
+			lastErr = fmt.Errorf("%s: %w", backendName, err)
 			continue
 		}
 
@@ -56,7 +56,7 @@ func (d *Downloader) DownloadMedia(ctx context.Context, url string, platform dom
 			}, nil
 		}
 		d.log.Warn("downloader failed, trying next", "error", err, "backend", backendName)
-		lastErr = err
+		lastErr = fmt.Errorf("%s: %w", backendName, err)
 	}
 	if lastErr != nil {
 		return nil, lastErr
@@ -81,7 +81,7 @@ func (d *Downloader) Download(ctx context.Context, url string, platform domain.P
 			"error", err,
 			"backend", backendName,
 		)
-		lastErr = err
+		lastErr = fmt.Errorf("%s: %w", backendName, err)
 	}
 	if lastErr != nil {
 		return nil, lastErr

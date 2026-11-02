@@ -971,21 +971,58 @@ func (b *Bot) handleError(c tele.Context, url string, err error) error {
 	case errors.Is(err, domain.ErrVideoTooLarge):
 		b.log.Warn("video too large", "user", user, "user_id", userID, "url", url, "platform", platform)
 		return c.Send("Видео слишком большое.")
+	}
+
+	// Failures caused by the content itself are expected: log them as warnings
+	// so they do not reach error reporting, and tell the user what happened.
+	if failure, ok := expectedFailureFor(err); ok {
+		b.log.Warn(failure.logMsg, "user", user, "user_id", userID, "url", url, "platform", platform, "error", err)
+		return c.Send(withDebug(failure.reply, err, showDebug), &tele.SendOptions{ParseMode: tele.ModeHTML})
+	}
+
+	switch {
 	case errors.Is(err, domain.ErrDownloadFailed):
 		b.log.Error("download failed", "user", user, "user_id", userID, "url", url, "platform", platform, "error", err)
-		msg := "Ошибка загрузки. Видео может быть закрыто, приватным или ссылка повреждена."
-		if showDebug {
-			msg += fmt.Sprintf("\n\n<code>%v</code>", escapeHTML(err.Error()))
-		}
-		return c.Send(msg, &tele.SendOptions{ParseMode: tele.ModeHTML})
+		msg := "Не удалось скачать медиа. Попробуйте позже или пришлите другую ссылку."
+		return c.Send(withDebug(msg, err, showDebug), &tele.SendOptions{ParseMode: tele.ModeHTML})
 	default:
 		b.log.Error("unexpected error", "user", user, "user_id", userID, "url", url, "platform", platform, "error", err)
 		msg := "Что-то пошло не так. Попробуйте ещё раз."
-		if showDebug {
-			msg += fmt.Sprintf("\n\n<code>%v</code>", escapeHTML(err.Error()))
-		}
-		return c.Send(msg, &tele.SendOptions{ParseMode: tele.ModeHTML})
+		return c.Send(withDebug(msg, err, showDebug), &tele.SendOptions{ParseMode: tele.ModeHTML})
 	}
+}
+
+// expectedFailure is a download failure caused by the content, not by the bot.
+type expectedFailure struct {
+	logMsg string
+	reply  string
+}
+
+// expectedFailureFor reports whether err means the content cannot be
+// downloaded by anyone (private, deleted, nothing to download).
+func expectedFailureFor(err error) (expectedFailure, bool) {
+	switch {
+	case errors.Is(err, domain.ErrContentUnavailable):
+		return expectedFailure{
+			logMsg: "content unavailable",
+			reply:  "Пост недоступен: он удалён, приватный или виден только после входа.",
+		}, true
+	case errors.Is(err, domain.ErrNoMedia):
+		return expectedFailure{
+			logMsg: "no media in post",
+			reply:  "В этом посте нет видео для скачивания.",
+		}, true
+	default:
+		return expectedFailure{}, false
+	}
+}
+
+// withDebug appends the raw error to msg for admins in debug mode.
+func withDebug(msg string, err error, showDebug bool) string {
+	if !showDebug {
+		return msg
+	}
+	return msg + fmt.Sprintf("\n\n<code>%v</code>", escapeHTML(err.Error()))
 }
 
 // ── /admin command (replaces /config + /cookies) ──────────────────────────────

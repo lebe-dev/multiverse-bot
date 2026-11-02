@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"gitlab.com/tiny-services/multiverse-bot/internal/domain"
 )
 
 func TestCanonical(t *testing.T) {
@@ -304,3 +306,9 @@ func (f *fakeThreads) RoundTrip(req *http.Request) (*http.Response, error) {
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestErrPostUnavailableIsContentUnavailable(t *testing.T) {
+	if !errors.Is(ErrPostUnavailable, domain.ErrContentUnavailable) {
+		t.Fatal("ErrPostUnavailable must match domain.ErrContentUnavailable")
+	}
+}

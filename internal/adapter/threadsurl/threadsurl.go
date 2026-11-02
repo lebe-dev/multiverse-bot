@@ -29,6 +29,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"gitlab.com/tiny-services/multiverse-bot/internal/domain"
 )
 
 // shortcodeAlphabet is the base64url alphabet Meta uses to encode media ids.
@@ -49,7 +51,7 @@ var (
 	ErrNeedsRedirect = errors.New("threads: URL requires redirect resolution")
 	// ErrPostUnavailable means Threads answered with its error page: the post
 	// is deleted, private, or viewable only to logged-in users.
-	ErrPostUnavailable = errors.New("threads: post is unavailable (deleted, private, or requires login)")
+	ErrPostUnavailable = fmt.Errorf("%w: threads post is deleted, private, or requires login", domain.ErrContentUnavailable)
 )
 
 // Canonical rewrites a Threads URL to canonical form without touching the

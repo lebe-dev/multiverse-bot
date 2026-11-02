@@ -34,10 +34,10 @@ func (d *Downloader) Download(ctx context.Context, url string) (*domain.Video, e
 	d.log.Debug("extracting threads video", "url", url)
 	videos, err := d.client.extract(ctx, url)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", domain.ErrDownloadFailed, err)
+		return nil, dlutil.Failure(err)
 	}
 	if len(videos) == 0 {
-		return nil, fmt.Errorf("%w: no video found", domain.ErrDownloadFailed)
+		return nil, fmt.Errorf("%w: threads returned an empty video list", domain.ErrNoMedia)
 	}
 	d.log.Debug("threads extracted videos", "count", len(videos))
 

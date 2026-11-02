@@ -6,6 +6,12 @@ var (
 	ErrUnsupportedPlatform = errors.New("unsupported platform")
 	ErrVideoTooLarge       = errors.New("video is too large")
 	ErrDownloadFailed      = errors.New("download failed")
+	// ErrContentUnavailable means the source refused to show the content:
+	// it is deleted, private, or visible only to logged-in users.
+	ErrContentUnavailable = errors.New("content unavailable")
+	// ErrNoMedia means the content exists but has nothing to download,
+	// for example a text-only or photo-only post.
+	ErrNoMedia = errors.New("no downloadable media")
 	ErrUnauthorized        = errors.New("user not authorized")
 	ErrNotImplemented      = errors.New("not implemented")
 

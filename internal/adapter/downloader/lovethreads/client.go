@@ -13,14 +13,19 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"gitlab.com/tiny-services/multiverse-bot/internal/domain"
 )
 
 const apiURL = "https://lovethreads.net/api/ajaxSearch"
 
 // apiResponse represents the JSON response from lovethreads.net.
+// Failures are reported with status "ok", no data, and a human-readable
+// HTML message in Mess (e.g. "Error: Post is private. ...").
 type apiResponse struct {
 	Status string `json:"status"`
 	Data   string `json:"data"`
+	Mess   string `json:"mess"`
 }
 
 type client struct {
@@ -63,16 +68,59 @@ func (c *client) extractVideoURLs(ctx context.Context, postURL string) ([]string
 		return nil, fmt.Errorf("read response: %w", err)
 	}
 
+	return parseResponse(data)
+}
+
+// parseResponse turns a lovethreads.net API answer into video URLs, or into an
+// error that carries the service's own explanation of what went wrong.
+func parseResponse(data []byte) ([]string, error) {
 	var apiResp apiResponse
 	if err := json.Unmarshal(data, &apiResp); err != nil {
-		return nil, fmt.Errorf("parse response JSON: %w", err)
+		return nil, fmt.Errorf("parse lovethreads.net response: %w (body starts with %q)", err, truncate(string(data), 200))
 	}
 
+	message := stripTags(apiResp.Mess)
 	if apiResp.Status != "ok" {
-		return nil, fmt.Errorf("lovethreads.net status: %s", apiResp.Status)
+		return nil, fmt.Errorf("lovethreads.net status %s: %s", apiResp.Status, message)
 	}
 
-	return parseVideoURLs(apiResp.Data), nil
+	if strings.TrimSpace(apiResp.Data) == "" {
+		if message == "" {
+			return nil, fmt.Errorf("lovethreads.net returned an empty response")
+		}
+		if strings.Contains(strings.ToLower(message), "private") {
+			return nil, fmt.Errorf("%w: lovethreads.net: %s", domain.ErrContentUnavailable, message)
+		}
+		return nil, fmt.Errorf("lovethreads.net: %s", message)
+	}
+
+	urls := parseVideoURLs(apiResp.Data)
+	if len(urls) > 0 {
+		return urls, nil
+	}
+	if hasImages(apiResp.Data) {
+		return nil, fmt.Errorf("%w: post contains only images", domain.ErrNoMedia)
+	}
+	return nil, fmt.Errorf("no video links in lovethreads.net response (markup may have changed): %q", truncate(apiResp.Data, 200))
+}
+
+var tagRe = regexp.MustCompile(`<[^>]*>`)
+
+// stripTags removes HTML markup and collapses whitespace in a service message.
+func stripTags(s string) string {
+	return strings.Join(strings.Fields(tagRe.ReplaceAllString(s, "")), " ")
+}
+
+// hasImages reports whether the response HTML offers photo downloads.
+func hasImages(html string) bool {
+	return strings.Contains(html, "icon-dlimage") || strings.Contains(html, "photo-option")
+}
+
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + "…"
 }
 
 // downloadVideo streams the video content from the given URL to w.

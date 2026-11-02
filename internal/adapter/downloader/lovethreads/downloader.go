@@ -36,16 +36,16 @@ func (d *Downloader) Download(ctx context.Context, url string) (*domain.Video, e
 	// URL has to be canonicalized (and possibly redirect-resolved) first.
 	postURL, err := threadsurl.Resolve(ctx, d.client.httpClient, "", url)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", domain.ErrDownloadFailed, err)
+		return nil, dlutil.Failure(fmt.Errorf("resolve threads URL: %w", err))
 	}
 
 	d.log.Debug("extracting lovethreads video", "url", postURL)
 	urls, err := d.client.extractVideoURLs(ctx, postURL)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", domain.ErrDownloadFailed, err)
+		return nil, dlutil.Failure(fmt.Errorf("extract video from %s: %w", postURL, err))
 	}
 	if len(urls) == 0 {
-		return nil, fmt.Errorf("%w: no video found", domain.ErrDownloadFailed)
+		return nil, fmt.Errorf("%w: lovethreads.net returned no video for %s", domain.ErrNoMedia, postURL)
 	}
 	d.log.Debug("lovethreads extracted video URLs", "count", len(urls))
 
