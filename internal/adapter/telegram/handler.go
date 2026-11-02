@@ -28,6 +28,9 @@ const (
 )
 
 func (b *Bot) RegisterHandlers(allowedUsers []string) {
+	// Registered first so it also covers panics in the other middleware.
+	b.bot.Use(recoverMiddleware(b.log))
+
 	if len(allowedUsers) > 0 {
 		allowed := make(map[string]bool, len(allowedUsers))
 		for _, u := range allowedUsers {
@@ -869,7 +872,7 @@ func (b *Bot) callbackDriveConnect(c tele.Context) error {
 	userID := c.Sender().ID
 	msg := c.Message()
 
-	go func() {
+	goSafe(b.log, "drive auth polling", func() {
 		pollCtx, pollCancel := context.WithDeadline(context.Background(), info.Expiry)
 		defer pollCancel()
 
@@ -882,7 +885,7 @@ func (b *Bot) callbackDriveConnect(c tele.Context) error {
 		}
 		b.log.Info("drive connected", "user_id", userID)
 		_, _ = b.bot.Edit(msg, "✅ Google Drive подключён!\n\nТеперь /save будет сохранять видео в ваш личный Drive.", driveDisconnectKeyboard())
-	}()
+	})
 
 	return nil
 }

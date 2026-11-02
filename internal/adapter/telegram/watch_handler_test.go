@@ -2,6 +2,7 @@ package telegram
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"gitlab.com/tiny-services/multiverse-bot/internal/domain"
@@ -37,6 +38,8 @@ func TestFriendlyDownloadError(t *testing.T) {
 	}{
 		{"video too large", domain.ErrVideoTooLarge, "слишком большое"},
 		{"unsupported platform", domain.ErrUnsupportedPlatform, "неподдерживаемая"},
+		{"content unavailable", fmt.Errorf("x: %w", domain.ErrContentUnavailable), "пост недоступен"},
+		{"no media", fmt.Errorf("x: %w", domain.ErrNoMedia), "нет видео"},
 		{"generic error", errors.New("timeout"), "попробуйте позже"},
 	}
 	for _, tt := range tests {

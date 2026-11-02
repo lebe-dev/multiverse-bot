@@ -72,6 +72,11 @@ func (h *SlogHandler) capture(ctx context.Context, r slog.Record) {
 	if hub == nil {
 		hub = sentry.CurrentHub()
 	}
+	// Records arrive from many goroutines at once. WithScope pushes onto the
+	// hub's shared scope stack, so on a shared hub one event can pick up the
+	// user, tags, and fingerprint of a parallel request. A clone gives this
+	// event its own stack.
+	hub = hub.Clone()
 
 	var capturedErr error
 	logCtx := sentry.Context{}

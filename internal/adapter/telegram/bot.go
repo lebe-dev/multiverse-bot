@@ -46,8 +46,9 @@ type Bot struct {
 
 func New(token string, service *usecase.VideoService, log *slog.Logger) (*Bot, error) {
 	b, err := tele.NewBot(tele.Settings{
-		Token:  token,
-		Poller: &tele.LongPoller{Timeout: 10 * time.Second},
+		Token:   token,
+		Poller:  &tele.LongPoller{Timeout: 10 * time.Second},
+		OnError: handlerErrorLogger(log),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("creating bot: %w", err)

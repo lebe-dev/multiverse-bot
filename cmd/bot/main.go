@@ -68,6 +68,14 @@ func main() {
 	}
 	log := slog.New(logHandler)
 
+	// fatal logs the error and exits. os.Exit skips deferred calls, so the
+	// Sentry buffer is flushed explicitly or the event would be lost.
+	fatal := func(msg string, args ...any) {
+		log.Error(msg, args...)
+		flushSentry()
+		os.Exit(1)
+	}
+
 	log.Info("starting multiverse-bot",
 		"version", Version,
 		"build", Build,
@@ -87,16 +95,14 @@ func main() {
 	// ── Database ──────────────────────────────────────────────────────────────
 	store, err := sqlite.New(cfg.SQLitePath)
 	if err != nil {
-		log.Error("failed to open sqlite", "error", err)
-		os.Exit(1)
+		fatal("failed to open sqlite", "error", err)
 	}
 	defer func() { _ = store.Close() }()
 
 	// ── Cookie Manager ────────────────────────────────────────────────────────
 	cookieMgr := cookies.NewManager(store)
 	if err := cookieMgr.Materialize(context.Background()); err != nil {
-		log.Error("failed to materialize cookies", "error", err)
-		os.Exit(1)
+		fatal("failed to materialize cookies", "error", err)
 	}
 	defer cookieMgr.Cleanup()
 
@@ -148,8 +154,7 @@ func main() {
 	// ── Bot ───────────────────────────────────────────────────────────────────
 	bot, err := telegram.New(cfg.TelegramToken, svc, log)
 	if err != nil {
-		log.Error("failed to create bot", "error", err)
-		os.Exit(1)
+		fatal("failed to create bot", "error", err)
 	}
 
 	// ── Bot configuration ─────────────────────────────────────────────────────

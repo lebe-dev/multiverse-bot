@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"reflect"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -163,5 +164,51 @@ func TestSlogHandler_WithAttrs(t *testing.T) {
 	}
 	if logCtx := events[0].Contexts["log"]; logCtx["component"] != "watcher" {
 		t.Errorf("expected component attr from With(), got %+v", logCtx)
+	}
+}
+
+// Concurrent error logs must not share a scope: each event has to carry the
+// user and tags of its own log record, never those of a parallel request.
+func TestSlogHandler_ConcurrentCapturesKeepTheirOwnScope(t *testing.T) {
+	log, ctx, transport := newTestLogger(t)
+
+	const workers = 500
+	var wg sync.WaitGroup
+	for i := range workers {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			id := strconv.Itoa(i)
+			log.ErrorContext(ctx, "download failed",
+				"error", errors.New("boom"),
+				"platform", "p"+id,
+				"user_id", id,
+			)
+		}(i)
+	}
+	wg.Wait()
+
+	events := transport.captured()
+	if len(events) != workers {
+		t.Fatalf("expected %d events, got %d", workers, len(events))
+	}
+	for _, e := range events {
+		if want := "p" + e.User.ID; e.Tags["platform"] != want {
+			t.Errorf("event for user %q has platform tag %q, want %q", e.User.ID, e.Tags["platform"], want)
+		}
+	}
+}
+
+func TestSlogHandler_StackAttrIsKeptInContext(t *testing.T) {
+	log, ctx, transport := newTestLogger(t)
+
+	log.ErrorContext(ctx, "handler panicked", "error", errors.New("panic: boom"), "stack", "goroutine 1 [running]")
+
+	events := transport.captured()
+	if len(events) != 1 {
+		t.Fatalf("expected 1 event, got %d", len(events))
+	}
+	if got := events[0].Contexts["log"]["stack"]; got != "goroutine 1 [running]" {
+		t.Errorf("stack in log context = %v", got)
 	}
 }

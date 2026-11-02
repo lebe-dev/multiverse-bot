@@ -114,7 +114,7 @@ func (b *Bot) handleStoryDownloadCallback(c tele.Context, username, storyID stri
 	)
 	_ = c.Respond(&tele.CallbackResponse{Text: "⏳ Загружаю сторис..."})
 
-	go func() {
+	goSafe(b.log, "instagram story download", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), downloadTimeout)
 		defer cancel()
 
@@ -167,7 +167,7 @@ func (b *Bot) handleStoryDownloadCallback(c tele.Context, username, storyID stri
 		if sendErr != nil {
 			b.log.Error("failed to send story from callback", "error", sendErr)
 		}
-	}()
+	})
 
 	return nil
 }

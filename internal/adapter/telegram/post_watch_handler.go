@@ -142,7 +142,7 @@ func (b *Bot) handleInstagramPostDownloadCallback(c tele.Context, postID string)
 	)
 	_ = c.Respond(&tele.CallbackResponse{Text: "⏳ Загружаю пост..."})
 
-	go func() {
+	goSafe(b.log, "instagram post download", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), downloadTimeout)
 		defer cancel()
 
@@ -170,7 +170,7 @@ func (b *Bot) handleInstagramPostDownloadCallback(c tele.Context, postID string)
 		if sendErr := b.sendVideo(client, c, video.FilePath, caption); sendErr != nil {
 			b.log.Error("failed to send video from ig post callback", "error", sendErr)
 		}
-	}()
+	})
 
 	return nil
 }

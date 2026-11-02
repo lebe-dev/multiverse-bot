@@ -11,9 +11,9 @@ var (
 	ErrContentUnavailable = errors.New("content unavailable")
 	// ErrNoMedia means the content exists but has nothing to download,
 	// for example a text-only or photo-only post.
-	ErrNoMedia = errors.New("no downloadable media")
-	ErrUnauthorized        = errors.New("user not authorized")
-	ErrNotImplemented      = errors.New("not implemented")
+	ErrNoMedia        = errors.New("no downloadable media")
+	ErrUnauthorized   = errors.New("user not authorized")
+	ErrNotImplemented = errors.New("not implemented")
 
 	ErrAlreadySubscribed = errors.New("already subscribed")
 	ErrNotSubscribed     = errors.New("not subscribed")

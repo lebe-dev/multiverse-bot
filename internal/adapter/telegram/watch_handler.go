@@ -174,7 +174,7 @@ func (b *Bot) handleDownloadCallback(c tele.Context, videoID string) error {
 	)
 	_ = c.Respond(&tele.CallbackResponse{Text: "⏳ Загружаю видео..."})
 
-	go func() {
+	goSafe(b.log, "youtube video download", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), downloadTimeout)
 		defer cancel()
 
@@ -202,7 +202,7 @@ func (b *Bot) handleDownloadCallback(c tele.Context, videoID string) error {
 		if sendErr := b.sendVideo(client, c, video.FilePath, caption); sendErr != nil {
 			b.log.Error("failed to send video from callback", "error", sendErr)
 		}
-	}()
+	})
 
 	return nil
 }
@@ -248,6 +248,10 @@ func friendlyDownloadError(err error) string {
 		return "видео слишком большое (>50MB)"
 	case errors.Is(err, domain.ErrUnsupportedPlatform):
 		return "неподдерживаемая платформа"
+	case errors.Is(err, domain.ErrContentUnavailable):
+		return "пост недоступен (удалён, приватный или только для вошедших)"
+	case errors.Is(err, domain.ErrNoMedia):
+		return "в посте нет видео"
 	default:
 		return "попробуйте позже"
 	}
