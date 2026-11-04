@@ -21,6 +21,7 @@ import (
 	"gitlab.com/tiny-services/multiverse-bot/internal/adapter/downloader/lovethreads"
 	"gitlab.com/tiny-services/multiverse-bot/internal/adapter/downloader/savevids"
 	"gitlab.com/tiny-services/multiverse-bot/internal/adapter/downloader/threads"
+	"gitlab.com/tiny-services/multiverse-bot/internal/adapter/downloader/threadsandroid"
 	ytdlpdl "gitlab.com/tiny-services/multiverse-bot/internal/adapter/downloader/ytdlp"
 	"gitlab.com/tiny-services/multiverse-bot/internal/adapter/gdrive"
 	"gitlab.com/tiny-services/multiverse-bot/internal/adapter/observability"
@@ -123,13 +124,21 @@ func main() {
 	ytdlpDownloader := ytdlpdl.New(cfg.YtdlpPath, ytdlpCookiePath, log)
 	cobaltDownloader := cobalt.New(cfg.CobaltAPIURL, log)
 
-	var threadsDownloader domain.Downloader
+	var threadsDownloaders []domain.Downloader
 	switch cfg.ThreadsEngine {
 	case "lovethreads":
-		threadsDownloader = lovethreads.New(log)
+		threadsDownloaders = []domain.Downloader{lovethreads.New(log)}
 		log.Info("threads engine: lovethreads")
+	case "android":
+		// The direct scraper is the fallback when the session is missing or rejected.
+		threadsCookiePath := func() string { return cookieMgr.CookieFilePath("threads") }
+		threadsDownloaders = []domain.Downloader{
+			threadsandroid.New(threadsCookiePath, log),
+			threads.New(cfg.BrowserUserAgent, log),
+		}
+		log.Info("threads engine: android (falls back to direct)")
 	default:
-		threadsDownloader = threads.New(cfg.BrowserUserAgent, log)
+		threadsDownloaders = []domain.Downloader{threads.New(cfg.BrowserUserAgent, log)}
 		log.Info("threads engine: default (direct)")
 	}
 
@@ -142,7 +151,7 @@ func main() {
 		log.Info("youtube engine: yt-dlp")
 	}
 
-	backends := []domain.Downloader{threadsDownloader, giphy.New(log)}
+	backends := append(threadsDownloaders, giphy.New(log))
 	if youtubeDownloader != nil {
 		backends = append(backends, youtubeDownloader)
 	}

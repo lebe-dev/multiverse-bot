@@ -252,3 +252,74 @@ func shortcodeFromMediaID(mediaID string) (string, bool) {
 	}
 	return string(code), true
 }
+
+// mediaIDCodeLen is how many leading shortcode characters encode the media id.
+// Codes of private posts carry an extra suffix that is not part of the id.
+const mediaIDCodeLen = 11
+
+// MediaIDFromShortcode decodes a Threads/Instagram shortcode back into the
+// numeric media id it encodes.
+func MediaIDFromShortcode(code string) (string, bool) {
+	if len(code) > mediaIDCodeLen {
+		code = code[:mediaIDCodeLen]
+	}
+	if code == "" {
+		return "", false
+	}
+
+	base := big.NewInt(int64(len(shortcodeAlphabet)))
+	n := new(big.Int)
+	for _, r := range code {
+		digit := strings.IndexRune(shortcodeAlphabet, r)
+		if digit < 0 {
+			return "", false
+		}
+		n.Mul(n, base)
+		n.Add(n, big.NewInt(int64(digit)))
+	}
+	if n.Sign() <= 0 {
+		return "", false
+	}
+	return n.String(), true
+}
+
+// Shortcode extracts the post shortcode from a /t/CODE or /@user/post/CODE URL.
+func Shortcode(rawURL string) (string, bool) {
+	canonical, err := Canonical(rawURL)
+	if err != nil {
+		return "", false
+	}
+	parsed, err := url.Parse(canonical)
+	if err != nil {
+		return "", false
+	}
+	path := strings.TrimRight(parsed.Path, "/")
+	code := path[strings.LastIndex(path, "/")+1:]
+	if code == "" {
+		return "", false
+	}
+	return code, true
+}
+
+// ShareCode extracts the opaque token from a /share/CODE link.
+func ShareCode(rawURL string) (string, bool) {
+	rawURL = strings.TrimSpace(rawURL)
+	if !strings.Contains(rawURL, "://") {
+		rawURL = "https://" + rawURL
+	}
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		return "", false
+	}
+	code, ok := strings.CutPrefix(strings.TrimRight(parsed.Path, "/"), "/share/")
+	if !ok || code == "" || strings.Contains(code, "/") {
+		return "", false
+	}
+	return code, true
+}
+
+// IsMediaID reports whether s looks like a numeric media id.
+func IsMediaID(s string) bool {
+	n, ok := new(big.Int).SetString(s, 10)
+	return ok && n.Sign() > 0
+}

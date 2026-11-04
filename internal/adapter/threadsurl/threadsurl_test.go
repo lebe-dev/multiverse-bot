@@ -312,3 +312,71 @@ func TestErrPostUnavailableIsContentUnavailable(t *testing.T) {
 		t.Fatal("ErrPostUnavailable must match domain.ErrContentUnavailable")
 	}
 }
+
+func TestMediaIDFromShortcode(t *testing.T) {
+	tests := []struct {
+		code string
+		want string
+		ok   bool
+	}{
+		{code: "DbiawtjDKPP", want: "3954841119435301839", ok: true},
+		{code: "Dbiu0pDDLnM", want: "3954929350411598284", ok: true},
+		// Private-post codes carry a suffix after the 11 id characters.
+		{code: "DbiawtjDKPPxyzSUFFIX", want: "3954841119435301839", ok: true},
+		{code: "", ok: false},
+		{code: "bad!code", ok: false},
+	}
+
+	for _, tt := range tests {
+		got, ok := MediaIDFromShortcode(tt.code)
+		if ok != tt.ok {
+			t.Errorf("MediaIDFromShortcode(%q) ok = %v, want %v", tt.code, ok, tt.ok)
+			continue
+		}
+		if ok && got != tt.want {
+			t.Errorf("MediaIDFromShortcode(%q) = %q, want %q", tt.code, got, tt.want)
+		}
+	}
+}
+
+func TestShortcode(t *testing.T) {
+	tests := []struct {
+		url  string
+		want string
+		ok   bool
+	}{
+		{url: "https://www.threads.com/t/DbiawtjDKPP", want: "DbiawtjDKPP", ok: true},
+		{url: "https://www.threads.com/t/DbiawtjDKPP?xmt=abc", want: "DbiawtjDKPP", ok: true},
+		{url: "https://www.threads.com/@user/post/Dbiu0pDDLnM?xmt=abc", want: "Dbiu0pDDLnM", ok: true},
+		{url: "https://www.threads.com/share/abc", ok: false},
+		{url: "https://example.com/t/abc", ok: false},
+	}
+
+	for _, tt := range tests {
+		got, ok := Shortcode(tt.url)
+		if ok != tt.ok {
+			t.Errorf("Shortcode(%q) ok = %v, want %v", tt.url, ok, tt.ok)
+			continue
+		}
+		if ok && got != tt.want {
+			t.Errorf("Shortcode(%q) = %q, want %q", tt.url, got, tt.want)
+		}
+	}
+}
+
+func TestShareCode(t *testing.T) {
+	if got, ok := ShareCode("https://www.threads.com/share/AbC123/?x=1"); !ok || got != "AbC123" {
+		t.Errorf("ShareCode() = %q, %v; want AbC123, true", got, ok)
+	}
+	if _, ok := ShareCode("https://www.threads.com/t/AbC123"); ok {
+		t.Errorf("ShareCode() accepted a non-share link")
+	}
+}
+
+func TestIsMediaID(t *testing.T) {
+	for s, want := range map[string]bool{"3954841119435301839": true, "0": false, "": false, "abc": false, "-1": false} {
+		if got := IsMediaID(s); got != want {
+			t.Errorf("IsMediaID(%q) = %v, want %v", s, got, want)
+		}
+	}
+}

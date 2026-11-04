@@ -61,6 +61,8 @@ func (b *Bot) RegisterHandlers(allowedUsers []string) {
 		b.bot.Handle("/add_instagram_cookies", b.handleAddCookies("instagram"))
 		b.bot.Handle("/delete_instagram_cookies", b.handleDeleteCookies("instagram"))
 	}
+	b.bot.Handle("/add_threads_cookies", b.handleAddCookies("threads"))
+	b.bot.Handle("/delete_threads_cookies", b.handleDeleteCookies("threads"))
 
 	// Legacy redirects (one release cycle).
 	b.bot.Handle("/auth", func(c tele.Context) error { return c.Send("Команда перенесена → /drive") })
@@ -145,6 +147,8 @@ func (b *Bot) buildHelpText(c tele.Context) string {
 			msg += "/add_instagram_cookies — загрузить Instagram cookies\n" +
 				"/delete_instagram_cookies — удалить Instagram cookies\n"
 		}
+		msg += "/add_threads_cookies — загрузить Threads cookies\n" +
+			"/delete_threads_cookies — удалить Threads cookies\n"
 	}
 	return msg
 }
@@ -1058,6 +1062,7 @@ func (b *Bot) adminPanelMsg() string {
 	if b.instagramEnabled {
 		cookiePlatforms = append(cookiePlatforms, struct{ name, key string }{"Instagram", "instagram"})
 	}
+	cookiePlatforms = append(cookiePlatforms, struct{ name, key string }{"Threads", "threads"})
 	for _, p := range cookiePlatforms {
 		if b.cookies != nil && b.cookies.HasCookies(p.key) {
 			fmt.Fprintf(&sb, "%s Cookies: ✅\n", p.name)
@@ -1070,7 +1075,9 @@ func (b *Bot) adminPanelMsg() string {
 		sb.WriteString("\n/add_instagram_cookies — загрузить Instagram cookies")
 	}
 	sb.WriteString("\n/delete_youtube_cookies — удалить YouTube cookies")
+	sb.WriteString("\n/add_threads_cookies — загрузить Threads cookies")
 	sb.WriteString("\n/delete_instagram_cookies — удалить Instagram cookies")
+	sb.WriteString("\n/delete_threads_cookies — удалить Threads cookies")
 	return sb.String()
 }
 
@@ -1103,13 +1110,20 @@ func (b *Bot) callbackAdminRefresh(c tele.Context) error {
 
 const maxCookiesSize = 1 * 1024 * 1024
 
-func cookieInstructions(platform string) string {
-	label := "YouTube"
-	site := "youtube.com"
-	if platform == "instagram" {
-		label = "Instagram"
-		site = "instagram.com"
+// cookieLabel returns the display name and login site of a cookie platform.
+func cookieLabel(platform string) (label, site string) {
+	switch platform {
+	case "instagram":
+		return "Instagram", "instagram.com"
+	case "threads":
+		return "Threads", "threads.com"
+	default:
+		return "YouTube", "youtube.com"
 	}
+}
+
+func cookieInstructions(platform string) string {
+	label, site := cookieLabel(platform)
 	return fmt.Sprintf(
 		"<b>Загрузка %s cookies</b>\n\n"+
 			"Cookies нужны в формате Netscape (cookies.txt).\n\n"+
@@ -1139,10 +1153,7 @@ func (b *Bot) handleDeleteCookies(platform string) tele.HandlerFunc {
 		if !b.IsAdmin(c.Sender().Username) {
 			return c.Send("❌ Нет доступа.")
 		}
-		label := "YouTube"
-		if platform == "instagram" {
-			label = "Instagram"
-		}
+		label, _ := cookieLabel(platform)
 		if b.cookies == nil || !b.cookies.HasCookies(platform) {
 			return c.Send(fmt.Sprintf("%s cookies не установлены.", label))
 		}
@@ -1172,7 +1183,7 @@ func (b *Bot) handleDocument(c tele.Context) error {
 
 	val, ok := b.pendingCookies.LoadAndDelete(c.Sender().ID)
 	if !ok {
-		return c.Send("Используйте /add\\_youtube\\_cookies или /add\\_instagram\\_cookies для загрузки cookies.")
+		return c.Send("Используйте /add\\_youtube\\_cookies, /add\\_instagram\\_cookies или /add\\_threads\\_cookies для загрузки cookies.")
 	}
 
 	platform := val.(string)
@@ -1221,10 +1232,7 @@ func (b *Bot) saveCookies(c tele.Context, platform string, data []byte) error {
 		return c.Send("Не удалось сохранить cookies.")
 	}
 
-	label := "YouTube"
-	if platform == "instagram" {
-		label = "Instagram"
-	}
+	label, _ := cookieLabel(platform)
 	b.log.Info("cookies updated", "platform", platform, "size", len(data))
 	return c.Send(fmt.Sprintf("✅ %s cookies сохранены (%d байт).", label, len(data)))
 }

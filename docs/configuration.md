@@ -27,7 +27,7 @@
 
 | Переменная | Требуется | По умолчанию | Описание |
 |---|---|---|---|
-| `THREADS_ENGINE` | Нет | `default` | Движок Threads: `default` (прямой скрейпинг с uTLS) или `lovethreads` (lovethreads.net) |
+| `THREADS_ENGINE` | Нет | `default` | Движок Threads: `default` (прямой скрейпинг с uTLS), `lovethreads` (lovethreads.net) или `android` (API Android-клиента, нужны Threads cookies — см. [threads-cookies.md](threads-cookies.md); при ошибке откатывается на `default`) |
 | `YOUTUBE_ENGINE` | Нет | `default` | Движок YouTube: `default` (yt-dlp) или `savevids` (vidssave.com API) |
 | `BROWSER_USER_AGENT` | Нет | Chrome 131 UA | User-Agent для Threads (только `default` движок) |
 
@@ -106,5 +106,7 @@
 | `/add_instagram_cookies` | Загрузить Instagram cookies (требует `INSTAGRAM_FEATURES_ENABLED=true`) |
 | `/delete_youtube_cookies` | Удалить YouTube cookies |
 | `/delete_instagram_cookies` | Удалить Instagram cookies (требует `INSTAGRAM_FEATURES_ENABLED=true`) |
+| `/add_threads_cookies` | Загрузить Threads cookies (нужны для `THREADS_ENGINE=android`) |
+| `/delete_threads_cookies` | Удалить Threads cookies |
 
 Для скачивания видео — просто отправьте ссылку.
