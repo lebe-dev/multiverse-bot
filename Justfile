@@ -2,6 +2,7 @@
 
 app_version := `cat VERSION`
 app_build := `git rev-parse --short HEAD 2>/dev/null || echo unknown`
+dev_version := app_version + "-" + app_build
 image := "tinyops/multiverse-bot"
 
 default:
@@ -51,5 +52,25 @@ release: build-release-image
     docker push {{ image }}:{{ app_version }}
     docker push {{ image }}:latest
 
+# Run the {VERSION} image on the server (compose must use ${IMAGE_TAG:-latest})
 deploy:
-    ssh kaiman 'cd /opt/multiverse-bot && docker compose pull && docker compose down && docker compose up -d'
+    ssh kaiman 'cd /opt/multiverse-bot && export IMAGE_TAG={{ app_version }} && docker compose pull && docker compose down && docker compose up -d'
+
+########################################
+# DEV RELEASE
+########################################
+
+# Build and push {VERSION}-{GIT SHORT HASH} image without touching latest
+release-dev: lint test
+    docker build --progress=plain --platform=linux/amd64 \
+        --build-arg VERSION={{ dev_version }} \
+        --build-arg BUILD={{ app_build }} \
+        -t {{ image }}:{{ dev_version }} .
+    docker push {{ image }}:{{ dev_version }}
+
+# Point latest at the {VERSION}-{GIT SHORT HASH} image and run it on the server
+deploy-dev:
+    docker pull {{ image }}:{{ dev_version }}
+    docker tag {{ image }}:{{ dev_version }} {{ image }}:latest
+    docker push {{ image }}:latest
+    ssh kaiman 'cd /opt/multiverse-bot && export IMAGE_TAG={{ dev_version }} && docker compose pull && docker compose down && docker compose up -d'
