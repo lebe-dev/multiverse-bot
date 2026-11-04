@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"gitlab.com/tiny-services/multiverse-bot/internal/domain"
 )
@@ -22,7 +23,7 @@ func New(log *slog.Logger, backends ...domain.Downloader) *Downloader {
 }
 
 func (d *Downloader) DownloadMedia(ctx context.Context, url string, platform domain.Platform) (*domain.MediaResult, error) {
-	var lastErr error
+	var failures backendFailures
 	for _, b := range d.backends {
 		if !b.Supports(platform) {
 			continue
@@ -36,7 +37,7 @@ func (d *Downloader) DownloadMedia(ctx context.Context, url string, platform dom
 		}
 		if !errors.Is(err, domain.ErrNotImplemented) {
 			d.log.Warn("media download failed, trying next", "error", err, "backend", backendName)
-			lastErr = fmt.Errorf("%s: %w", backendName, err)
+			failures.add(backendName, err)
 			continue
 		}
 
@@ -56,16 +57,16 @@ func (d *Downloader) DownloadMedia(ctx context.Context, url string, platform dom
 			}, nil
 		}
 		d.log.Warn("downloader failed, trying next", "error", err, "backend", backendName)
-		lastErr = fmt.Errorf("%s: %w", backendName, err)
+		failures.add(backendName, err)
 	}
-	if lastErr != nil {
-		return nil, lastErr
+	if err := failures.err(); err != nil {
+		return nil, err
 	}
 	return nil, domain.ErrUnsupportedPlatform
 }
 
 func (d *Downloader) Download(ctx context.Context, url string, platform domain.Platform) (*domain.Video, error) {
-	var lastErr error
+	var failures backendFailures
 	for _, b := range d.backends {
 		if !b.Supports(platform) {
 			continue
@@ -81,10 +82,56 @@ func (d *Downloader) Download(ctx context.Context, url string, platform domain.P
 			"error", err,
 			"backend", backendName,
 		)
-		lastErr = fmt.Errorf("%s: %w", backendName, err)
+		failures.add(backendName, err)
 	}
-	if lastErr != nil {
-		return nil, lastErr
+	if err := failures.err(); err != nil {
+		return nil, err
 	}
 	return nil, domain.ErrUnsupportedPlatform
 }
+
+// backendFailures collects the error of every backend that was tried.
+// The message lists all of them, so an early backend's reason is not lost
+// behind the fallback's. The error class (errors.Is) comes from the first
+// definitive answer about the content — unavailable or no media — because a
+// later backend failing to parse the same post says nothing new; without such
+// an answer it comes from the last backend.
+type backendFailures struct {
+	messages   []string
+	last       error
+	definitive error
+}
+
+func (f *backendFailures) add(backend string, err error) {
+	f.last = fmt.Errorf("%s: %w", backend, err)
+	f.messages = append(f.messages, f.last.Error())
+	if f.definitive == nil && isDefinitive(err) {
+		f.definitive = f.last
+	}
+}
+
+func (f *backendFailures) err() error {
+	if f.last == nil {
+		return nil
+	}
+	cause := f.last
+	if f.definitive != nil {
+		cause = f.definitive
+	}
+	if len(f.messages) == 1 {
+		return cause
+	}
+	return &joinedError{msg: strings.Join(f.messages, "; "), cause: cause}
+}
+
+func isDefinitive(err error) bool {
+	return errors.Is(err, domain.ErrContentUnavailable) || errors.Is(err, domain.ErrNoMedia)
+}
+
+type joinedError struct {
+	msg   string
+	cause error
+}
+
+func (e *joinedError) Error() string { return e.msg }
+func (e *joinedError) Unwrap() error { return e.cause }
