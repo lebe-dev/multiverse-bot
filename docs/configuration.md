@@ -96,6 +96,8 @@
 | `/drive` | Управление подключением Google Drive |
 | `/export` | Экспорт подписок и настроек |
 | `/import` | Импорт подписок и настроек |
+| `/add_reddit_cookies` | Загрузить Reddit cookies (Netscape формат, сохраняются отдельно для каждого чата) |
+| `/delete_reddit_cookies` | Удалить Reddit cookies текущего чата |
 
 ### Администраторские
 

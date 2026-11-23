@@ -108,6 +108,14 @@ func migrate(db *sql.DB) error {
 			data       BLOB NOT NULL,
 			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 		);
+
+		CREATE TABLE IF NOT EXISTS chat_cookies (
+			chat_id    INTEGER NOT NULL,
+			platform   TEXT NOT NULL,
+			data       BLOB NOT NULL,
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY (chat_id, platform)
+		);
 	`)
 	return err
 }

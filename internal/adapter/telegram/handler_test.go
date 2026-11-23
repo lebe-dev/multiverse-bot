@@ -152,3 +152,20 @@ func containsStr(s, substr string) bool {
 	}
 	return false
 }
+
+func TestCookieLabelAndChatInstructions(t *testing.T) {
+	label, site := cookieLabel("reddit")
+	if label != "Reddit" || site != "reddit.com" {
+		t.Fatalf("cookieLabel(reddit) = (%q, %q), want (Reddit, reddit.com)", label, site)
+	}
+
+	msgNew := chatCookieInstructions("reddit", false)
+	if !contains(msgNew, "reddit.com") || !contains(msgNew, "не установлены") {
+		t.Errorf("unexpected instructions without cookies: %s", msgNew)
+	}
+
+	msgExisting := chatCookieInstructions("reddit", true)
+	if !contains(msgExisting, "установлены") {
+		t.Errorf("unexpected instructions with existing cookies: %s", msgExisting)
+	}
+}

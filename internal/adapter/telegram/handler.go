@@ -63,6 +63,8 @@ func (b *Bot) RegisterHandlers(allowedUsers []string) {
 	}
 	b.bot.Handle("/add_threads_cookies", b.handleAddCookies("threads"))
 	b.bot.Handle("/delete_threads_cookies", b.handleDeleteCookies("threads"))
+	b.bot.Handle("/add_reddit_cookies", b.handleAddChatCookies("reddit"))
+	b.bot.Handle("/delete_reddit_cookies", b.handleDeleteChatCookies("reddit"))
 
 	// Legacy redirects (one release cycle).
 	b.bot.Handle("/auth", func(c tele.Context) error { return c.Send("Команда перенесена → /drive") })
@@ -105,9 +107,9 @@ func (b *Bot) handleHelpCommand(c tele.Context) error {
 }
 
 func (b *Bot) buildHelpText(c tele.Context) string {
-	platforms := "YouTube, X (Twitter), Threads"
+	platforms := "YouTube, X (Twitter), Threads, Reddit"
 	if b.instagramEnabled {
-		platforms = "YouTube, Instagram, X (Twitter), Threads"
+		platforms = "YouTube, Instagram, X (Twitter), Threads, Reddit"
 	}
 
 	msg := "Multiverse Bot\n\n" +
@@ -128,6 +130,8 @@ func (b *Bot) buildHelpText(c tele.Context) string {
 		"/audio <url> — скачать только аудио (YouTube)\n" +
 		"/save [url] — сохранить в Google Drive\n" +
 		"/drive — управление Google Drive\n" +
+		"/add_reddit_cookies — загрузить Reddit cookies для этого чата\n" +
+		"/delete_reddit_cookies — удалить Reddit cookies этого чата\n" +
 		"/help — список команд\n"
 
 	if b.plugins != nil {
@@ -225,8 +229,8 @@ func (e pluginHandledError) Error() string { return "plugin handled" }
 
 func (b *Bot) handleText(c tele.Context) error {
 	// Check for pending cookies text paste.
-	if val, ok := b.pendingCookies.LoadAndDelete(c.Sender().ID); ok {
-		return b.saveCookiesFromText(c, val.(string))
+	if val, ok := b.pendingCookies.LoadAndDelete(pendingKeyFor(c)); ok {
+		return b.saveCookiesFromText(c, val.(pendingCookieUpload))
 	}
 
 	url := extractURL(c.Text())
@@ -248,7 +252,7 @@ func (b *Bot) handleText(c tele.Context) error {
 		startedAt := time.Now()
 		statusMsg, _ := b.bot.Send(c.Recipient(), fmt.Sprintf("⏳ Скачиваю %s...", quality))
 
-		dlCtx, dlCancel := context.WithTimeout(context.Background(), downloadTimeout)
+		dlCtx, dlCancel := context.WithTimeout(contextWithChat(context.Background(), c), downloadTimeout)
 		defer dlCancel()
 
 		result, err := b.downloadForURL(dlCtx, c, url, quality)
@@ -337,7 +341,7 @@ func (b *Bot) handleMediaURL(c tele.Context, url string, st UserSettings) error 
 	startedAt := time.Now()
 	statusMsg, _ := b.bot.Send(c.Recipient(), "⏳ Скачиваю медиа...")
 
-	dlCtx, dlCancel := context.WithTimeout(context.Background(), downloadTimeout)
+	dlCtx, dlCancel := context.WithTimeout(contextWithChat(context.Background(), c), downloadTimeout)
 	defer dlCancel()
 
 	result, cleanup, err := b.service.ProcessMedia(dlCtx, url)
@@ -670,7 +674,7 @@ func (b *Bot) handleDetailsCommand(c tele.Context) error {
 
 	statusMsg, _ := b.bot.Send(c.Recipient(), "📋 Получаю список форматов...")
 
-	ctx, cancel := context.WithTimeout(context.Background(), analyzeTimeout)
+	ctx, cancel := context.WithTimeout(contextWithChat(context.Background(), c), analyzeTimeout)
 	defer cancel()
 
 	summary, err := b.qualityDl.AnalyzeFormats(ctx, url)
@@ -716,7 +720,7 @@ func (b *Bot) handleSaveCommand(c tele.Context) error {
 
 	statusMsg, _ := b.bot.Send(c.Recipient(), "⏳ Скачиваю оригинальное качество...")
 
-	ctx, cancel := context.WithTimeout(context.Background(), saveTimeout)
+	ctx, cancel := context.WithTimeout(contextWithChat(context.Background(), c), saveTimeout)
 	defer cancel()
 
 	best, err := b.qualityDl.DownloadBest(ctx, url)
@@ -772,7 +776,7 @@ func (b *Bot) handleAudioCommand(c tele.Context) error {
 
 	statusMsg, _ := b.bot.Send(c.Recipient(), "⏳ Скачиваю аудио...")
 
-	ctx, cancel := context.WithTimeout(context.Background(), downloadTimeout)
+	ctx, cancel := context.WithTimeout(contextWithChat(context.Background(), c), downloadTimeout)
 	defer cancel()
 
 	video, err := b.qualityDl.DownloadAudio(ctx, url)
@@ -1110,6 +1114,34 @@ func (b *Bot) callbackAdminRefresh(c tele.Context) error {
 
 const maxCookiesSize = 1 * 1024 * 1024
 
+type cookiePendingKey struct {
+	chatID int64
+	userID int64
+}
+
+type pendingCookieUpload struct {
+	platform string
+	chatID   int64 // non-zero for per-chat cookies, 0 for global admin cookies
+}
+
+func pendingKeyFor(c tele.Context) cookiePendingKey {
+	var chatID, userID int64
+	if c.Chat() != nil {
+		chatID = c.Chat().ID
+	}
+	if c.Sender() != nil {
+		userID = c.Sender().ID
+	}
+	return cookiePendingKey{chatID: chatID, userID: userID}
+}
+
+func contextWithChat(ctx context.Context, c tele.Context) context.Context {
+	if c != nil && c.Chat() != nil && c.Chat().ID != 0 {
+		return domain.WithChatID(ctx, c.Chat().ID)
+	}
+	return ctx
+}
+
 // cookieLabel returns the display name and login site of a cookie platform.
 func cookieLabel(platform string) (label, site string) {
 	switch platform {
@@ -1117,6 +1149,8 @@ func cookieLabel(platform string) (label, site string) {
 		return "Instagram", "instagram.com"
 	case "threads":
 		return "Threads", "threads.com"
+	case "reddit":
+		return "Reddit", "reddit.com"
 	default:
 		return "YouTube", "youtube.com"
 	}
@@ -1138,12 +1172,22 @@ func cookieInstructions(platform string) string {
 	)
 }
 
+func chatCookieInstructions(platform string, hasExisting bool) string {
+	status := "Статус для этого чата: <code>не установлены</code>"
+	if hasExisting {
+		status = "Статус для этого чата: <code>установлены ✅</code> (новая загрузка перезапишет их)"
+	}
+	return cookieInstructions(platform) + "\n\n" +
+		status + "\n" +
+		"Cookies сохраняются отдельно для этого чата."
+}
+
 func (b *Bot) handleAddCookies(platform string) tele.HandlerFunc {
 	return func(c tele.Context) error {
 		if !b.IsAdmin(c.Sender().Username) {
 			return c.Send("❌ Нет доступа.")
 		}
-		b.pendingCookies.Store(c.Sender().ID, platform)
+		b.pendingCookies.Store(pendingKeyFor(c), pendingCookieUpload{platform: platform})
 		return c.Send(cookieInstructions(platform), &tele.SendOptions{ParseMode: tele.ModeHTML})
 	}
 }
@@ -1165,6 +1209,39 @@ func (b *Bot) handleDeleteCookies(platform string) tele.HandlerFunc {
 	}
 }
 
+func (b *Bot) handleAddChatCookies(platform string) tele.HandlerFunc {
+	return func(c tele.Context) error {
+		if c.Chat() == nil {
+			return c.Send("Не удалось определить чат.")
+		}
+		chatID := c.Chat().ID
+		b.pendingCookies.Store(pendingKeyFor(c), pendingCookieUpload{
+			platform: platform,
+			chatID:   chatID,
+		})
+		hasExisting := b.cookies != nil && b.cookies.HasChatCookies(chatID, platform)
+		return c.Send(chatCookieInstructions(platform, hasExisting), &tele.SendOptions{ParseMode: tele.ModeHTML})
+	}
+}
+
+func (b *Bot) handleDeleteChatCookies(platform string) tele.HandlerFunc {
+	return func(c tele.Context) error {
+		if c.Chat() == nil {
+			return c.Send("Не удалось определить чат.")
+		}
+		chatID := c.Chat().ID
+		label, _ := cookieLabel(platform)
+		if b.cookies == nil || !b.cookies.HasChatCookies(chatID, platform) {
+			return c.Send(fmt.Sprintf("%s cookies для этого чата не установлены.", label))
+		}
+		if err := b.cookies.DeleteChatCookies(context.Background(), chatID, platform); err != nil {
+			b.log.Error("failed to delete chat cookies", "platform", platform, "chat_id", chatID, "error", err)
+			return c.Send("Не удалось удалить cookies.")
+		}
+		return c.Send(fmt.Sprintf("✅ %s cookies для этого чата удалены.", label))
+	}
+}
+
 func (b *Bot) handleDocument(c tele.Context) error {
 	doc := c.Message().Document
 	if doc == nil {
@@ -1176,21 +1253,22 @@ func (b *Bot) handleDocument(c tele.Context) error {
 		return b.handleImportFile(c, doc)
 	}
 
-	// Cookies (admin only).
+	// Pending cookie upload (per-chat for any allowed user, global for admins).
+	if val, ok := b.pendingCookies.LoadAndDelete(pendingKeyFor(c)); ok {
+		pending := val.(pendingCookieUpload)
+		if pending.chatID == 0 && !b.IsAdmin(c.Sender().Username) {
+			return nil
+		}
+		return b.saveCookiesFromFile(c, doc, pending)
+	}
+
 	if !b.IsAdmin(c.Sender().Username) {
 		return nil
 	}
-
-	val, ok := b.pendingCookies.LoadAndDelete(c.Sender().ID)
-	if !ok {
-		return c.Send("Используйте /add\\_youtube\\_cookies, /add\\_instagram\\_cookies или /add\\_threads\\_cookies для загрузки cookies.")
-	}
-
-	platform := val.(string)
-	return b.saveCookiesFromFile(c, doc, platform)
+	return c.Send("Используйте /add\\_youtube\\_cookies, /add\\_instagram\\_cookies, /add\\_threads\\_cookies или /add\\_reddit\\_cookies для загрузки cookies.")
 }
 
-func (b *Bot) saveCookiesFromFile(c tele.Context, doc *tele.Document, platform string) error {
+func (b *Bot) saveCookiesFromFile(c tele.Context, doc *tele.Document, pending pendingCookieUpload) error {
 	if doc.FileSize > maxCookiesSize {
 		return c.Send("Файл слишком большой (макс. 1 МБ).")
 	}
@@ -1205,18 +1283,18 @@ func (b *Bot) saveCookiesFromFile(c tele.Context, doc *tele.Document, platform s
 		return c.Send("Не удалось прочитать файл.")
 	}
 
-	return b.saveCookies(c, platform, data)
+	return b.saveCookies(c, pending, data)
 }
 
-func (b *Bot) saveCookiesFromText(c tele.Context, platform string) error {
+func (b *Bot) saveCookiesFromText(c tele.Context, pending pendingCookieUpload) error {
 	data := []byte(strings.TrimSpace(c.Text()))
 	if len(data) > maxCookiesSize {
 		return c.Send("Текст слишком большой (макс. 1 МБ).")
 	}
-	return b.saveCookies(c, platform, data)
+	return b.saveCookies(c, pending, data)
 }
 
-func (b *Bot) saveCookies(c tele.Context, platform string, data []byte) error {
+func (b *Bot) saveCookies(c tele.Context, pending pendingCookieUpload, data []byte) error {
 	if !looksLikeNetscapeCookies(data) {
 		return c.Send("⚠️ Содержимое не похоже на Netscape cookies формат.\n" +
 			"Ожидается файл с заголовком <code># Netscape HTTP Cookie File</code> " +
@@ -1227,13 +1305,22 @@ func (b *Bot) saveCookies(c tele.Context, platform string, data []byte) error {
 		return c.Send("Хранилище cookies не настроено.")
 	}
 
-	if err := b.cookies.SaveCookies(context.Background(), platform, data); err != nil {
-		b.log.Error("failed to save cookies", "platform", platform, "error", err)
+	label, _ := cookieLabel(pending.platform)
+	if pending.chatID != 0 {
+		if err := b.cookies.SaveChatCookies(context.Background(), pending.chatID, pending.platform, data); err != nil {
+			b.log.Error("failed to save chat cookies", "platform", pending.platform, "chat_id", pending.chatID, "error", err)
+			return c.Send("Не удалось сохранить cookies.")
+		}
+		b.log.Info("chat cookies updated", "platform", pending.platform, "chat_id", pending.chatID, "size", len(data))
+		return c.Send(fmt.Sprintf("✅ %s cookies сохранены для этого чата (%d байт).", label, len(data)))
+	}
+
+	if err := b.cookies.SaveCookies(context.Background(), pending.platform, data); err != nil {
+		b.log.Error("failed to save cookies", "platform", pending.platform, "error", err)
 		return c.Send("Не удалось сохранить cookies.")
 	}
 
-	label, _ := cookieLabel(platform)
-	b.log.Info("cookies updated", "platform", platform, "size", len(data))
+	b.log.Info("cookies updated", "platform", pending.platform, "size", len(data))
 	return c.Send(fmt.Sprintf("✅ %s cookies сохранены (%d байт).", label, len(data)))
 }
 

@@ -23,6 +23,7 @@ func New() *RegexDetector {
 			{domain.PlatformTwitter, regexp.MustCompile(`(?i)(?:twitter\.com|x\.com)/`)},
 			{domain.PlatformThreads, regexp.MustCompile(`(?i)threads\.(?:net|com)/`)},
 			{domain.PlatformGiphy, regexp.MustCompile(`(?i)(?:(?:^|[/.])giphy\.com/(?:gifs|stickers|embed|media)/|i\.giphy\.com/|gph\.is/)`)},
+			{domain.PlatformReddit, regexp.MustCompile(`(?i)(?:(?:^|[/.])reddit\.com/(?:r/[^/\s]+/(?:comments|s)/|u(?:ser)?/[^/\s]+/comments/|comments/|gallery/|video/|over18\?)|(?:^|[/.])redd\.it/[a-z0-9]+)`)},
 		},
 	}
 }

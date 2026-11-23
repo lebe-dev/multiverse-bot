@@ -9,6 +9,7 @@ const (
 	PlatformTwitter
 	PlatformThreads
 	PlatformGiphy
+	PlatformReddit
 )
 
 func (p Platform) String() string {
@@ -23,6 +24,8 @@ func (p Platform) String() string {
 		return "threads"
 	case PlatformGiphy:
 		return "giphy"
+	case PlatformReddit:
+		return "reddit"
 	default:
 		return "unknown"
 	}

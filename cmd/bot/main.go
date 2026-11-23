@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strings"
 	"syscall"
 
 	"golang.org/x/sync/errgroup"
@@ -19,6 +18,7 @@ import (
 	"gitlab.com/tiny-services/multiverse-bot/internal/adapter/downloader/composite"
 	"gitlab.com/tiny-services/multiverse-bot/internal/adapter/downloader/giphy"
 	"gitlab.com/tiny-services/multiverse-bot/internal/adapter/downloader/lovethreads"
+	"gitlab.com/tiny-services/multiverse-bot/internal/adapter/downloader/reddit"
 	"gitlab.com/tiny-services/multiverse-bot/internal/adapter/downloader/savevids"
 	"gitlab.com/tiny-services/multiverse-bot/internal/adapter/downloader/threads"
 	"gitlab.com/tiny-services/multiverse-bot/internal/adapter/downloader/threadsandroid"
@@ -85,10 +85,12 @@ func main() {
 	)
 
 	// ── Startup cleanup ───────────────────────────────────────────────────────
-	if stray, err := filepath.Glob("/tmp/multiverse-ytdlp-*"); err == nil {
-		for _, dir := range stray {
-			if rmErr := os.RemoveAll(dir); rmErr == nil {
-				log.Info("cleaned stray temp dir", "path", dir)
+	for _, pattern := range []string{"/tmp/multiverse-ytdlp-*", "/tmp/multiverse-reddit-*"} {
+		if stray, err := filepath.Glob(pattern); err == nil {
+			for _, dir := range stray {
+				if rmErr := os.RemoveAll(dir); rmErr == nil {
+					log.Info("cleaned stray temp dir", "path", dir)
+				}
 			}
 		}
 	}
@@ -107,20 +109,37 @@ func main() {
 	}
 	defer cookieMgr.Cleanup()
 
+	det := detector.New()
+
 	var igCookiePath func() string
 	if cfg.InstagramFeaturesEnabled {
 		igCookiePath = func() string { return cookieMgr.CookieFilePath("instagram") }
 	}
 	ytCookiePath := func() string { return cookieMgr.CookieFilePath("youtube") }
-	ytdlpCookiePath := func(url string) string {
-		if cfg.InstagramFeaturesEnabled && strings.Contains(url, "instagram.com") {
-			return cookieMgr.CookieFilePath("instagram")
+	redditCookiePath := func(ctx context.Context) string {
+		if chatID, ok := domain.ChatIDFromContext(ctx); ok {
+			return cookieMgr.ChatCookieFilePath(chatID, "reddit")
 		}
-		return cookieMgr.CookieFilePath("youtube")
+		return ""
+	}
+	ytdlpCookiePath := func(ctx context.Context, url string) string {
+		switch det.Detect(url) {
+		case domain.PlatformReddit:
+			return redditCookiePath(ctx)
+		case domain.PlatformInstagram:
+			if cfg.InstagramFeaturesEnabled {
+				return cookieMgr.CookieFilePath("instagram")
+			}
+			return ""
+		case domain.PlatformYouTube:
+			return cookieMgr.CookieFilePath("youtube")
+		default:
+			return ""
+		}
 	}
 
 	// ── Downloaders ───────────────────────────────────────────────────────────
-	det := detector.New()
+	redditDownloader := reddit.New(cfg.BrowserUserAgent, redditCookiePath, log)
 	ytdlpDownloader := ytdlpdl.New(cfg.YtdlpPath, ytdlpCookiePath, log)
 	cobaltDownloader := cobalt.New(cfg.CobaltAPIURL, log)
 
@@ -151,7 +170,7 @@ func main() {
 		log.Info("youtube engine: yt-dlp")
 	}
 
-	backends := append(threadsDownloaders, giphy.New(log))
+	backends := append(threadsDownloaders, giphy.New(log), redditDownloader)
 	if youtubeDownloader != nil {
 		backends = append(backends, youtubeDownloader)
 	}

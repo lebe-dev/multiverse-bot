@@ -1,8 +1,11 @@
 package ytdlp
 
 import (
+	"context"
 	"log/slog"
 	"testing"
+
+	"gitlab.com/tiny-services/multiverse-bot/internal/domain"
 )
 
 func TestNormalizeURL(t *testing.T) {
@@ -38,17 +41,20 @@ func TestNormalizeURL(t *testing.T) {
 }
 
 func TestNew(t *testing.T) {
-	cookieFn := func(_ string) string { return "/tmp/cookies.txt" }
+	cookieFn := func(_ context.Context, _ string) string { return "/tmp/cookies.txt" }
 	d := New("/usr/bin/yt-dlp", cookieFn, slog.Default())
 
 	if d.execPath != "/usr/bin/yt-dlp" {
 		t.Errorf("expected execPath /usr/bin/yt-dlp, got %s", d.execPath)
 	}
-	if got := d.cookiePath(""); got != "/tmp/cookies.txt" {
+	if got := d.cookiePath(context.Background(), ""); got != "/tmp/cookies.txt" {
 		t.Errorf("expected cookiePath /tmp/cookies.txt, got %s", got)
 	}
-	if !d.Supports(1) { // PlatformYouTube
+	if !d.Supports(domain.PlatformYouTube) {
 		t.Error("expected YouTube to be supported")
+	}
+	if !d.Supports(domain.PlatformReddit) {
+		t.Error("expected Reddit to be supported")
 	}
 }
 

@@ -35,7 +35,7 @@ type Bot struct {
 	debug              bool
 	instagramEnabled   bool
 
-	pendingCookies sync.Map // map[int64]string — userID → "youtube"|"instagram"
+	pendingCookies sync.Map // map[cookiePendingKey]pendingCookieUpload
 	pendingImport  sync.Map // map[int64]struct{} — userID → pending import
 
 	transferSvc *usecase.TransferService

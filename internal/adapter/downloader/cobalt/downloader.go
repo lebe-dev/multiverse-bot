@@ -39,6 +39,7 @@ func New(apiURL string, log *slog.Logger) *Downloader {
 		supported: map[domain.Platform]bool{
 			domain.PlatformInstagram: true,
 			domain.PlatformTwitter:   true,
+			domain.PlatformReddit:    true,
 		},
 	}
 }

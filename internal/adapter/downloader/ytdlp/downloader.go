@@ -26,12 +26,12 @@ const formatAudio = "bestaudio[ext=m4a]/bestaudio"
 
 type Downloader struct {
 	execPath   string
-	cookiePath func(url string) string
+	cookiePath func(ctx context.Context, url string) string
 	supported  map[domain.Platform]bool
 	log        *slog.Logger
 }
 
-func New(execPath string, cookiePath func(url string) string, log *slog.Logger) *Downloader {
+func New(execPath string, cookiePath func(ctx context.Context, url string) string, log *slog.Logger) *Downloader {
 	return &Downloader{
 		execPath:   execPath,
 		cookiePath: cookiePath,
@@ -43,6 +43,7 @@ func New(execPath string, cookiePath func(url string) string, log *slog.Logger) 
 			domain.PlatformYouTube:   true,
 			domain.PlatformInstagram: true,
 			domain.PlatformTwitter:   true,
+			domain.PlatformReddit:    true,
 		},
 	}
 }
@@ -121,8 +122,10 @@ func (d *Downloader) AnalyzeFormats(ctx context.Context, url string) (*domain.Fo
 	url = normalizeURL(url)
 
 	args := []string{"--dump-json", "--no-playlist", "--no-warnings", "--js-runtimes", "node"}
-	if cp := d.cookiePath(url); cp != "" {
-		args = append(args, "--cookies", cp)
+	if d.cookiePath != nil {
+		if cp := d.cookiePath(ctx, url); cp != "" {
+			args = append(args, "--cookies", cp)
+		}
 	}
 	args = append(args, url)
 
@@ -160,8 +163,10 @@ func (d *Downloader) download(ctx context.Context, url, format string) (*domain.
 		Print("after_move:%(channel)s").
 		Print("after_move:%(title)s")
 
-	if cp := d.cookiePath(url); cp != "" {
-		cmd = cmd.Cookies(cp)
+	if d.cookiePath != nil {
+		if cp := d.cookiePath(ctx, url); cp != "" {
+			cmd = cmd.Cookies(cp)
+		}
 	}
 
 	result, err := cmd.Run(ctx, url)

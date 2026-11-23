@@ -353,3 +353,56 @@ func TestCleanupExpiredSeenStories(t *testing.T) {
 		t.Errorf("expected 0 deleted, got %d", deleted)
 	}
 }
+
+func TestChatCookies(t *testing.T) {
+	store := newTestStore(t)
+	ctx := context.Background()
+
+	got, err := store.GetChatCookies(ctx, 100, "reddit")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got != nil {
+		t.Fatalf("expected nil initially, got %q", got)
+	}
+
+	if err := store.SaveChatCookies(ctx, 100, "reddit", []byte("chat100-v1")); err != nil {
+		t.Fatalf("SaveChatCookies(100): %v", err)
+	}
+	if err := store.SaveChatCookies(ctx, -200, "reddit", []byte("group200-v1")); err != nil {
+		t.Fatalf("SaveChatCookies(-200): %v", err)
+	}
+	if err := store.SaveChatCookies(ctx, 100, "reddit", []byte("chat100-v2")); err != nil {
+		t.Fatalf("SaveChatCookies upsert: %v", err)
+	}
+
+	got100, err := store.GetChatCookies(ctx, 100, "reddit")
+	if err != nil || string(got100) != "chat100-v2" {
+		t.Errorf("GetChatCookies(100) = %q, %v; want chat100-v2", got100, err)
+	}
+	got200, err := store.GetChatCookies(ctx, -200, "reddit")
+	if err != nil || string(got200) != "group200-v1" {
+		t.Errorf("GetChatCookies(-200) = %q, %v; want group200-v1", got200, err)
+	}
+
+	keys, err := store.ListChatCookies(ctx)
+	if err != nil {
+		t.Fatalf("ListChatCookies: %v", err)
+	}
+	if len(keys) != 2 || keys[0] != (domain.ChatCookieKey{ChatID: -200, Platform: "reddit"}) || keys[1] != (domain.ChatCookieKey{ChatID: 100, Platform: "reddit"}) {
+		t.Errorf("ListChatCookies = %+v, want [-200, 100]", keys)
+	}
+
+	if err := store.DeleteChatCookies(ctx, 100, "reddit"); err != nil {
+		t.Fatalf("DeleteChatCookies(100): %v", err)
+	}
+	got100, _ = store.GetChatCookies(ctx, 100, "reddit")
+	if got100 != nil {
+		t.Errorf("expected nil after delete, got %q", got100)
+	}
+	// Other chat's cookies remain untouched.
+	got200, _ = store.GetChatCookies(ctx, -200, "reddit")
+	if string(got200) != "group200-v1" {
+		t.Errorf("chat -200 cookies should be untouched, got %q", got200)
+	}
+}

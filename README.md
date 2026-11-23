@@ -6,7 +6,7 @@ Telegram-бот для скачивания видео с популярных �
 
 ## Что умеет
 
-- Качать с YouTube, Instagram, X (twitter) и Threads
+- Качать с YouTube, Instagram, X (twitter), Threads и Reddit (видео со звуком, GIF, картинки и галереи)
 - Качать GIF с GIPHY (отправляются как анимация)
 - Instagram: качать картинки из поста
 - YouTube: следить за выходом новых видео на канале и давать возможность их скачать
