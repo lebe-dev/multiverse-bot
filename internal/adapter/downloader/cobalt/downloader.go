@@ -70,7 +70,9 @@ type pickerItem struct {
 	Thumb string `json:"thumb"`
 }
 
-const maxPickerItems = 10 // Telegram album limit
+// maxPickerItems caps a picker response. Instagram carousels hold up to 20
+// items; the Telegram side splits longer sets into several albums.
+const maxPickerItems = 20
 
 func (d *Downloader) callAPI(ctx context.Context, url string) (*cobaltResponse, error) {
 	d.log.Debug("calling cobalt API", "url", url, "api", d.apiURL)

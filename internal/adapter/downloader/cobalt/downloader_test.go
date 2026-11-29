@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -29,8 +30,22 @@ func newTestServer(t *testing.T, apiResp map[string]any, fileBody []byte) *httpt
 			// Rewrite relative media URLs to point back at this server.
 			resp := make(map[string]any, len(apiResp))
 			for k, v := range apiResp {
-				if s, ok := v.(string); ok && k == "url" {
-					v = srv.URL + s
+				switch k {
+				case "url":
+					if s, ok := v.(string); ok {
+						v = srv.URL + s
+					}
+				case "picker":
+					items, _ := v.([]any)
+					rewritten := make([]map[string]any, 0, len(items))
+					for _, it := range items {
+						item, _ := it.(map[string]any)
+						if s, ok := item["url"].(string); ok {
+							item["url"] = srv.URL + s
+						}
+						rewritten = append(rewritten, item)
+					}
+					v = rewritten
 				}
 				resp[k] = v
 			}
@@ -133,6 +148,62 @@ func TestDownloadMediaLocalProcessing(t *testing.T) {
 	_, err := d.DownloadMedia(context.Background(), "https://www.instagram.com/reel/x/")
 	if !errors.Is(err, domain.ErrDownloadFailed) {
 		t.Fatalf("error = %v, want ErrDownloadFailed", err)
+	}
+}
+
+func TestDownloadMediaPickerKeepsCarouselItems(t *testing.T) {
+	const carouselItems = 20
+
+	picker := make([]any, carouselItems)
+	for i := range picker {
+		picker[i] = map[string]any{"type": "photo", "url": fmt.Sprintf("/photo/%d", i)}
+	}
+
+	srv := newTestServer(t, map[string]any{
+		"status": "picker",
+		"picker": picker,
+	}, []byte("fake jpeg bytes"))
+
+	d := New(srv.URL, testLogger())
+	result, err := d.DownloadMedia(context.Background(), "https://www.instagram.com/p/DbKTeD9PKTz/")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	defer func() { _ = os.RemoveAll(filepath.Dir(result.Items[0].FilePath)) }()
+
+	if len(result.Items) != carouselItems {
+		t.Fatalf("got %d items, want %d", len(result.Items), carouselItems)
+	}
+	for i, item := range result.Items {
+		if item.Type != domain.MediaPhoto {
+			t.Errorf("item %d type = %v, want MediaPhoto", i, item.Type)
+		}
+		if want := fmt.Sprintf("%s/photo/%d", srv.URL, i); item.URL != want {
+			t.Errorf("item %d url = %q, want %q", i, item.URL, want)
+		}
+	}
+}
+
+func TestDownloadMediaPickerCapsLongSets(t *testing.T) {
+	picker := make([]any, maxPickerItems+5)
+	for i := range picker {
+		picker[i] = map[string]any{"type": "photo", "url": fmt.Sprintf("/photo/%d", i)}
+	}
+
+	srv := newTestServer(t, map[string]any{
+		"status": "picker",
+		"picker": picker,
+	}, []byte("fake jpeg bytes"))
+
+	d := New(srv.URL, testLogger())
+	result, err := d.DownloadMedia(context.Background(), "https://www.instagram.com/p/DbKTeD9PKTz/")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	defer func() { _ = os.RemoveAll(filepath.Dir(result.Items[0].FilePath)) }()
+
+	if len(result.Items) != maxPickerItems {
+		t.Fatalf("got %d items, want %d", len(result.Items), maxPickerItems)
 	}
 }
 

@@ -25,6 +25,7 @@ const (
 	analyzeTimeout     = 45 * time.Second
 	localBotAPIMaxSize = 2000 * 1024 * 1024 // 2 GB
 	minDiskSpaceBytes  = 1024 * 1024 * 1024 // 1 GB
+	telegramAlbumLimit = 10                 // items per Telegram album
 )
 
 func (b *Bot) RegisterHandlers(allowedUsers []string) {
@@ -476,9 +477,6 @@ func (b *Bot) sendMedia(client *tele.Bot, c tele.Context, result *domain.MediaRe
 
 	var album tele.Album
 	for i, item := range result.Items {
-		if i >= 10 {
-			break
-		}
 		switch item.Type {
 		case domain.MediaPhoto:
 			photo := &tele.Photo{File: tele.FromDisk(item.FilePath)}
@@ -501,8 +499,15 @@ func (b *Bot) sendMedia(client *tele.Bot, c tele.Context, result *domain.MediaRe
 		}
 	}
 
-	_, err := client.SendAlbum(c.Recipient(), album)
-	return err
+	// A Telegram album holds at most 10 items, so longer sets are sent as
+	// consecutive albums. Only the first one carries the caption.
+	for start := 0; start < len(album); start += telegramAlbumLimit {
+		end := min(start+telegramAlbumLimit, len(album))
+		if _, err := client.SendAlbum(c.Recipient(), album[start:end]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ── /settings command ─────────────────────────────────────────────────────────
