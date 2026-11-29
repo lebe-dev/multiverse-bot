@@ -68,9 +68,10 @@ release-dev: lint test
         -t {{ image }}:{{ dev_version }} .
     docker push {{ image }}:{{ dev_version }}
 
+# The dev image is amd64-only, so the pull pins the platform to work on arm64 hosts.
 # Point latest at the {VERSION}-{GIT SHORT HASH} image and run it on the server
 deploy-dev:
-    docker pull {{ image }}:{{ dev_version }}
+    docker pull --platform=linux/amd64 {{ image }}:{{ dev_version }}
     docker tag {{ image }}:{{ dev_version }} {{ image }}:latest
     docker push {{ image }}:latest
     ssh kaiman 'cd /opt/multiverse-bot && export IMAGE_TAG={{ dev_version }} && docker compose pull && docker compose down && docker compose up -d'
