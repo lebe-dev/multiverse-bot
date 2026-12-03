@@ -38,6 +38,53 @@ test-android:
 build-android:
     cd android && ./gradlew --max-workers=2 assembleDebug
 
+# Install the debug build on the single device connected over USB
+deploy-android: build-android
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    adb=""
+    for sdk in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}"; do
+        if [[ -n "$sdk" && -x "$sdk/platform-tools/adb" ]]; then
+            adb="$sdk/platform-tools/adb"
+            break
+        fi
+    done
+    if [[ -z "$adb" ]]; then
+        adb="$(command -v adb || true)"
+    fi
+    if [[ -z "$adb" ]]; then
+        echo "adb not found, set ANDROID_HOME or add platform-tools to PATH" >&2
+        exit 1
+    fi
+
+    devices=()
+    while read -r serial state; do
+        if [[ "$state" == "device" ]]; then
+            devices+=("$serial")
+        fi
+    done < <("$adb" devices | tail -n +2)
+
+    if (( ${#devices[@]} == 0 )); then
+        echo "no device connected over USB" >&2
+        "$adb" devices >&2
+        exit 1
+    fi
+    if (( ${#devices[@]} > 1 )); then
+        echo "multiple devices connected, refusing to install:" >&2
+        printf '  %s\n' "${devices[@]}" >&2
+        echo "disconnect all but one device and retry" >&2
+        exit 1
+    fi
+
+    apk="android/app/build/outputs/apk/debug/app-universal-debug.apk"
+    if [[ ! -f "$apk" ]]; then
+        echo "missing $apk, run just build-android first" >&2
+        exit 1
+    fi
+
+    "$adb" -s "${devices[0]}" install -r "$apk"
+
 ########################################
 # DEV
 ########################################

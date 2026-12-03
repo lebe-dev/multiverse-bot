@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -23,16 +24,55 @@ val gitHash: String =
                 .use { it.readText().trim() }
         }.getOrDefault("unknown")
 
+val projectInfraDir = rootProject.file("../.project-infra")
+
+/** Reads a value from the repository .env file. */
+fun dotenvValue(name: String): String? {
+    val envFile = rootProject.file("../.env")
+    if (!envFile.isFile) {
+        return null
+    }
+    return envFile.readLines()
+        .asSequence()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && !it.startsWith("#") }
+        .map { it.removePrefix("export ").trim() }
+        .firstOrNull { it.substringBefore('=').trim() == name }
+        ?.substringAfter('=', "")
+        ?.trim()
+        ?.removeSurrounding("\"")
+        ?.removeSurrounding("'")
+        ?.takeIf { it.isNotEmpty() }
+}
+
+val localSigningProperties =
+    Properties().apply {
+        val file = projectInfraDir.resolve("android-signing.properties")
+        if (file.isFile) {
+            file.inputStream().use(::load)
+        }
+    }
+
+fun signingValue(
+    environment: String,
+    key: String,
+): String? =
+    System.getenv(environment)?.takeIf { it.isNotBlank() }
+        ?: localSigningProperties.getProperty(key)?.takeIf { it.isNotBlank() }
+
 val sentryDsn: String =
     (findProperty("androidSentryDsn") as String?)
-        ?: System.getenv("ANDROID_SENTRY_DSN")
+        ?: System.getenv("ANDROID_SENTRY_DSN")?.takeIf { it.isNotBlank() }
+        ?: dotenvValue("ANDROID_SENTRY_DSN")
         ?: ""
 
 val releaseKeystoreFile: File? =
-    System.getenv("ANDROID_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }?.let(::file)?.takeIf { it.isFile }
-val releaseStorePassword: String? = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-val releaseKeyAlias: String? = System.getenv("ANDROID_KEY_ALIAS")
-val releaseKeyPassword: String? = System.getenv("ANDROID_KEY_PASSWORD")
+    signingValue("ANDROID_KEYSTORE_PATH", "storeFile")
+        ?.let { path -> if (File(path).isAbsolute) File(path) else projectInfraDir.resolve(path) }
+        ?.takeIf { it.isFile }
+val releaseStorePassword: String? = signingValue("ANDROID_KEYSTORE_PASSWORD", "storePassword")
+val releaseKeyAlias: String? = signingValue("ANDROID_KEY_ALIAS", "keyAlias")
+val releaseKeyPassword: String? = signingValue("ANDROID_KEY_PASSWORD", "keyPassword")
 
 /**
  * Mirrors SemVer.versionCode in :core:domain. Stable releases rank above prereleases of
