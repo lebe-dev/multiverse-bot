@@ -24,9 +24,15 @@ val gitHash: String =
         }.getOrDefault("unknown")
 
 val sentryDsn: String =
-    (findProperty("sentryDsn") as String?)
-        ?: System.getenv("SENTRY_DSN")
+    (findProperty("androidSentryDsn") as String?)
+        ?: System.getenv("ANDROID_SENTRY_DSN")
         ?: ""
+
+val releaseKeystoreFile: File? =
+    System.getenv("ANDROID_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }?.let(::file)?.takeIf { it.isFile }
+val releaseStorePassword: String? = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+val releaseKeyAlias: String? = System.getenv("ANDROID_KEY_ALIAS")
+val releaseKeyPassword: String? = System.getenv("ANDROID_KEY_PASSWORD")
 
 /**
  * Mirrors SemVer.versionCode in :core:domain. Stable releases rank above prereleases of
@@ -74,13 +80,38 @@ android {
         buildConfigField("String", "SENTRY_DSN", "\"$sentryDsn\"")
     }
 
+    signingConfigs {
+        val keystore = releaseKeystoreFile
+        val storePass = releaseStorePassword
+        val alias = releaseKeyAlias
+        val keyPass = releaseKeyPassword
+        if (keystore != null && !storePass.isNullOrBlank() && !alias.isNullOrBlank() && !keyPass.isNullOrBlank()) {
+            create("release") {
+                storeFile = keystore
+                storePassword = storePass
+                keyAlias = alias
+                keyPassword = keyPass
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+        }
+    }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = true
         }
     }
 
