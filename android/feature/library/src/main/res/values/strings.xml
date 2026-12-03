@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_title">Library</string>
+    <string name="library_count">%1$d items</string>
+    <string name="library_empty_title">Nothing here yet</string>
+    <string name="library_empty_body">Downloads you keep appear here for %1$d days.</string>
+    <string name="library_clean_expired">Clean expired</string>
+    <string name="library_storage_usage">%1$s of %2$s</string>
+    <string name="library_retention_days">Kept for %1$d days</string>
+    <string name="library_filter_all">All</string>
+    <string name="library_filter_videos">Videos</string>
+    <string name="library_filter_animations">Animations</string>
+    <string name="library_filter_audio">Audio</string>
+    <string name="library_filter_photos">Photos</string>
+    <string name="library_filter_pinned">Pinned</string>
+    <string name="library_layout_grid">Grid</string>
+    <string name="library_layout_list">List</string>
+    <string name="library_ttl_pinned">Pinned</string>
+    <string name="library_ttl_days_left">%1$dd left</string>
+    <string name="library_ttl_expires_soon">Expires soon</string>
+    <string name="library_action_more">More actions</string>
+    <string name="library_action_share">Share</string>
+    <string name="library_action_save_gallery">Save to Gallery</string>
+    <string name="library_action_pin">Pin</string>
+    <string name="library_action_unpin">Unpin</string>
+    <string name="library_action_delete">Delete now</string>
+    <string name="library_action_open_original">Open original</string>
+    <string name="library_share_chooser">Share media</string>
+    <string name="library_viewer_close">Close</string>
+    <string name="library_exported">Saved to Gallery</string>
+    <string name="library_export_failed">Could not save to Gallery</string>
+    <string name="library_export_permission">Storage permission is required to save on this Android version</string>
+    <string name="library_cleaned">Removed %1$d items</string>
+    <string name="library_nothing_to_clean">Nothing to clean</string>
+    <string name="library_deleted">Item deleted</string>
+    <string name="library_pinned">Pinned</string>
+    <string name="library_unpinned">Unpinned</string>
+    <string name="library_operation_failed">Something went wrong</string>
+    <string name="library_open_failed">Could not open the link</string>
+    <string name="library_thumbnail">Preview</string>
+</resources>

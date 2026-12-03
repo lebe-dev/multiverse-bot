@@ -1,0 +1,37 @@
+package ru.tinyops.android.multiverse.feature.library.storage
+
+import android.content.Intent
+import android.net.Uri
+import ru.tinyops.android.multiverse.core.domain.DownloadedMedia
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** User initiated actions available from the library screen. */
+interface LibraryActions {
+    suspend fun saveToGallery(media: DownloadedMedia): ExportResult
+
+    fun share(
+        media: DownloadedMedia,
+        includeCaption: Boolean,
+    ): Intent
+
+    fun openOriginal(media: DownloadedMedia): Intent
+}
+
+@Singleton
+class AndroidLibraryActions
+    @Inject
+    constructor(
+        private val exporter: MediaGalleryExporter,
+        private val sharer: MediaShareIntentFactory,
+    ) : LibraryActions {
+        override suspend fun saveToGallery(media: DownloadedMedia): ExportResult = exporter.export(media)
+
+        override fun share(
+            media: DownloadedMedia,
+            includeCaption: Boolean,
+        ): Intent = sharer.create(media, includeCaption)
+
+        override fun openOriginal(media: DownloadedMedia): Intent =
+            Intent(Intent.ACTION_VIEW, Uri.parse(media.sourceUrl))
+    }

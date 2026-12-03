@@ -1,0 +1,152 @@
+package ru.tinyops.android.multiverse.feature.library
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import ru.tinyops.android.multiverse.core.domain.AppSettings
+import ru.tinyops.android.multiverse.core.domain.MediaType
+import ru.tinyops.android.multiverse.core.usecase.retention.RetentionService
+import java.time.Clock
+import java.time.ZoneOffset
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LibraryViewModelTest {
+    @get:Rule
+    val mainRule = MainDispatcherRule()
+
+    private val clock: Clock = Clock.fixed(testNow, ZoneOffset.UTC)
+
+    @Test
+    fun `exposes items and storage totals`() =
+        runTest(mainRule.dispatcher) {
+            val store =
+                FakeMediaLibraryStore(
+                    listOf(
+                        testMedia("a", size = 100),
+                        testMedia("b", size = 200, pinned = true),
+                    ),
+                )
+            val viewModel = viewModel(store)
+
+            advanceUntilIdle()
+
+            assertEquals(setOf("a", "b"), viewModel.uiState.value.items.map { it.id }.toSet())
+            assertEquals(300, viewModel.uiState.value.usedBytes)
+            assertEquals(1_000, viewModel.uiState.value.maxBytes)
+        }
+
+    @Test
+    fun `filters by kind and pin state`() =
+        runTest(mainRule.dispatcher) {
+            val store =
+                FakeMediaLibraryStore(
+                    listOf(
+                        testMedia("video", type = MediaType.VIDEO),
+                        testMedia("audio", type = MediaType.AUDIO),
+                        testMedia("pinned", type = MediaType.PHOTO, pinned = true),
+                    ),
+                )
+            val viewModel = viewModel(store)
+
+            viewModel.setFilter(LibraryFilter.AUDIO)
+            advanceUntilIdle()
+            assertEquals(listOf("audio"), viewModel.uiState.value.visibleItems.map { it.id })
+
+            viewModel.setFilter(LibraryFilter.PINNED)
+            advanceUntilIdle()
+            assertEquals(listOf("pinned"), viewModel.uiState.value.visibleItems.map { it.id })
+
+            viewModel.setLayout(LibraryLayout.LIST)
+            advanceUntilIdle()
+            assertEquals(LibraryLayout.LIST, viewModel.uiState.value.layout)
+        }
+
+    @Test
+    fun `toggles pin and emits an event`() =
+        runTest(mainRule.dispatcher) {
+            val store = FakeMediaLibraryStore(listOf(testMedia("a")))
+            val viewModel = viewModel(store)
+            val events = mutableListOf<LibraryEvent>()
+            val job = launch { viewModel.events.collect { events.add(it) } }
+
+            viewModel.togglePinned(store.items.getValue("a"))
+            advanceUntilIdle()
+
+            assertEquals(true, store.items.getValue("a").pinned)
+            assertEquals(listOf<LibraryEvent>(LibraryEvent.PinChanged(true)), events)
+            job.cancel()
+        }
+
+    @Test
+    fun `deletes an item and emits an event`() =
+        runTest(mainRule.dispatcher) {
+            val store = FakeMediaLibraryStore(listOf(testMedia("a")))
+            val viewModel = viewModel(store)
+            val events = mutableListOf<LibraryEvent>()
+            val job = launch { viewModel.events.collect { events.add(it) } }
+
+            viewModel.deleteNow(store.items.getValue("a"))
+            advanceUntilIdle()
+
+            assertTrue(store.items.isEmpty())
+            assertEquals(listOf<LibraryEvent>(LibraryEvent.Deleted), events)
+            job.cancel()
+        }
+
+    @Test
+    fun `cleans expired items and reports the count`() =
+        runTest(mainRule.dispatcher) {
+            val store =
+                FakeMediaLibraryStore(
+                    listOf(
+                        testMedia("expired", expiresAt = testNow.minusSeconds(1)),
+                        testMedia("fresh", expiresAt = testNow.plusSeconds(3_600)),
+                    ),
+                )
+            val viewModel = viewModel(store)
+            val events = mutableListOf<LibraryEvent>()
+            val job = launch { viewModel.events.collect { events.add(it) } }
+
+            viewModel.cleanExpired()
+            advanceUntilIdle()
+
+            assertEquals(setOf("fresh"), store.items.keys)
+            assertEquals(listOf<LibraryEvent>(LibraryEvent.Cleaned(1)), events)
+            job.cancel()
+        }
+
+    @Test
+    fun `reports failures as operation failed`() =
+        runTest(mainRule.dispatcher) {
+            val store = FakeMediaLibraryStore(listOf(testMedia("a")))
+            val viewModel = viewModel(store)
+            val events = mutableListOf<LibraryEvent>()
+            val job = launch { viewModel.events.collect { events.add(it) } }
+            store.failure = IllegalStateException("boom")
+
+            viewModel.togglePinned(store.items.getValue("a"))
+            advanceUntilIdle()
+
+            assertEquals(listOf<LibraryEvent>(LibraryEvent.OperationFailed), events)
+            job.cancel()
+        }
+
+    private fun viewModel(store: FakeMediaLibraryStore): LibraryViewModel {
+        val settings = FakeSettingsRepository(AppSettings(maxCacheBytes = 1_000))
+        val retention =
+            RetentionService(
+                library = store,
+                settings = settings,
+                files = FakeLibraryFileStore(),
+                clock = clock,
+                ioDispatcher = Dispatchers.Unconfined,
+            )
+        return LibraryViewModel(store, retention, settings, clock)
+    }
+}
