@@ -103,6 +103,10 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        jniLibs {
+            // yt-dlp and ffmpeg are executed from the extracted native library directory.
+            useLegacyPackaging = true
+        }
     }
 }
 

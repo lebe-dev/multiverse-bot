@@ -1,0 +1,188 @@
+package ru.tinyops.android.multiverse.feature.downloader.ytdlp
+
+import ru.tinyops.android.multiverse.core.domain.CookieMaterializer
+import ru.tinyops.android.multiverse.core.domain.DownloadError
+import ru.tinyops.android.multiverse.core.domain.Downloader
+import ru.tinyops.android.multiverse.core.domain.FormatSummary
+import ru.tinyops.android.multiverse.core.domain.MediaItem
+import ru.tinyops.android.multiverse.core.domain.MediaResult
+import ru.tinyops.android.multiverse.core.domain.MediaType
+import ru.tinyops.android.multiverse.core.domain.Platform
+import ru.tinyops.android.multiverse.core.domain.PlatformDetector
+import ru.tinyops.android.multiverse.core.domain.Quality
+import ru.tinyops.android.multiverse.core.domain.QualityDownloader
+import java.io.File
+import java.util.UUID
+
+/**
+ * Downloads public media through the bundled yt-dlp.
+ *
+ * Threads is deliberately absent: yt-dlp has no Threads extractor, so it only fails and masks
+ * the real error from the Threads backends.
+ */
+class YtDlpDownloader(
+    private val runner: YtDlpProcessRunner,
+    private val platformDetector: PlatformDetector,
+    private val scratchDirectory: () -> File,
+    private val cookieMaterializer: CookieMaterializer? = null,
+) : Downloader,
+    QualityDownloader {
+    override fun supports(platform: Platform): Boolean = platform in SUPPORTED_PLATFORMS
+
+    override suspend fun download(url: String): MediaResult = downloadMedia(url, YtDlpFormat.Video(Quality.default))
+
+    override suspend fun downloadQuality(
+        url: String,
+        quality: Quality,
+    ): MediaResult = downloadMedia(url, YtDlpFormat.Video(quality))
+
+    override suspend fun downloadBest(url: String): MediaResult = downloadMedia(url, YtDlpFormat.Best)
+
+    override suspend fun downloadAudio(url: String): MediaResult = downloadMedia(url, YtDlpFormat.Audio)
+
+    override suspend fun analyzeFormats(url: String): FormatSummary {
+        val platform = requireSupported(url)
+        val request =
+            YtDlpRequest(
+                url = normalizeUrl(url),
+                options =
+                    buildList {
+                        add(YtDlpOption("--dump-json"))
+                        add(YtDlpOption("--no-playlist"))
+                        add(YtDlpOption("--no-warnings"))
+                        addAll(cookieOptions(platform))
+                    },
+            )
+
+        val result = runner.execute(request)
+        if (!result.isSuccess) {
+            throw YtDlpErrorClassifier.classify(result.errorText)
+        }
+        return parseFormatsJson(result.stdout)
+    }
+
+    /**
+     * Downloads the URL with the requested output kind.
+     *
+     * The returned item lives in a directory owned by the caller: the directory name includes
+     * [processId], and removing it after consuming the file is the caller's responsibility.
+     */
+    suspend fun downloadMedia(
+        url: String,
+        format: YtDlpFormat,
+        processId: String? = null,
+        onProgress: YtDlpProgressListener? = null,
+    ): MediaResult {
+        val platform = requireSupported(url)
+        val requestId = processId ?: UUID.randomUUID().toString()
+        val workDirectory = File(scratchDirectory(), "ytdlp-${safeName(requestId)}").apply { mkdirs() }
+        val metadataFile = File(workDirectory, METADATA_FILE)
+        var produced = false
+
+        try {
+            val request =
+                YtDlpRequest(
+                    url = normalizeUrl(url),
+                    options =
+                        buildList {
+                            add(YtDlpOption("--format", selectorFor(format)))
+                            add(YtDlpOption("--output", File(workDirectory, "%(id)s.%(ext)s").absolutePath))
+                            add(YtDlpOption("--no-playlist"))
+                            add(YtDlpOption("--no-warnings"))
+                            addAll(cookieOptions(platform))
+                        },
+                    rawArguments = listOf("--print-to-file", "after_move:%(title)s", metadataFile.absolutePath),
+                    processId = requestId,
+                )
+
+            val result = runner.execute(request, onProgress)
+            if (!result.isSuccess) {
+                throw YtDlpErrorClassifier.classify(result.errorText)
+            }
+
+            val mediaFile =
+                findMediaFile(workDirectory)
+                    ?: throw DownloadError.DownloadFailed("yt-dlp produced no file")
+
+            produced = true
+            return MediaResult(
+                items =
+                    listOf(
+                        MediaItem(
+                            type = if (format == YtDlpFormat.Audio) MediaType.AUDIO else MediaType.VIDEO,
+                            filePath = mediaFile.absolutePath,
+                            size = mediaFile.length(),
+                            url = url,
+                            mimeType = mimeTypeOf(mediaFile.name),
+                        ),
+                    ),
+                title = readTitle(metadataFile),
+                platform = platform,
+                url = url,
+            )
+        } finally {
+            if (!produced) {
+                workDirectory.deleteRecursively()
+            }
+        }
+    }
+
+    /** Stops the yt-dlp process started with the given id. */
+    fun cancel(processId: String): Boolean = runner.cancel(processId)
+
+    private fun requireSupported(url: String): Platform {
+        val platform = platformDetector.detect(url)
+        if (!supports(platform)) {
+            throw DownloadError.UnsupportedPlatform("yt-dlp does not handle ${platform.key}")
+        }
+        return platform
+    }
+
+    private suspend fun cookieOptions(platform: Platform): List<YtDlpOption> {
+        val materializer = cookieMaterializer ?: return emptyList()
+        val cookieFile = runCatching { materializer.materialize(platform) }.getOrNull() ?: return emptyList()
+        return listOf(YtDlpOption("--cookies", cookieFile.absolutePath))
+    }
+
+    private fun findMediaFile(directory: File): File? =
+        directory
+            .listFiles()
+            ?.filter { it.isFile && it.length() > 0 && it.extension.lowercase() in MEDIA_EXTENSIONS }
+            ?.maxByOrNull { it.length() }
+
+    private fun readTitle(metadataFile: File): String =
+        runCatching { metadataFile.readText().trim() }.getOrDefault("").lineSequence().firstOrNull().orEmpty()
+
+    private fun safeName(value: String): String = value.replace(NON_SAFE_NAME, "_")
+
+    private fun mimeTypeOf(fileName: String): String = MIME_TYPES[File(fileName).extension.lowercase()] ?: "video/mp4"
+
+    private companion object {
+        val SUPPORTED_PLATFORMS =
+            setOf(Platform.YOUTUBE, Platform.INSTAGRAM, Platform.TWITTER, Platform.REDDIT)
+
+        val MEDIA_EXTENSIONS =
+            setOf("mp4", "mkv", "webm", "m4a", "mp3", "opus", "aac", "flv", "mov", "3gp", "ts")
+
+        val MIME_TYPES =
+            mapOf(
+                "mp4" to "video/mp4",
+                "m4v" to "video/x-m4v",
+                "mkv" to "video/x-matroska",
+                "webm" to "video/webm",
+                "mov" to "video/quicktime",
+                "flv" to "video/x-flv",
+                "3gp" to "video/3gpp",
+                "ts" to "video/mp2t",
+                "m4a" to "audio/mp4",
+                "mp3" to "audio/mpeg",
+                "opus" to "audio/opus",
+                "aac" to "audio/aac",
+                "ogg" to "audio/ogg",
+            )
+
+        val NON_SAFE_NAME = Regex("[^A-Za-z0-9._-]")
+
+        const val METADATA_FILE = "metadata.txt"
+    }
+}
