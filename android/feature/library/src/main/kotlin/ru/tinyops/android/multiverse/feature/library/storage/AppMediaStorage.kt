@@ -5,6 +5,9 @@ package ru.tinyops.android.multiverse.feature.library.storage
 import android.content.Context
 import android.os.Environment
 import dagger.hilt.android.qualifiers.ApplicationContext
+import ru.tinyops.android.multiverse.core.usecase.download.CommittedItem
+import ru.tinyops.android.multiverse.core.usecase.download.DownloadStorage
+import ru.tinyops.android.multiverse.core.usecase.download.StagedItem
 import ru.tinyops.android.multiverse.core.usecase.retention.LibraryFileStore
 import java.io.File
 import java.io.IOException
@@ -26,7 +29,7 @@ class AppMediaStorage
     @Inject
     constructor(
         @ApplicationContext context: Context,
-    ) : LibraryFileStore {
+    ) : LibraryFileStore, DownloadStorage {
         private val appContext: Context = context.applicationContext
 
         /** Root of the temporary library. */
@@ -40,10 +43,10 @@ class AppMediaStorage
         }
 
         /** Scratch directory for a download job. */
-        fun scratchDirectory(jobId: String): File = File(workRoot, safeSegment(jobId)).apply { mkdirs() }
+        override fun scratchDirectory(jobId: String): File = File(workRoot, safeSegment(jobId)).apply { mkdirs() }
 
         /** Deletes the scratch directory of a job. */
-        fun clearScratch(jobId: String) {
+        override fun clearScratch(jobId: String) {
             File(workRoot, safeSegment(jobId)).deleteRecursively()
         }
 
@@ -74,6 +77,33 @@ class AppMediaStorage
                 }
             clearScratch(jobId)
             return committed
+        }
+
+        override fun commitItems(
+            jobId: String,
+            items: List<StagedItem>,
+        ): List<CommittedItem> {
+            val committed =
+                items.map { item ->
+                    val target = libraryDirectory(item.itemId).apply { mkdirs() }
+                    CommittedItem(
+                        itemId = item.itemId,
+                        mediaFile = moveInto(item.mediaFile, target),
+                        thumbFile = item.thumbFile?.let { moveInto(it, target) },
+                    )
+                }
+            clearScratch(jobId)
+            return committed
+        }
+
+        private fun moveInto(
+            source: File,
+            target: File,
+        ): File {
+            require(source.exists()) { "missing file to commit: ${source.name}" }
+            val destination = File(target, safeFileName(source.name))
+            moveFile(source, destination)
+            return destination
         }
 
         override fun exists(path: String): Boolean = File(path).exists()

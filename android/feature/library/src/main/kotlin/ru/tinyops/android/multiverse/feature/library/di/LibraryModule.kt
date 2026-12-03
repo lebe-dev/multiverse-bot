@@ -7,6 +7,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import ru.tinyops.android.multiverse.core.domain.MediaLibraryStore
 import ru.tinyops.android.multiverse.core.domain.SettingsRepository
+import ru.tinyops.android.multiverse.core.usecase.download.DownloadStorage
 import ru.tinyops.android.multiverse.core.usecase.retention.LibraryFileStore
 import ru.tinyops.android.multiverse.core.usecase.retention.RetentionService
 import ru.tinyops.android.multiverse.feature.library.storage.AndroidLibraryActions
@@ -26,6 +27,9 @@ import javax.inject.Singleton
 abstract class LibraryStorageModule {
     @Binds
     abstract fun bindLibraryFileStore(storage: AppMediaStorage): LibraryFileStore
+
+    @Binds
+    abstract fun bindDownloadStorage(storage: AppMediaStorage): DownloadStorage
 
     @Binds
     abstract fun bindGalleryExporter(exporter: MediaExporter): MediaGalleryExporter

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_title">Download</string>
+    <string name="download_cancel">Cancel</string>
+    <string name="download_retry">Retry</string>
+    <string name="download_dismiss">Dismiss</string>
+    <string name="download_stage_extracting">Extracting link</string>
+    <string name="download_stage_downloading">Downloading</string>
+    <string name="download_stage_muxing">Finishing</string>
+    <string name="download_channel_name">Downloads</string>
+    <string name="download_channel_description">Progress of media downloads</string>
+    <string name="download_notification_ready">Downloaded and saved to the library</string>
+    <plurals name="download_notification_ready_plural">
+        <item quantity="one">%1$d item saved to the library</item>
+        <item quantity="other">%1$d items saved to the library</item>
+    </plurals>
+    <string name="download_error_unavailable">This post is unavailable or private.</string>
+    <string name="download_error_no_media">This post has no downloadable media.</string>
+    <string name="download_error_unsupported">This link is not supported.</string>
+    <string name="download_error_failed">Download failed. Try again.</string>
+
+    <string name="home_title">Download</string>
+    <string name="home_subtitle">Paste a link or share one from another app</string>
+    <string name="home_url_label">Link</string>
+    <string name="home_url_placeholder">https://</string>
+    <string name="home_paste">Paste</string>
+    <string name="home_clipboard">From clipboard</string>
+    <string name="home_download">Download %1$s</string>
+    <string name="home_audio_only">Audio only (M4A)</string>
+    <string name="home_inspect_formats">Inspect formats</string>
+    <string name="home_queue_title">In progress</string>
+    <string name="home_failed_title">Failed downloads</string>
+    <string name="home_empty">Nothing is downloading right now.</string>
+    <string name="home_formats_title">Available formats</string>
+    <string name="home_formats_loading">Reading available formats</string>
+    <string name="home_formats_failed">Formats are unavailable for this link.</string>
+    <string name="home_format_audio">Audio only (M4A)</string>
+    <string name="home_format_size_unknown">size unknown</string>
+    <string name="home_duration">%1$s long</string>
+    <string name="home_choose_quality">Choose quality</string>
+    <string name="home_start_failed">Could not start the download.</string>
+    <string name="home_invalid_link">This text has no supported link.</string>
+    <string name="home_percent">%1$d%%</string>
+
+    <string name="share_title">Multiverse</string>
+    <string name="share_unsupported">This link is not supported.</string>
+    <string name="share_download">Download %1$s</string>
+    <string name="share_audio">Audio only</string>
+    <string name="share_choose_quality">Choose quality</string>
+    <string name="share_close">Close</string>
+</resources>

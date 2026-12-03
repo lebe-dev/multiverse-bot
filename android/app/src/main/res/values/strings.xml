@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Multiverse</string>
+    <string name="share_title">Multiverse</string>
+    <string name="share_unsupported">This link is not supported.</string>
+    <string name="share_resolving">Reading the link</string>
+    <string name="share_download">Download %1$s</string>
+    <string name="share_audio">Audio only</string>
+    <string name="share_choose_quality">Choose quality</string>
+    <string name="share_close">Close</string>
+    <string name="share_formats_failed">Formats are unavailable for this link.</string>
 </resources>
