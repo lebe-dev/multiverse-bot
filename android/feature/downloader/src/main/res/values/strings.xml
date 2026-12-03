@@ -18,7 +18,6 @@
     <string name="download_error_no_media">This post has no downloadable media.</string>
     <string name="download_error_unsupported">This link is not supported.</string>
     <string name="download_error_failed">Download failed. Try again.</string>
-
     <string name="home_title">Download</string>
     <string name="home_subtitle">Paste a link or share one from another app</string>
     <string name="home_url_label">Link</string>
@@ -37,15 +36,7 @@
     <string name="home_format_audio">Audio only (M4A)</string>
     <string name="home_format_size_unknown">size unknown</string>
     <string name="home_duration">%1$s long</string>
-    <string name="home_choose_quality">Choose quality</string>
     <string name="home_start_failed">Could not start the download.</string>
     <string name="home_invalid_link">This text has no supported link.</string>
-    <string name="home_percent">%1$d%%</string>
 
-    <string name="share_title">Multiverse</string>
-    <string name="share_unsupported">This link is not supported.</string>
-    <string name="share_download">Download %1$s</string>
-    <string name="share_audio">Audio only</string>
-    <string name="share_choose_quality">Choose quality</string>
-    <string name="share_close">Close</string>
 </resources>
