@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <external-files-path
+        name="library_external"
+        path="Movies/library/" />
+    <files-path
+        name="library_internal"
+        path="library/" />
+    <cache-path
+        name="updates"
+        path="updates/" />
+    <files-path
+        name="exports"
+        path="exports/" />
+</paths>

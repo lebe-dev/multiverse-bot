@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- Launcher icons are split by API level: a baseline variant and a monochrome variant. -->
+    <issue id="MonochromeLauncherIcon" severity="ignore" />
+    <issue id="ObsoleteSdkInt">
+        <ignore path="src/main/res/mipmap-anydpi-v26" />
+    </issue>
+</lint>

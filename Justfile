@@ -26,6 +26,19 @@ build: lint test
     go build -ldflags="-X main.Version={{ app_version }} -X main.Build={{ app_build }}" -o bin/multiverse-bot ./cmd/bot
 
 ########################################
+# ANDROID
+########################################
+
+lint-android:
+    cd android && ./gradlew --max-workers=2 ktlintCheck detekt lintDebug
+
+test-android:
+    cd android && ./gradlew --max-workers=2 testDebugUnitTest :core:domain:test :core:usecase:test
+
+build-android:
+    cd android && ./gradlew --max-workers=2 assembleDebug
+
+########################################
 # DEV
 ########################################
 
