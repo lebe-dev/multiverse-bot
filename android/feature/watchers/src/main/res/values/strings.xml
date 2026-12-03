@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watchers_title">Watchers</string>
+    <string name="watchers_refresh">Check now</string>
+    <string name="watchers_add_subscription">Add subscription</string>
+    <string name="watchers_add">Add</string>
+    <string name="watchers_add_title">Add to %1$s</string>
+    <string name="watchers_add_field">Channel or profile</string>
+    <string name="watchers_add_hint_youtube">Channel URL, @handle, or UC id</string>
+    <string name="watchers_add_hint_instagram">Username or profile URL</string>
+    <string name="watchers_cancel">Cancel</string>
+    <string name="watchers_subscriptions">Subscriptions</string>
+    <string name="watchers_recent">Recent</string>
+    <string name="watchers_empty_subscriptions">No subscriptions yet</string>
+    <string name="watchers_empty_recent">Nothing new yet</string>
+    <string name="watchers_last_checked">Last checked %1$s</string>
+    <string name="watchers_never_checked">Not checked yet</string>
+    <string name="watchers_unsubscribe">Unsubscribe</string>
+    <string name="watchers_unsubscribe_title">Unsubscribe from %1$s?</string>
+    <string name="watchers_unsubscribe_body">New items from this source will no longer be checked.</string>
+    <string name="watchers_download">Download</string>
+    <string name="watchers_open">Open</string>
+    <string name="watchers_error_invalid">That channel or profile was not found.</string>
+    <string name="watchers_error_limit">You reached the subscription limit.</string>
+    <string name="watchers_error_already">Already subscribed.</string>
+    <string name="watchers_error_not_subscribed">This subscription no longer exists.</string>
+    <string name="watchers_error_failed">Something went wrong.</string>
+    <string name="watchers_error_download">Could not start the download.</string>
+    <string name="watchers_error_open">Could not open the link.</string>
+    <string name="watchers_tab_youtube">YouTube</string>
+    <string name="watchers_tab_stories">IG Stories</string>
+    <string name="watchers_tab_posts">IG Posts</string>
+    <string name="watchers_channel_name">Watchers</string>
+    <string name="watchers_channel_description">New videos, stories, and posts</string>
+    <string name="watchers_loading">Checking for new items</string>
+</resources>
