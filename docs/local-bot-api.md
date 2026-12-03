@@ -33,9 +33,10 @@ TELEGRAM_API_HASH=your_api_hash
 docker compose up -d
 ```
 
-Docker Compose поднимет три сервиса:
+Docker Compose поднимет четыре сервиса:
 - `telegram-bot-api` — локальный сервер Telegram (файлы до 2 ГБ)
 - `cobalt` — бэкенд для Instagram и Twitter
+- `watchtower` — автообновление контейнера `cobalt`
 - `bot` — сам бот
 
 ```bash

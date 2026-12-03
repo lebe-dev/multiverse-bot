@@ -87,6 +87,7 @@
 |---|---|
 | `/start`, `/help` | Приветствие и список команд |
 | `/settings` | Настройки качества и подписей |
+| `/watch` | Показать все активные подписки (YouTube, Instagram) |
 | `/watch_youtube <url>` | Подписаться на YouTube-канал |
 | `/watch_instagram_stories <url>` | Подписаться на Instagram сторис (требует `INSTAGRAM_FEATURES_ENABLED=true`) |
 | `/watch_instagram_posts <url>` | Подписаться на Instagram посты (требует `INSTAGRAM_FEATURES_ENABLED=true`) |

@@ -21,25 +21,11 @@ Instagram требует аутентификацию для скачивани�
 
 ## Как передать cookies боту
 
-**Способ 1 — через Telegram (рекомендуется):**
+1. Убедитесь, что в `.env` включено `INSTAGRAM_FEATURES_ENABLED=true`.
+2. Отправьте боту команду `/add_instagram_cookies` (доступно только для `ADMIN_USERS`).
+3. Прикрепите файл `instagram-cookies.txt` или вставьте его содержимое текстом.
 
-1. Отправьте боту команду `/add_instagram_cookies`
-2. Прикрепите файл `instagram-cookies.txt` следующим сообщением
-
-Бот сохранит файл на сервере и ответит подтверждением. Доступно только для пользователей из `ADMIN_USERS`.
-
-**Способ 2 — вручную на сервере:**
-
-```bash
-# Скопировать файл в директорию бота
-scp instagram-cookies.txt user@your-server:/path/to/bot/instagram-cookies.txt
-```
-
-Убедитесь, что переменная окружения указывает на правильный путь:
-
-```env
-INSTAGRAM_COOKIES_FILE=/path/to/instagram-cookies.txt
-```
+Бот сохранит cookies в SQLite и сразу начнёт использовать их без перезапуска. Удалить cookies можно командой `/delete_instagram_cookies`, проверить статус — через `/admin`.
 
 ## Когда cookies протухают
 

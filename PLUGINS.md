@@ -93,7 +93,7 @@ plugins:
 | `url_patterns` | array | Нет | Регулярные выражения Go для сопоставления URL |
 
 **Валидация при старте:**
-- Команды не должны совпадать с встроенными (`/start`, `/settings`, `/config`, `/cookies`, `/details`, `/save`, `/auth`, `/disconnect`, `/watch`)
+- Команды не должны совпадать с встроенными (`/start`, `/settings`, `/details`, `/save`, `/watch`, `/drive`, `/admin`, а также legacy-алиасами `/auth`, `/disconnect`, `/config`, `/cookies`)
 - Команды не должны совпадать между плагинами
 - URL-паттерны должны быть валидными Go regexp
 
@@ -244,7 +244,7 @@ plugins:
 
 1. **Встроенные команды** — `/start`, `/settings` и т.д. Всегда приоритетны.
 2. **Команды плагинов** — `/tiktok` и т.д. Регистрируются при старте.
-3. **Встроенные URL-обработчики** — YouTube, Instagram, Twitter, Threads.
+3. **Встроенные URL-обработчики** — YouTube, Instagram, Twitter, Threads, GIPHY, Reddit.
 4. **URL-паттерны плагинов** — в порядке объявления в `plugins.yml`.
 5. **Fallback** — сообщение «платформа не поддерживается».
 
@@ -339,4 +339,4 @@ func main() {
 }
 ```
 
-Подробная техническая спецификация — в [ARCH.md](ARCH.md).
+Описание архитектуры бота — в [docs/architecture.md](docs/architecture.md).
