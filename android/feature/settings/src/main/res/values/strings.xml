@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_summary_title">Import complete</string>
+    <string name="backup_summary_youtube">YouTube subscriptions</string>
+    <string name="backup_summary_stories">Instagram stories</string>
+    <string name="backup_summary_posts">Instagram posts</string>
+    <!-- %1$d added, %2$d skipped, %3$d failed -->
+    <string name="backup_summary_counts">%1$d added, %2$d skipped, %3$d failed</string>
+    <string name="backup_summary_settings_applied">Settings applied</string>
+    <string name="backup_summary_settings_only">Only the settings were imported.</string>
+    <string name="backup_summary_empty">The file had nothing to import.</string>
+    <string name="backup_summary_close">Close</string>
+</resources>
