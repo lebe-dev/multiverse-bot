@@ -88,7 +88,7 @@ class DownloadNotifications
                     .setSmallIcon(android.R.drawable.stat_sys_download_done)
                     .setContentTitle(title.ifBlank { context.getString(R.string.download_title) })
                     .setContentText(text)
-                    .setContentIntent(openAppIntent())
+                    .setContentIntent(openAppIntent(openLibrary = true))
                     .setAutoCancel(true)
                     .setOnlyAlertOnce(true)
                     .build()
@@ -105,7 +105,7 @@ class DownloadNotifications
                     .setSmallIcon(android.R.drawable.stat_notify_error)
                     .setContentTitle(context.getString(R.string.download_title))
                     .setContentText(message)
-                    .setContentIntent(openAppIntent())
+                    .setContentIntent(openAppIntent(openLibrary = true))
                     .setAutoCancel(true)
                     .setOnlyAlertOnce(true)
                     .build()
@@ -180,10 +180,11 @@ class DownloadNotifications
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
                 PackageManager.PERMISSION_GRANTED
 
-        private fun openAppIntent(): PendingIntent? {
+        private fun openAppIntent(openLibrary: Boolean = false): PendingIntent? {
             val intent =
                 context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    if (openLibrary) putExtra(EXTRA_OPEN_LIBRARY, true)
                 } ?: return null
             return PendingIntent.getActivity(
                 context,
@@ -210,10 +211,14 @@ class DownloadNotifications
 
         private fun notificationId(jobId: String): Int = PROGRESS_BASE + (jobId.hashCode() and NOTIFICATION_MASK)
 
-        private companion object {
+        companion object {
             const val CHANNEL_ID = "downloads"
-            const val PROGRESS_BASE = 10_000
-            const val RESULT_OFFSET = 5_000
-            const val NOTIFICATION_MASK = 0x0FFF
+
+            /** Extra that opens the Library destination for a finished download. */
+            const val EXTRA_OPEN_LIBRARY = "ru.tinyops.android.multiverse.extra.OPEN_LIBRARY"
+
+            private const val PROGRESS_BASE = 10_000
+            private const val RESULT_OFFSET = 5_000
+            private const val NOTIFICATION_MASK = 0x0FFF
         }
     }

@@ -1,0 +1,310 @@
+@file:Suppress("SwallowedException")
+
+package ru.tinyops.android.multiverse.feature.settings
+
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import ru.tinyops.android.multiverse.core.domain.AppSettings
+import ru.tinyops.android.multiverse.core.domain.CookieStore
+import ru.tinyops.android.multiverse.core.domain.ImportResult
+import ru.tinyops.android.multiverse.core.domain.MediaLibraryStore
+import ru.tinyops.android.multiverse.core.domain.Platform
+import ru.tinyops.android.multiverse.core.domain.Quality
+import ru.tinyops.android.multiverse.core.domain.SettingsRepository
+import ru.tinyops.android.multiverse.core.domain.ThemeMode
+import ru.tinyops.android.multiverse.core.domain.ThreadsEngine
+import ru.tinyops.android.multiverse.core.domain.YouTubeEngine
+import ru.tinyops.android.multiverse.core.domain.YtDlpChannel
+import ru.tinyops.android.multiverse.core.usecase.retention.RetentionService
+import ru.tinyops.android.multiverse.feature.settings.backup.BackupDocumentManager
+import ru.tinyops.android.multiverse.feature.updater.ytdlp.YtDlpRuntimeUpdater
+import ru.tinyops.android.multiverse.feature.watchers.schedule.WatcherScheduler
+import javax.inject.Inject
+
+/** State holder of the Settings screen. */
+@HiltViewModel
+class SettingsViewModel
+    @Inject
+    constructor(
+        private val settingsRepository: SettingsRepository,
+        private val cookieStore: CookieStore,
+        private val library: MediaLibraryStore,
+        private val retention: RetentionService,
+        private val backup: BackupDocumentManager,
+        private val watcherScheduler: WatcherScheduler,
+        private val ytdlp: YtDlpRuntimeUpdater,
+    ) : ViewModel() {
+        private data class Extras(
+            val cookies: List<CookiePlatformStatus> = defaultCookieStatuses(),
+            val ytdlpVersion: String? = null,
+            val ytdlpBusy: Boolean = false,
+            val busy: Boolean = false,
+            val importResult: ImportResult? = null,
+            val message: SettingsMessage? = null,
+        )
+
+        private val extras = MutableStateFlow(Extras())
+        private val updateMutex = Mutex()
+
+        val uiState: StateFlow<SettingsUiState> =
+            combine(
+                settingsRepository.settings,
+                library.observeAll().map { items -> items.sumOf { it.sizeBytes } },
+                extras,
+            ) { settings, usedBytes, extra ->
+                SettingsUiState(
+                    settings = settings,
+                    cookies = extra.cookies,
+                    usedBytes = usedBytes,
+                    ytdlpVersion = extra.ytdlpVersion,
+                    ytdlpBusy = extra.ytdlpBusy,
+                    busy = extra.busy,
+                    importResult = extra.importResult,
+                    message = extra.message,
+                )
+            }.stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.Eagerly,
+                initialValue = SettingsUiState(),
+            )
+
+        init {
+            refreshCookies()
+            refreshYtdlpVersion()
+        }
+
+        fun dismissMessage() {
+            extras.update { it.copy(message = null) }
+        }
+
+        fun dismissImportResult() {
+            extras.update { it.copy(importResult = null) }
+        }
+
+        fun setThemeMode(value: ThemeMode) = mutate { it.copy(themeMode = value) }
+
+        fun setDynamicColor(value: Boolean) = mutate { it.copy(dynamicColor = value) }
+
+        fun setDefaultQuality(value: Quality) = mutate { it.copy(defaultQuality = value) }
+
+        fun setIncludeCaption(value: Boolean) = mutate { it.copy(includeCaptionOnShare = value) }
+
+        fun setWifiOnly(value: Boolean) = mutate(resyncWatchers = true) { it.copy(wifiOnlyBackground = value) }
+
+        fun setYoutubeEngine(value: YouTubeEngine) = mutate { it.copy(youtubeEngine = value) }
+
+        fun setThreadsEngine(value: ThreadsEngine) = mutate { it.copy(threadsEngine = value) }
+
+        fun setCobaltUrl(value: String) = mutate { it.copy(cobaltApiUrl = value.trim()) }
+
+        fun setBrowserUserAgent(value: String) = mutate { it.copy(browserUserAgent = value.trim()) }
+
+        fun setInstagramFeatures(value: Boolean) =
+            mutate(resyncWatchers = true) { it.copy(instagramFeaturesEnabled = value) }
+
+        fun setWatchAutoDownload(value: Boolean) = mutate { it.copy(watchAutoDownload = value) }
+
+        fun setYoutubeInterval(minutes: Long) =
+            mutate(resyncWatchers = true) { it.copy(watchYoutubeIntervalMinutes = minutes) }
+
+        fun setStoriesInterval(hours: Long) =
+            mutate(resyncWatchers = true) { it.copy(watchInstagramStoriesIntervalHours = hours) }
+
+        fun setPostsInterval(hours: Long) =
+            mutate(resyncWatchers = true) { it.copy(watchInstagramPostsIntervalHours = hours) }
+
+        fun setMaxCacheBytes(bytes: Long) = mutate { it.copy(maxCacheBytes = bytes) }
+
+        fun setAutoUpdate(enabled: Boolean) = mutate { it.copy(autoUpdateEnabled = enabled) }
+
+        fun setBetaChannel(enabled: Boolean) = mutate { it.copy(betaChannelEnabled = enabled) }
+
+        fun setSentryEnabled(enabled: Boolean) = mutate { it.copy(sentryEnabled = enabled) }
+
+        /** Applies a new retention period and optionally recalculates existing unpinned items. */
+        fun setRetention(
+            days: Long,
+            recalculateExisting: Boolean,
+        ) {
+            viewModelScope.launch {
+                updateMutex.withLock { settingsRepository.update { it.copy(retentionDays = days) } }
+                val recalculated =
+                    if (recalculateExisting) {
+                        runCatching { retention.recalculateExpiryForUnpinned(days) }.getOrDefault(0)
+                    } else {
+                        0
+                    }
+                postMessage(SettingsMessage.RetentionUpdated(recalculated))
+            }
+        }
+
+        fun cleanExpiredNow() {
+            viewModelScope.launch {
+                val removed = runCatching { retention.cleanExpiredNow() }.getOrDefault(0)
+                postMessage(SettingsMessage.Cleaned(removed))
+            }
+        }
+
+        fun clearAllUnpinned() {
+            viewModelScope.launch {
+                val removed = runCatching { retention.clearAllUnpinned() }.getOrDefault(0)
+                postMessage(SettingsMessage.Cleared(removed))
+            }
+        }
+
+        fun saveCookies(
+            platform: Platform,
+            data: ByteArray,
+        ) {
+            viewModelScope.launch {
+                try {
+                    cookieStore.save(platform, data)
+                    refreshCookies()
+                    postMessage(SettingsMessage.CookiesSaved)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (invalid: Exception) {
+                    postMessage(SettingsMessage.CookieInvalid)
+                }
+            }
+        }
+
+        /** Reports a cookie file that could not be read from the document picker. */
+        fun reportCookieImportFailure() {
+            postMessage(SettingsMessage.CookieImportFailed)
+        }
+
+        fun deleteCookies(platform: Platform) {
+            viewModelScope.launch {
+                try {
+                    cookieStore.delete(platform)
+                    refreshCookies()
+                    postMessage(SettingsMessage.CookiesDeleted)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (ignored: Exception) {
+                    // The row keeps its previous status; the user can retry.
+                }
+            }
+        }
+
+        fun exportBackup(uri: Uri) {
+            viewModelScope.launch {
+                setBusy(true)
+                try {
+                    backup.exportTo(uri)
+                    postMessage(SettingsMessage.BackupExported)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (ignored: Exception) {
+                    postMessage(SettingsMessage.BackupExportFailed)
+                } finally {
+                    setBusy(false)
+                }
+            }
+        }
+
+        fun importBackup(uri: Uri) {
+            viewModelScope.launch {
+                setBusy(true)
+                try {
+                    val result = backup.importFrom(uri)
+                    extras.update { it.copy(importResult = result) }
+                    refreshCookies()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (ignored: Exception) {
+                    postMessage(SettingsMessage.BackupImportFailed)
+                } finally {
+                    setBusy(false)
+                }
+            }
+        }
+
+        /** Updates the bundled yt-dlp package over its stable channel. */
+        fun updateYtdlp() {
+            if (extras.value.ytdlpBusy) return
+            viewModelScope.launch {
+                extras.update { it.copy(ytdlpBusy = true) }
+                val version =
+                    try {
+                        ytdlp.update(YtDlpChannel.STABLE)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (ignored: Exception) {
+                        null
+                    }
+                extras.update {
+                    it.copy(
+                        ytdlpBusy = false,
+                        ytdlpVersion = version ?: it.ytdlpVersion,
+                        message =
+                            if (version != null) {
+                                SettingsMessage.YtdlpUpdated(version)
+                            } else {
+                                SettingsMessage.YtdlpFailed
+                            },
+                    )
+                }
+            }
+        }
+
+        private fun mutate(
+            resyncWatchers: Boolean = false,
+            transform: (AppSettings) -> AppSettings,
+        ) {
+            viewModelScope.launch {
+                try {
+                    updateMutex.withLock { settingsRepository.update(transform) }
+                    if (resyncWatchers) {
+                        runCatching { watcherScheduler.syncCurrent() }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (ignored: Exception) {
+                    // The previous value stays active until the next successful write.
+                }
+            }
+        }
+
+        private fun refreshCookies() {
+            viewModelScope.launch {
+                val statuses =
+                    cookiePlatforms.map { platform ->
+                        CookiePlatformStatus(
+                            platform = platform,
+                            updatedAt = runCatching { cookieStore.lastUpdated(platform) }.getOrNull(),
+                        )
+                    }
+                extras.update { it.copy(cookies = statuses) }
+            }
+        }
+
+        private fun refreshYtdlpVersion() {
+            viewModelScope.launch {
+                val version = runCatching { ytdlp.installedVersion() }.getOrNull()
+                extras.update { it.copy(ytdlpVersion = version) }
+            }
+        }
+
+        private fun setBusy(value: Boolean) {
+            extras.update { it.copy(busy = value) }
+        }
+
+        private fun postMessage(message: SettingsMessage) {
+            extras.update { it.copy(message = message) }
+        }
+    }

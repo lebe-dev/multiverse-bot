@@ -1,6 +1,7 @@
 package ru.tinyops.android.multiverse.core.domain
 
 import java.io.File
+import java.time.Instant
 
 /** Persists Netscape cookies per platform. */
 interface CookieStore {
@@ -14,6 +15,9 @@ interface CookieStore {
     suspend fun delete(platform: Platform)
 
     suspend fun storedPlatforms(): List<Platform>
+
+    /** Import time of the stored cookies of [platform], or null when none are stored. */
+    suspend fun lastUpdated(platform: Platform): Instant?
 }
 
 /**

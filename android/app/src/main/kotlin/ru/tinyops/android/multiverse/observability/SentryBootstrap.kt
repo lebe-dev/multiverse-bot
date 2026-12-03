@@ -4,6 +4,7 @@ import android.content.Context
 import io.sentry.SentryEvent
 import io.sentry.SentryOptions
 import io.sentry.android.core.SentryAndroid
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Initializes Sentry only when a DSN is configured. Tracing, profiling, screenshots, and
@@ -11,6 +12,13 @@ import io.sentry.android.core.SentryAndroid
  */
 object SentryBootstrap {
     private const val FILTERED = "[Filtered]"
+
+    private val enabled = AtomicBoolean(true)
+
+    /** Drops or resumes reporting without re-initializing the SDK. */
+    fun setEnabled(value: Boolean) {
+        enabled.set(value)
+    }
 
     private val sensitiveHeaders =
         setOf(
@@ -43,7 +51,7 @@ object SentryBootstrap {
             options.profilesSampleRate = 0.0
             options.beforeSend =
                 SentryOptions.BeforeSendCallback { event, _ ->
-                    scrub(event)
+                    if (enabled.get()) scrub(event) else null
                 }
         }
     }

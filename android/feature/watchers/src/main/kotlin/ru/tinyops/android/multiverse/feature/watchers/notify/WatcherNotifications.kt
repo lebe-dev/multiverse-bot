@@ -103,6 +103,7 @@ class WatcherNotifications
             val intent =
                 context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    putExtra(EXTRA_OPEN_WATCHERS, true)
                 } ?: return null
             return PendingIntent.getActivity(
                 context,
@@ -127,6 +128,9 @@ class WatcherNotifications
 
         companion object {
             const val CHANNEL_ID = "watchers"
+
+            /** Extra that opens the Watchers destination instead of the default tab. */
+            const val EXTRA_OPEN_WATCHERS = "ru.tinyops.android.multiverse.extra.OPEN_WATCHERS"
 
             private const val ID_BASE = 20_000
             private const val ID_MASK = 0x0FFF

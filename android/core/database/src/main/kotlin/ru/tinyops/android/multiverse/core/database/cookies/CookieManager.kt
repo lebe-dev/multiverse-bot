@@ -67,6 +67,9 @@ class CookieManager
                 .map(Platform::fromKey)
                 .filter { it in SUPPORTED_PLATFORMS }
 
+        override suspend fun lastUpdated(platform: Platform): Instant? =
+            dao.get(platform.key)?.let { Instant.ofEpochMilli(it.updatedAt) }
+
         override suspend fun materialize(platform: Platform): File? {
             val data = get(platform) ?: return null
             return fileMutex.withLock { writeCookieFile(platform, data) }

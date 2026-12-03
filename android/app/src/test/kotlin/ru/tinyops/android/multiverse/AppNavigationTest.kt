@@ -1,0 +1,51 @@
+package ru.tinyops.android.multiverse
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.navigation.compose.rememberNavController
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import ru.tinyops.android.multiverse.ui.navigation.AppDestination
+import ru.tinyops.android.multiverse.ui.navigation.MultiverseNavHost
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w411dp-h891dp")
+class AppNavigationTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    fun `bottom navigation reaches all four destinations`() {
+        compose.setContent {
+            MaterialTheme {
+                val navController = rememberNavController()
+                MultiverseNavHost(navController = navController) { destination, modifier ->
+                    Text(
+                        text = destination.route,
+                        modifier = modifier.testTag("content_${destination.route}"),
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithTag("content_${AppDestination.DOWNLOAD.route}").assertIsDisplayed()
+
+        listOf(
+            AppDestination.LIBRARY,
+            AppDestination.WATCHERS,
+            AppDestination.SETTINGS,
+            AppDestination.DOWNLOAD,
+        ).forEach { destination ->
+            compose.onNodeWithTag("nav_${destination.route}").performClick()
+            compose.onNodeWithTag("content_${destination.route}").assertIsDisplayed()
+        }
+    }
+}

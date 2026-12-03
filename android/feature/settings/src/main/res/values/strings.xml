@@ -1,5 +1,118 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="settings_title">Settings</string>
+
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dynamic_color">Dynamic color</string>
+    <string name="settings_dynamic_color_summary">Use the wallpaper palette on Android 12 and newer</string>
+
+    <string name="settings_section_downloads">Downloads</string>
+    <string name="settings_default_quality">Default quality</string>
+    <string name="settings_include_caption">Include title when sharing</string>
+    <string name="settings_include_caption_summary">Add the media title to the share text</string>
+    <string name="settings_wifi_only">Wi-Fi only background downloads</string>
+    <string name="settings_wifi_only_summary">Wait for an unmetered connection</string>
+
+    <string name="settings_section_engines">Engines</string>
+    <string name="settings_youtube_engine">YouTube engine</string>
+    <string name="settings_threads_engine">Threads engine</string>
+    <string name="settings_engine_default">Default</string>
+    <string name="settings_engine_savevids">SaveVids</string>
+    <string name="settings_engine_android">Android</string>
+    <string name="settings_engine_lovethreads">LoveThreads</string>
+    <string name="settings_cobalt_url">Cobalt API URL</string>
+    <string name="settings_browser_user_agent">Browser User-Agent</string>
+    <string name="settings_edit">Edit</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_instagram_features">Instagram features</string>
+    <string name="settings_instagram_features_summary">Enable Instagram downloads, watchers, and cookies</string>
+
+    <string name="settings_section_watchers">Watchers</string>
+    <string name="settings_watch_auto_download">Auto-download new items</string>
+    <string name="settings_watch_auto_download_summary">Start downloads automatically instead of showing a notification</string>
+    <string name="settings_youtube_interval">YouTube check interval</string>
+    <string name="settings_stories_interval">Instagram stories interval</string>
+    <string name="settings_posts_interval">Instagram posts interval</string>
+    <string name="settings_battery">Battery optimization</string>
+    <string name="settings_battery_summary">Open system battery settings to keep checks on time</string>
+    <string name="settings_open">Open</string>
+    <string name="settings_interval_minutes">%1$d min</string>
+    <string name="settings_interval_hours">%1$d h</string>
+
+    <string name="settings_section_storage">Storage and retention</string>
+    <string name="settings_retention">Keep downloads for</string>
+    <string name="settings_retention_1">24h</string>
+    <string name="settings_retention_3">3d</string>
+    <string name="settings_retention_7">7d</string>
+    <string name="settings_retention_14">14d</string>
+    <string name="settings_retention_30">30d</string>
+    <string name="settings_retention_dialog_title">Apply the new retention period?</string>
+    <string name="settings_retention_dialog_body">Existing unpinned downloads can be updated to the new period.</string>
+    <string name="settings_retention_apply_existing">Update existing</string>
+    <string name="settings_retention_new_only">New downloads only</string>
+    <string name="settings_cache_quota">Cache quota</string>
+    <string name="settings_cache_usage">%1$s of %2$s used</string>
+    <string name="settings_clean_expired">Clean expired now</string>
+    <string name="settings_clear_unpinned">Clear all unpinned</string>
+    <string name="settings_cleaned">Removed %1$d expired items</string>
+    <string name="settings_cleared">Removed %1$d items</string>
+    <string name="settings_retention_updated">Retention updated, %1$d items recalculated</string>
+
+    <string name="settings_section_cookies">Cookies</string>
+    <string name="settings_cookie_youtube">YouTube</string>
+    <string name="settings_cookie_reddit">Reddit</string>
+    <string name="settings_cookie_threads">Threads</string>
+    <string name="settings_cookie_instagram">Instagram</string>
+    <string name="settings_cookie_not_imported">Not imported</string>
+    <string name="settings_cookie_updated">Updated %1$s</string>
+    <string name="settings_cookie_import">Import file</string>
+    <string name="settings_cookie_paste">Paste text</string>
+    <string name="settings_cookie_delete">Delete</string>
+    <string name="settings_cookie_paste_title">Paste cookies for %1$s</string>
+    <string name="settings_cookie_paste_hint">Paste the contents of a Netscape cookies.txt file</string>
+    <string name="settings_cookie_saved">Cookies saved</string>
+    <string name="settings_cookie_deleted">Cookies deleted</string>
+    <string name="settings_cookie_invalid">That text is not a Netscape cookies file.</string>
+    <string name="settings_cookie_import_failed">Could not read the cookies file.</string>
+
+    <string name="settings_section_backup">Backup</string>
+    <string name="settings_backup_summary">Move subscriptions and settings between devices and the bot</string>
+    <string name="settings_export">Export</string>
+    <string name="settings_import">Import</string>
+    <string name="settings_backup_exported">Backup exported</string>
+    <string name="settings_backup_export_failed">Could not export the backup.</string>
+    <string name="settings_backup_import_failed">Could not import the backup.</string>
+
+    <string name="settings_section_updates">Updates</string>
+    <string name="settings_auto_update">Check for app updates automatically</string>
+    <string name="settings_auto_update_summary">Runs once a day in the background</string>
+    <string name="settings_beta_channel">Beta channel</string>
+    <string name="settings_beta_channel_summary">Include prerelease builds</string>
+    <string name="settings_check_updates">Check for updates now</string>
+    <string name="settings_installed_version">Installed version</string>
+    <string name="settings_ytdlp">yt-dlp runtime</string>
+    <string name="settings_ytdlp_version">Version %1$s</string>
+    <string name="settings_ytdlp_channel">Channel: Stable</string>
+    <string name="settings_update_ytdlp">Update yt-dlp</string>
+    <string name="settings_ytdlp_updated">yt-dlp updated to %1$s</string>
+    <string name="settings_ytdlp_failed">Could not update yt-dlp.</string>
+    <string name="settings_up_to_date">You are up to date.</string>
+    <string name="settings_check_failed">Update check failed: %1$s</string>
+
+    <string name="settings_section_diagnostics">Diagnostics</string>
+    <string name="settings_sentry">Send error reports</string>
+    <string name="settings_sentry_summary">Crash and unexpected error reports without personal data</string>
+    <string name="settings_copy_log">Copy debug log</string>
+    <string name="settings_share_log">Share debug log</string>
+    <string name="settings_log_copied">Debug log copied</string>
+    <string name="settings_version">Multiverse %1$s (%2$s)</string>
+    <string name="settings_unknown">unknown</string>
+
     <string name="backup_summary_title">Import complete</string>
     <string name="backup_summary_youtube">YouTube subscriptions</string>
     <string name="backup_summary_stories">Instagram stories</string>
