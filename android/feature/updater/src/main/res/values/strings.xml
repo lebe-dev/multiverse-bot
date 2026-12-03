@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_sheet_title">Update to %1$s</string>
+    <string name="update_beta_badge">Beta</string>
+    <string name="update_download_progress">%1$s of %2$s</string>
+    <string name="update_status_checking">Checking for updates</string>
+    <string name="update_status_verifying">Verifying SHA-256 checksum</string>
+    <string name="update_status_up_to_date">You are running the latest version</string>
+    <string name="update_status_verified">Checksum verified</string>
+    <string name="update_permission_required">Allow installing unknown apps for this app to install the update</string>
+    <string name="update_status_installing">Opening the system installer</string>
+    <string name="update_status_failed">Update failed: %1$s</string>
+    <string name="update_status_failed_generic">Update failed</string>
+    <string name="update_action_download">Download</string>
+    <string name="update_action_install">Install</string>
+    <string name="update_action_open_settings">Open settings</string>
+    <string name="update_action_retry">Retry</string>
+    <string name="update_action_dismiss">Later</string>
+    <string name="update_notification_title">Multiverse %1$s is available</string>
+    <string name="update_notification_text">Tap to download and install the update</string>
+    <string name="update_notification_beta_text">Beta release: tap to download and install</string>
+    <string name="update_channel_name">App updates</string>
+    <string name="update_channel_description">New Multiverse releases</string>
+</resources>
