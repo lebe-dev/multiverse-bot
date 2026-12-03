@@ -48,42 +48,44 @@ enum class ThemeMode(val value: String) {
     }
 }
 
-/** Retention presets for the temporary library. */
-enum class Retention(val hours: Long) {
-    HOURS_24(24),
-    DAYS_3(72),
-    DAYS_7(168),
-    DAYS_14(336),
-    DAYS_30(720),
+/** Retention periods offered to the user, in days. */
+enum class Retention(val days: Long) {
+    DAYS_1(1),
+    DAYS_3(3),
+    DAYS_7(7),
+    DAYS_14(14),
+    DAYS_30(30),
     ;
 
     companion object {
         val default: Retention = DAYS_7
 
-        fun fromHours(hours: Long): Retention = entries.firstOrNull { it.hours == hours } ?: default
+        fun fromDays(days: Long): Retention = entries.firstOrNull { it.days == days } ?: default
     }
 }
 
 /** User preferences that drive downloads, watchers, storage, and updates. */
 data class AppSettings(
-    val quality: Quality = Quality.default,
-    val includeTitle: Boolean = true,
+    val defaultQuality: Quality = Quality.default,
+    val includeCaptionOnShare: Boolean = true,
+    val wifiOnlyBackground: Boolean = false,
     val youtubeEngine: YouTubeEngine = YouTubeEngine.DEFAULT,
     val threadsEngine: ThreadsEngine = ThreadsEngine.DEFAULT,
     val cobaltApiUrl: String = DEFAULT_COBALT_API_URL,
     val browserUserAgent: String = DEFAULT_BROWSER_USER_AGENT,
     val instagramFeaturesEnabled: Boolean = false,
     val watchAutoDownload: Boolean = false,
-    val youtubePollIntervalMinutes: Long = 15,
-    val storyPollIntervalHours: Long = 24,
-    val postPollIntervalHours: Long = 24,
-    val retention: Retention = Retention.default,
+    val watchYoutubeIntervalMinutes: Long = 15,
+    val watchInstagramStoriesIntervalHours: Long = 24,
+    val watchInstagramPostsIntervalHours: Long = 24,
+    val retentionDays: Long = Retention.default.days,
     val maxCacheBytes: Long = DEFAULT_MAX_CACHE_BYTES,
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val autoUpdateEnabled: Boolean = false,
     val betaChannelEnabled: Boolean = false,
+    val ytdlpUpdateChannel: YtDlpChannel = YtDlpChannel.STABLE,
     val sentryEnabled: Boolean = true,
-    val ytDlpChannel: YtDlpChannel = YtDlpChannel.STABLE,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicColor: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_COBALT_API_URL = "https://api.cobalt.tools"

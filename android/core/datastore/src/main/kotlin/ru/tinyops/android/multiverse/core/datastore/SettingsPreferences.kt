@@ -1,0 +1,91 @@
+package ru.tinyops.android.multiverse.core.datastore
+
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import ru.tinyops.android.multiverse.core.domain.AppSettings
+import ru.tinyops.android.multiverse.core.domain.Quality
+import ru.tinyops.android.multiverse.core.domain.ThemeMode
+import ru.tinyops.android.multiverse.core.domain.ThreadsEngine
+import ru.tinyops.android.multiverse.core.domain.YouTubeEngine
+import ru.tinyops.android.multiverse.core.domain.YtDlpChannel
+
+internal object SettingsKeys {
+    val defaultQuality = stringPreferencesKey("default_quality")
+    val includeCaptionOnShare = booleanPreferencesKey("include_caption_on_share")
+    val wifiOnlyBackground = booleanPreferencesKey("wifi_only_background")
+    val youtubeEngine = stringPreferencesKey("youtube_engine")
+    val threadsEngine = stringPreferencesKey("threads_engine")
+    val cobaltApiUrl = stringPreferencesKey("cobalt_api_url")
+    val browserUserAgent = stringPreferencesKey("browser_user_agent")
+    val instagramFeaturesEnabled = booleanPreferencesKey("instagram_features_enabled")
+    val watchAutoDownload = booleanPreferencesKey("watch_auto_download")
+    val watchYoutubeIntervalMinutes = longPreferencesKey("watch_youtube_interval_minutes")
+    val watchInstagramStoriesIntervalHours = longPreferencesKey("watch_instagram_stories_interval_hours")
+    val watchInstagramPostsIntervalHours = longPreferencesKey("watch_instagram_posts_interval_hours")
+    val retentionDays = longPreferencesKey("retention_days")
+    val maxCacheBytes = longPreferencesKey("max_cache_bytes")
+    val autoUpdateEnabled = booleanPreferencesKey("auto_update_enabled")
+    val betaChannelEnabled = booleanPreferencesKey("beta_channel_enabled")
+    val ytdlpUpdateChannel = stringPreferencesKey("ytdlp_update_channel")
+    val sentryEnabled = booleanPreferencesKey("sentry_enabled")
+    val themeMode = stringPreferencesKey("theme_mode")
+    val dynamicColor = booleanPreferencesKey("dynamic_color")
+}
+
+internal fun Preferences.toAppSettings(): AppSettings {
+    val defaults = AppSettings()
+    return AppSettings(
+        defaultQuality = Quality.fromApiValue(this[SettingsKeys.defaultQuality] ?: defaults.defaultQuality.apiValue),
+        includeCaptionOnShare = this[SettingsKeys.includeCaptionOnShare] ?: defaults.includeCaptionOnShare,
+        wifiOnlyBackground = this[SettingsKeys.wifiOnlyBackground] ?: defaults.wifiOnlyBackground,
+        youtubeEngine = YouTubeEngine.fromValue(this[SettingsKeys.youtubeEngine] ?: defaults.youtubeEngine.value),
+        threadsEngine = ThreadsEngine.fromValue(this[SettingsKeys.threadsEngine] ?: defaults.threadsEngine.value),
+        cobaltApiUrl = this[SettingsKeys.cobaltApiUrl] ?: defaults.cobaltApiUrl,
+        browserUserAgent = this[SettingsKeys.browserUserAgent] ?: defaults.browserUserAgent,
+        instagramFeaturesEnabled =
+            this[SettingsKeys.instagramFeaturesEnabled] ?: defaults.instagramFeaturesEnabled,
+        watchAutoDownload = this[SettingsKeys.watchAutoDownload] ?: defaults.watchAutoDownload,
+        watchYoutubeIntervalMinutes =
+            this[SettingsKeys.watchYoutubeIntervalMinutes] ?: defaults.watchYoutubeIntervalMinutes,
+        watchInstagramStoriesIntervalHours =
+            this[SettingsKeys.watchInstagramStoriesIntervalHours]
+                ?: defaults.watchInstagramStoriesIntervalHours,
+        watchInstagramPostsIntervalHours =
+            this[SettingsKeys.watchInstagramPostsIntervalHours] ?: defaults.watchInstagramPostsIntervalHours,
+        retentionDays = this[SettingsKeys.retentionDays] ?: defaults.retentionDays,
+        maxCacheBytes = this[SettingsKeys.maxCacheBytes] ?: defaults.maxCacheBytes,
+        autoUpdateEnabled = this[SettingsKeys.autoUpdateEnabled] ?: defaults.autoUpdateEnabled,
+        betaChannelEnabled = this[SettingsKeys.betaChannelEnabled] ?: defaults.betaChannelEnabled,
+        ytdlpUpdateChannel =
+            YtDlpChannel.fromValue(this[SettingsKeys.ytdlpUpdateChannel] ?: defaults.ytdlpUpdateChannel.value),
+        sentryEnabled = this[SettingsKeys.sentryEnabled] ?: defaults.sentryEnabled,
+        themeMode = ThemeMode.fromValue(this[SettingsKeys.themeMode] ?: defaults.themeMode.value),
+        dynamicColor = this[SettingsKeys.dynamicColor] ?: defaults.dynamicColor,
+    )
+}
+
+internal fun MutablePreferences.writeAppSettings(settings: AppSettings) {
+    this[SettingsKeys.defaultQuality] = settings.defaultQuality.apiValue
+    this[SettingsKeys.includeCaptionOnShare] = settings.includeCaptionOnShare
+    this[SettingsKeys.wifiOnlyBackground] = settings.wifiOnlyBackground
+    this[SettingsKeys.youtubeEngine] = settings.youtubeEngine.value
+    this[SettingsKeys.threadsEngine] = settings.threadsEngine.value
+    this[SettingsKeys.cobaltApiUrl] = settings.cobaltApiUrl
+    this[SettingsKeys.browserUserAgent] = settings.browserUserAgent
+    this[SettingsKeys.instagramFeaturesEnabled] = settings.instagramFeaturesEnabled
+    this[SettingsKeys.watchAutoDownload] = settings.watchAutoDownload
+    this[SettingsKeys.watchYoutubeIntervalMinutes] = settings.watchYoutubeIntervalMinutes
+    this[SettingsKeys.watchInstagramStoriesIntervalHours] = settings.watchInstagramStoriesIntervalHours
+    this[SettingsKeys.watchInstagramPostsIntervalHours] = settings.watchInstagramPostsIntervalHours
+    this[SettingsKeys.retentionDays] = settings.retentionDays
+    this[SettingsKeys.maxCacheBytes] = settings.maxCacheBytes
+    this[SettingsKeys.autoUpdateEnabled] = settings.autoUpdateEnabled
+    this[SettingsKeys.betaChannelEnabled] = settings.betaChannelEnabled
+    this[SettingsKeys.ytdlpUpdateChannel] = settings.ytdlpUpdateChannel.value
+    this[SettingsKeys.sentryEnabled] = settings.sentryEnabled
+    this[SettingsKeys.themeMode] = settings.themeMode.value
+    this[SettingsKeys.dynamicColor] = settings.dynamicColor
+}
