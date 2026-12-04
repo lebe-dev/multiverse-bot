@@ -69,6 +69,28 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun `groups a download into one card with its item count`() {
+        val seen = mutableListOf<String>()
+        setContent(
+            LibraryUiState(
+                items =
+                    listOf(
+                        testMedia("a", groupId = "job-1", type = MediaType.PHOTO),
+                        testMedia("b", groupId = "job-1", type = MediaType.PHOTO),
+                    ),
+                now = testNow,
+            ),
+            callbacks = LibraryCallbacks(onSeen = { seen += it.id }),
+        )
+
+        compose.onNodeWithText("2 items").assertIsDisplayed()
+        compose.onAllNodesWithText("Item a").assertCountEquals(1)
+        compose.onNodeWithText("Item a").performClick()
+
+        assertEquals(listOf("a"), seen)
+    }
+
+    @Test
     fun `tapping a card or its menu reports the item as seen`() {
         val seen = mutableListOf<String>()
         setContent(

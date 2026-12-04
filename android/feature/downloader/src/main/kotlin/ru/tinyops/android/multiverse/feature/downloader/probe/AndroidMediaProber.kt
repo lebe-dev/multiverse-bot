@@ -1,6 +1,7 @@
 package ru.tinyops.android.multiverse.feature.downloader.probe
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import androidx.core.graphics.scale
 import kotlinx.coroutines.Dispatchers
@@ -40,42 +41,25 @@ class AndroidMediaProber : MediaProber {
         }
 
     /**
-     * Writes a JPEG preview of the first video frame as thumb.jpg into [directory].
+     * Writes a JPEG preview as thumb.jpg into [directory].
      *
-     * Returns the written file, or null for audio files and unreadable videos.
+     * Videos use the first frame from [MediaMetadataRetriever]; photos and animations are
+     * decoded with [BitmapFactory]. No bundled native extractor is involved.
+     * Returns null for audio files and unreadable media.
      */
     suspend fun writeThumbnail(
-        videoPath: String,
+        filePath: String,
         directory: File,
     ): File? =
         withContext(Dispatchers.IO) {
-            val file = File(videoPath)
+            val file = File(filePath)
             if (!file.isFile) return@withContext null
 
-            val retriever = MediaMetadataRetriever()
+            val frame = videoFrame(filePath) ?: imageBitmap(filePath) ?: return@withContext null
             try {
-                val frame =
-                    runCatching {
-                        retriever.setDataSource(videoPath)
-                        if (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) != "yes") {
-                            return@runCatching null
-                        }
-                        retriever.getFrameAtTime(-1, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                            ?: retriever.getFrameAtTime(0)
-                    }.getOrNull() ?: return@withContext null
-
                 directory.mkdirs()
                 val target = File(directory, THUMBNAIL_NAME)
-                val scaled =
-                    if (frame.width > THUMBNAIL_WIDTH) {
-                        val height =
-                            (frame.height * (THUMBNAIL_WIDTH.toFloat() / frame.width))
-                                .roundToInt()
-                                .coerceAtLeast(1)
-                        frame.scale(THUMBNAIL_WIDTH, height, filter = true)
-                    } else {
-                        frame
-                    }
+                val scaled = scaledForThumbnail(frame)
                 try {
                     val written =
                         runCatching {
@@ -91,11 +75,65 @@ class AndroidMediaProber : MediaProber {
                     }
                 } finally {
                     if (scaled !== frame) scaled.recycle()
-                    frame.recycle()
                 }
             } finally {
-                runCatching { retriever.release() }
+                frame.recycle()
             }
+        }
+
+    private fun videoFrame(filePath: String): Bitmap? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(filePath)
+            if (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) != "yes") {
+                null
+            } else {
+                retriever.getFrameAtTime(-1, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    ?: retriever.getFrameAtTime(0)
+            }
+        } catch (_: Exception) {
+            null
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
+    private fun imageBitmap(filePath: String): Bitmap? {
+        val bounds =
+            BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+            }
+        BitmapFactory.decodeFile(filePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+        val options =
+            BitmapFactory.Options().apply {
+                inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight)
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+        return BitmapFactory.decodeFile(filePath, options)
+    }
+
+    private fun sampleSize(
+        width: Int,
+        height: Int,
+    ): Int {
+        var sample = 1
+        while (width / sample > DECODE_MAX_SIZE || height / sample > DECODE_MAX_SIZE) {
+            sample *= 2
+        }
+        return sample
+    }
+
+    private fun scaledForThumbnail(frame: Bitmap): Bitmap =
+        if (frame.width > THUMBNAIL_WIDTH) {
+            val height =
+                (frame.height * (THUMBNAIL_WIDTH.toFloat() / frame.width))
+                    .roundToInt()
+                    .coerceAtLeast(1)
+            frame.scale(THUMBNAIL_WIDTH, height, filter = true)
+        } else {
+            frame
         }
 
     private fun MediaMetadataRetriever.intMetadata(key: Int): Int = extractMetadata(key)?.toIntOrNull() ?: 0
@@ -106,5 +144,6 @@ class AndroidMediaProber : MediaProber {
         const val THUMBNAIL_NAME = "thumb.jpg"
         const val THUMBNAIL_WIDTH = 512
         const val THUMBNAIL_QUALITY = 85
+        const val DECODE_MAX_SIZE = 1024
     }
 }

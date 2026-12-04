@@ -113,6 +113,35 @@ class LibraryViewModelTest {
         }
 
     @Test
+    fun `pins and deletes every item of a grouped download`() =
+        runTest(mainRule.dispatcher) {
+            val store =
+                FakeMediaLibraryStore(
+                    listOf(
+                        testMedia("a", groupId = "job-1"),
+                        testMedia("b", groupId = "job-1"),
+                    ),
+                )
+            val viewModel = viewModel(store)
+            val events = mutableListOf<LibraryEvent>()
+            val job = launch { viewModel.events.collect { events.add(it) } }
+
+            viewModel.togglePinned(store.items.values.toList())
+            advanceUntilIdle()
+            assertTrue(store.items.values.all { it.pinned })
+
+            viewModel.deleteItems(store.items.values.toList())
+            advanceUntilIdle()
+
+            assertTrue(store.items.isEmpty())
+            assertEquals(
+                listOf<LibraryEvent>(LibraryEvent.PinChanged(true), LibraryEvent.Deleted),
+                events,
+            )
+            job.cancel()
+        }
+
+    @Test
     fun `cleans expired items and reports the count`() =
         runTest(mainRule.dispatcher) {
             val store =

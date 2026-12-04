@@ -19,6 +19,7 @@ class DownloadBackendPlannerTest {
                 DownloadBackendKind.THREADS_DIRECT,
                 DownloadBackendKind.GIPHY,
                 DownloadBackendKind.REDDIT,
+                DownloadBackendKind.INSTAGRAM,
                 DownloadBackendKind.YTDLP,
             ),
             plan,
@@ -35,6 +36,7 @@ class DownloadBackendPlannerTest {
                 DownloadBackendKind.THREADS_DIRECT,
                 DownloadBackendKind.GIPHY,
                 DownloadBackendKind.REDDIT,
+                DownloadBackendKind.INSTAGRAM,
                 DownloadBackendKind.YTDLP,
             ),
             plan,
@@ -59,6 +61,16 @@ class DownloadBackendPlannerTest {
         assertTrue(savevids >= 0)
         assertTrue(savevids < ytDlp)
         assertEquals(DownloadBackendKind.YTDLP, plan.last())
+    }
+
+    @Test
+    fun `instagram downloader is registered before yt-dlp`() {
+        val plan = DownloadBackendPlanner.plan(AppSettings())
+
+        val instagram = plan.indexOf(DownloadBackendKind.INSTAGRAM)
+        val ytDlp = plan.indexOf(DownloadBackendKind.YTDLP)
+        assertTrue(instagram >= 0)
+        assertTrue(instagram < ytDlp)
     }
 
     @Test

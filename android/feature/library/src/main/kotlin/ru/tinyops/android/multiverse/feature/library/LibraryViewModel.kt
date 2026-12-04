@@ -69,11 +69,14 @@ class LibraryViewModel
             layout.value = value
         }
 
-        fun markSeen(media: DownloadedMedia) {
-            if (media.seen) return
+        fun markSeen(media: DownloadedMedia) = markSeen(listOf(media))
+
+        fun markSeen(items: List<DownloadedMedia>) {
+            val unseen = items.filterNot { it.seen }
+            if (unseen.isEmpty()) return
             viewModelScope.launch {
                 try {
-                    library.markSeen(media.id)
+                    unseen.forEach { library.markSeen(it.id) }
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
@@ -82,15 +85,24 @@ class LibraryViewModel
             }
         }
 
-        fun togglePinned(media: DownloadedMedia) =
+        fun togglePinned(media: DownloadedMedia) = togglePinned(listOf(media))
+
+        fun togglePinned(items: List<DownloadedMedia>) =
             perform {
-                retention.setPinned(media.id, !media.pinned)
-                LibraryEvent.PinChanged(!media.pinned)
+                val pinned = !items.all { it.pinned }
+                items.forEach { retention.setPinned(it.id, pinned) }
+                LibraryEvent.PinChanged(pinned)
             }
 
-        fun deleteNow(media: DownloadedMedia) =
+        fun deleteNow(media: DownloadedMedia) = deleteItems(listOf(media))
+
+        fun deleteItems(items: List<DownloadedMedia>) =
             perform {
-                if (retention.deleteNow(media.id)) LibraryEvent.Deleted else null
+                var removed = false
+                items.forEach { media ->
+                    if (retention.deleteNow(media.id)) removed = true
+                }
+                if (removed) LibraryEvent.Deleted else null
             }
 
         fun cleanExpired() =

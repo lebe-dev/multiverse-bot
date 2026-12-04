@@ -1,6 +1,8 @@
 package ru.tinyops.android.multiverse.feature.library
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import ru.tinyops.android.multiverse.core.domain.MediaType
 
@@ -79,5 +81,41 @@ class LibraryModelsTest {
         assertEquals("0:00", formatDuration(0))
         assertEquals("1:05", formatDuration(65_000))
         assertEquals("1:01:05", formatDuration(3_665_000))
+    }
+
+    @Test
+    fun `groups items downloaded together into one entry`() {
+        val items =
+            listOf(
+                testMedia("a", groupId = "job-1", size = 100),
+                testMedia("b", groupId = "job-1", size = 200),
+                testMedia("c", size = 300),
+            )
+
+        val entries = groupLibraryItems(items)
+
+        assertEquals(2, entries.size)
+        assertEquals(listOf("a", "b"), entries[0].items.map { it.id })
+        assertTrue(entries[0].isAlbum)
+        assertEquals(2, entries[0].count)
+        assertEquals(300, entries[0].sizeBytes)
+        assertFalse(entries[1].isAlbum)
+    }
+
+    @Test
+    fun `filter keeps a grouped entry when any item matches`() {
+        val state =
+            LibraryUiState(
+                items =
+                    listOf(
+                        testMedia("photo", groupId = "job-1", type = MediaType.PHOTO),
+                        testMedia("video", groupId = "job-1", type = MediaType.VIDEO),
+                    ),
+                filter = LibraryFilter.VIDEOS,
+            )
+
+        assertEquals(1, state.visibleEntries.size)
+        assertEquals(2, state.visibleEntries.single().count)
+        assertEquals(listOf("photo", "video"), state.visibleItems.map { it.id })
     }
 }
