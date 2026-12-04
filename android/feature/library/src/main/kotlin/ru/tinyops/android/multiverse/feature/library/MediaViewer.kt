@@ -175,31 +175,11 @@ fun MediaViewer(
             ) {
                 ViewerTopBar(
                     current = current,
+                    position = if (items.size > 1) "${pagerState.currentPage + 1} / ${items.size}" else null,
                     captionControls = captionControls,
                     onDismiss = onDismiss,
                     callbacks = callbacks,
                 )
-            }
-            if (current.mediaType == MediaType.VIDEO || current.mediaType == MediaType.AUDIO) {
-                AnimatedVisibility(
-                    visible = chromeVisible,
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
-                            .padding(bottom = 72.dp),
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                ) {
-                    if (items.size > 1) {
-                        Text(
-                            text = "${pagerState.currentPage + 1} / ${items.size}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White.copy(alpha = 0.7f),
-                            modifier = Modifier.padding(12.dp),
-                        )
-                    }
-                }
             }
         }
     }
@@ -226,6 +206,7 @@ private fun ImmersiveMode(enabled: Boolean) {
 @Composable
 private fun ViewerTopBar(
     current: DownloadedMedia,
+    position: String?,
     captionControls: CaptionControls,
     onDismiss: () -> Unit,
     callbacks: LibraryCallbacks,
@@ -237,7 +218,7 @@ private fun ViewerTopBar(
                 Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(start = 4.dp, end = 4.dp, top = CHROME_EDGE_PADDING, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onDismiss) {
@@ -256,7 +237,7 @@ private fun ViewerTopBar(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = formatBytes(current.sizeBytes),
+                    text = listOfNotNull(formatBytes(current.sizeBytes), position).joinToString(" · "),
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White.copy(alpha = 0.7f),
                 )
@@ -543,8 +524,7 @@ private fun VideoPlayer(
                 },
                 modifier =
                     Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding(),
+                        .fillMaxWidth(),
             )
         }
         DoubleTapSeekIndicator(forward = doubleTapForward)
@@ -684,7 +664,9 @@ private fun PlayerControls(
         modifier =
             modifier
                 .background(Color.Black.copy(alpha = 0.55f))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .navigationBarsPadding()
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = CHROME_EDGE_PADDING),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -1021,5 +1003,6 @@ private const val SEEK_RANGE_MS = 120_000L
 private const val DOUBLE_TAP_SEEK_MS = 10_000L
 private const val DOUBLE_TAP_INDICATOR_MS = 700L
 private const val SUBTITLE_TEXT_SIZE_SP = 18f
+private val CHROME_EDGE_PADDING = 10.dp
 private val PIN_BUTTON_SIZE = 32.dp
 private val PIN_ICON_SIZE = 18.dp
