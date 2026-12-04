@@ -85,8 +85,9 @@ internal fun SpaceStarfield() {
                     val starPhase = random.nextFloat() * (2 * PI).toFloat()
                     val radius = if (it == 0) 0.9.dp.toPx() else 0.55.dp.toPx()
                     val baseAlpha = if (it == 0) 0.54f else 0.35f
-                    val blink = 0.25f + 0.75f * (0.5f + 0.5f * sin(phase + starPhase))
-                    drawCircle(Starlight, radius = radius, center = point, alpha = baseAlpha * blink)
+                    val wave = 0.5f + 0.5f * sin(phase + starPhase)
+                    val alpha = (baseAlpha * (1f + 0.9f * wave)).coerceAtMost(0.95f)
+                    drawCircle(Starlight, radius = radius, center = point, alpha = alpha)
                 }
             }
         }
