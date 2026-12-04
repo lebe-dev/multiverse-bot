@@ -33,6 +33,9 @@ interface MediaLibraryDao {
     @Query("UPDATE downloaded_media SET exported_to_gallery = 1 WHERE id = :id")
     suspend fun markExportedToGallery(id: String): Int
 
+    @Query("UPDATE downloaded_media SET seen = 1 WHERE id = :id")
+    suspend fun markSeen(id: String): Int
+
     @Query(
         "DELETE FROM downloaded_media WHERE pinned = 0 AND expires_at IS NOT NULL AND expires_at <= :now",
     )

@@ -314,6 +314,8 @@ private class FakeHomeLibraryStore : MediaLibraryStore {
 
     override suspend fun markExportedToGallery(id: String) = Unit
 
+    override suspend fun markSeen(id: String) = Unit
+
     override suspend fun deleteExpired(now: Instant): Int = 0
 
     override suspend fun usedBytes(): Long = 0L

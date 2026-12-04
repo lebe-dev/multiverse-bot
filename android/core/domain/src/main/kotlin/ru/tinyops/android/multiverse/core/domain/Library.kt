@@ -23,6 +23,8 @@ data class DownloadedMedia(
     val expiresAt: Instant? = null,
     val pinned: Boolean = false,
     val exportedToGallery: Boolean = false,
+    /** True once the user tapped the item or opened its action menu. */
+    val seen: Boolean = false,
 ) {
     /** True when the item is unpinned and its retention time has passed. */
     fun isExpired(now: Instant): Boolean = !pinned && expiresAt != null && !expiresAt.isAfter(now)
@@ -83,6 +85,8 @@ interface MediaLibraryStore {
     )
 
     suspend fun markExportedToGallery(id: String)
+
+    suspend fun markSeen(id: String)
 
     /** Deletes expired unpinned items and returns the removed count. */
     suspend fun deleteExpired(now: Instant): Int

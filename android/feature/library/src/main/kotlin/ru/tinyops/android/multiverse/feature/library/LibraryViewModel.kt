@@ -69,6 +69,19 @@ class LibraryViewModel
             layout.value = value
         }
 
+        fun markSeen(media: DownloadedMedia) {
+            if (media.seen) return
+            viewModelScope.launch {
+                try {
+                    library.markSeen(media.id)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    errorReporter.reportError(TAG, "failed to mark media as seen", error)
+                }
+            }
+        }
+
         fun togglePinned(media: DownloadedMedia) =
             perform {
                 retention.setPinned(media.id, !media.pinned)

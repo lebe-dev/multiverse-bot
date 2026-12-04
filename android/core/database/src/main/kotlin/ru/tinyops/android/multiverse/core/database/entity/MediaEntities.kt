@@ -36,6 +36,8 @@ data class DownloadedMediaEntity(
     val pinned: Boolean,
     @ColumnInfo(name = "exported_to_gallery")
     val exportedToGallery: Boolean,
+    @ColumnInfo(name = "seen", defaultValue = "0")
+    val seen: Boolean,
 )
 
 /** A queued or finished download. */

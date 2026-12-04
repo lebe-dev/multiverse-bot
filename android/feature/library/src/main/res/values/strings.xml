@@ -42,4 +42,5 @@
     <string name="library_operation_failed">Something went wrong</string>
     <string name="library_open_failed">Could not open the link</string>
     <string name="library_thumbnail">Preview</string>
+    <string name="library_unseen">Not viewed yet</string>
 </resources>

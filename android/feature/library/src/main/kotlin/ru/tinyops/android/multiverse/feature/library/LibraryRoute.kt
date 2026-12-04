@@ -136,6 +136,7 @@ fun LibraryRoute(
         LibraryCallbacks(
             onFilter = viewModel::setFilter,
             onLayout = viewModel::setLayout,
+            onSeen = viewModel::markSeen,
             onOpen = ::openMedia,
             onShare = ::share,
             onSaveToGallery = { media -> scope.launch { saveToGallery(media) } },

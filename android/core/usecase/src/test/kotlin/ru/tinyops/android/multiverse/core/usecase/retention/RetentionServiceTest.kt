@@ -257,6 +257,11 @@ class RetentionServiceTest {
             state.value = sorted()
         }
 
+        override suspend fun markSeen(id: String) {
+            items[id]?.let { items[id] = it.copy(seen = true) }
+            state.value = sorted()
+        }
+
         override suspend fun deleteExpired(now: Instant): Int {
             val expired = items.values.filter { it.isExpired(now) }
             expired.forEach { items.remove(it.id) }

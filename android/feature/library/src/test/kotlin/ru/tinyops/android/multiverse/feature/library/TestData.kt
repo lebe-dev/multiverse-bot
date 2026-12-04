@@ -16,6 +16,7 @@ internal fun testMedia(
     groupId: String? = null,
     thumbPath: String? = null,
     title: String = "Item $id",
+    seen: Boolean = false,
 ): DownloadedMedia =
     DownloadedMedia(
         id = id,
@@ -31,4 +32,5 @@ internal fun testMedia(
         createdAt = testNow.minusSeconds(3_600),
         expiresAt = expiresAt,
         pinned = pinned,
+        seen = seen,
     )

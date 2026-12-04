@@ -30,7 +30,7 @@ import ru.tinyops.android.multiverse.core.database.entity.YoutubeSubscriptionEnt
         DownloadedMediaEntity::class,
         DownloadJobEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class MultiverseDatabase : RoomDatabase() {

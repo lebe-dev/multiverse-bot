@@ -55,6 +55,7 @@ internal fun DownloadedMediaEntity.toDomain(): DownloadedMedia =
         expiresAt = expiresAt?.let(Instant::ofEpochMilli),
         pinned = pinned,
         exportedToGallery = exportedToGallery,
+        seen = seen,
     )
 
 internal fun DownloadedMedia.toEntity(): DownloadedMediaEntity =
@@ -76,6 +77,7 @@ internal fun DownloadedMedia.toEntity(): DownloadedMediaEntity =
         expiresAt = expiresAt?.toEpochMilli(),
         pinned = pinned,
         exportedToGallery = exportedToGallery,
+        seen = seen,
     )
 
 internal fun DownloadJobEntity.toDomain(): DownloadJob =

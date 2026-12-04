@@ -86,6 +86,7 @@ import java.time.Instant
 data class LibraryCallbacks(
     val onFilter: (LibraryFilter) -> Unit = {},
     val onLayout: (LibraryLayout) -> Unit = {},
+    val onSeen: (DownloadedMedia) -> Unit = {},
     val onOpen: (DownloadedMedia) -> Unit = {},
     val onShare: (DownloadedMedia) -> Unit = {},
     val onSaveToGallery: (DownloadedMedia) -> Unit = {},
@@ -340,8 +341,14 @@ private fun LibraryGrid(
             LibraryGridCard(
                 media = media,
                 now = state.now,
-                onOpen = { callbacks.onOpen(media) },
-                onMore = { onMore(media) },
+                onOpen = {
+                    callbacks.onSeen(media)
+                    callbacks.onOpen(media)
+                },
+                onMore = {
+                    callbacks.onSeen(media)
+                    onMore(media)
+                },
             )
         }
     }
@@ -362,8 +369,14 @@ private fun LibraryList(
             LibraryListCard(
                 media = media,
                 now = state.now,
-                onOpen = { callbacks.onOpen(media) },
-                onMore = { onMore(media) },
+                onOpen = {
+                    callbacks.onSeen(media)
+                    callbacks.onOpen(media)
+                },
+                onMore = {
+                    callbacks.onSeen(media)
+                    onMore(media)
+                },
             )
         }
     }
@@ -409,6 +422,9 @@ internal fun LibraryGridCard(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                         )
                     }
+                }
+                if (media.showsSeenDot()) {
+                    SeenDot(modifier = Modifier.align(Alignment.TopEnd).padding(8.dp))
                 }
             }
             Column(
@@ -497,6 +513,9 @@ internal fun LibraryListCard(
                         )
                     }
                 }
+                if (media.showsSeenDot()) {
+                    SeenDot(modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
+                }
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(
@@ -569,6 +588,19 @@ private fun LibraryThumbnail(
             )
         }
     }
+}
+
+@Composable
+private fun SeenDot(modifier: Modifier = Modifier) {
+    val description = stringResource(R.string.library_unseen)
+    Box(
+        modifier =
+            modifier
+                .size(10.dp)
+                .background(Cobalt, CircleShape)
+                .testTag("library_unseen_dot")
+                .semantics { contentDescription = description },
+    )
 }
 
 @Composable
@@ -823,6 +855,8 @@ private fun EmptyLibrary(
     }
 }
 
+private fun DownloadedMedia.showsSeenDot(): Boolean = mediaType == MediaType.VIDEO && !seen
+
 private fun DownloadedMedia.kindIcon(): ImageVector =
     when (mediaType) {
         MediaType.VIDEO, MediaType.ANIMATION -> Icons.Rounded.Movie
@@ -847,6 +881,8 @@ private fun Platform.label(): String =
         Platform.REDDIT -> "Reddit"
         Platform.UNKNOWN -> "Link"
     }
+
+private val Cobalt = Color(0xFF314AF2)
 
 private val LibraryFilter.labelRes: Int
     get() =

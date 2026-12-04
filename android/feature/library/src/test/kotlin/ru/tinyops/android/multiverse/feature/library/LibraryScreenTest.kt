@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,6 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import ru.tinyops.android.multiverse.core.domain.MediaType
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp")
@@ -47,6 +49,37 @@ class LibraryScreenTest {
         compose.onAllNodesWithContentDescription("Pinned").assertCountEquals(1)
         compose.onNodeWithTag("library_storage_pill").performClick()
         compose.onNodeWithText("1 KB of 2 KB").assertIsDisplayed()
+    }
+
+    @Test
+    fun `shows the unseen dot only on untouched videos`() {
+        setContent(
+            LibraryUiState(
+                items =
+                    listOf(
+                        testMedia("new"),
+                        testMedia("old", seen = true),
+                        testMedia("audio", type = MediaType.AUDIO),
+                    ),
+                now = testNow,
+            ),
+        )
+
+        compose.onAllNodesWithTag("library_unseen_dot", useUnmergedTree = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun `tapping a card or its menu reports the item as seen`() {
+        val seen = mutableListOf<String>()
+        setContent(
+            LibraryUiState(items = listOf(testMedia("a")), now = testNow),
+            callbacks = LibraryCallbacks(onSeen = { seen += it.id }),
+        )
+
+        compose.onNodeWithText("Item a").performClick()
+        compose.onNodeWithContentDescription("More actions").performClick()
+
+        assertEquals(listOf("a", "a"), seen)
     }
 
     @Test

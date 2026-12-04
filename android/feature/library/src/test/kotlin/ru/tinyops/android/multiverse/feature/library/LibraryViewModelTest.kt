@@ -85,6 +85,18 @@ class LibraryViewModelTest {
         }
 
     @Test
+    fun `marks an item as seen`() =
+        runTest(mainRule.dispatcher) {
+            val store = FakeMediaLibraryStore(listOf(testMedia("a")))
+            val viewModel = viewModel(store)
+
+            viewModel.markSeen(store.items.getValue("a"))
+            advanceUntilIdle()
+
+            assertEquals(true, store.items.getValue("a").seen)
+        }
+
+    @Test
     fun `deletes an item and emits an event`() =
         runTest(mainRule.dispatcher) {
             val store = FakeMediaLibraryStore(listOf(testMedia("a")))

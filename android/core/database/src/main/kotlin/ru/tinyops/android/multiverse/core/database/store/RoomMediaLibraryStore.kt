@@ -41,6 +41,10 @@ class RoomMediaLibraryStore
             dao.markExportedToGallery(id)
         }
 
+        override suspend fun markSeen(id: String) {
+            dao.markSeen(id)
+        }
+
         override suspend fun deleteExpired(now: Instant): Int = dao.deleteExpired(now.toEpochMilli())
 
         override suspend fun usedBytes(): Long = dao.usedBytes()

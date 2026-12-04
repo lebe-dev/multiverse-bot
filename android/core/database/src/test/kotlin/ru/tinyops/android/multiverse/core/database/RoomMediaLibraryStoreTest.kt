@@ -55,6 +55,7 @@ class RoomMediaLibraryStoreTest {
                     durationMs = 42_000,
                     pinned = true,
                     exportedToGallery = true,
+                    seen = true,
                 )
 
             store.save(item)
@@ -95,6 +96,16 @@ class RoomMediaLibraryStoreTest {
             val updated = store.get("a")
             assertTrue(updated?.pinned == true)
             assertEquals(true, updated?.exportedToGallery)
+        }
+
+    @Test
+    fun `marks an item as seen`() =
+        runTest {
+            store.save(media(id = "a"))
+
+            assertEquals(false, store.get("a")?.seen)
+            store.markSeen("a")
+            assertEquals(true, store.get("a")?.seen)
         }
 
     @Test
