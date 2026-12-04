@@ -1,5 +1,6 @@
 package ru.tinyops.android.multiverse.share
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -18,12 +19,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -53,6 +56,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import ru.tinyops.android.multiverse.R
 import ru.tinyops.android.multiverse.core.domain.DownloadMode
+import ru.tinyops.android.multiverse.core.domain.DownloadedMedia
 import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.core.domain.FormatEntry
 import ru.tinyops.android.multiverse.core.domain.Platform
@@ -61,16 +65,21 @@ import ru.tinyops.android.multiverse.core.domain.SettingsRepository
 import ru.tinyops.android.multiverse.core.usecase.download.DownloadRequest
 import ru.tinyops.android.multiverse.core.usecase.download.DownloadService
 import ru.tinyops.android.multiverse.feature.downloader.detector.SharedLinkDetector
+import ru.tinyops.android.multiverse.feature.downloader.downloadErrorText
 import ru.tinyops.android.multiverse.feature.downloader.platformLabel
 import ru.tinyops.android.multiverse.feature.downloader.ui.formatSize
 import ru.tinyops.android.multiverse.feature.downloader.ui.qualityForHeight
 import ru.tinyops.android.multiverse.feature.downloader.worker.DownloadEnqueuer
+import ru.tinyops.android.multiverse.feature.library.storage.MediaShareIntentFactory
 import ru.tinyops.android.multiverse.ui.theme.MultiverseTheme
 import javax.inject.Inject
 
 /**
  * Entry point of the Android share sheet: extracts the first supported link from the shared
  * text and offers the quick download actions over the source app.
+ *
+ * Download and share keeps the sheet open with live progress until the file is stored, then
+ * hands the file with its caption to the Android chooser.
  */
 @AndroidEntryPoint
 class ShareReceiverActivity : ComponentActivity() {
@@ -81,6 +90,8 @@ class ShareReceiverActivity : ComponentActivity() {
     @Inject lateinit var enqueuer: DownloadEnqueuer
 
     @Inject lateinit var settings: SettingsRepository
+
+    @Inject lateinit var sharer: MediaShareIntentFactory
 
     @Inject lateinit var errorReporter: ErrorReporter
 
@@ -99,6 +110,7 @@ class ShareReceiverActivity : ComponentActivity() {
                     service = service,
                     enqueuer = enqueuer,
                     settings = settings,
+                    sharer = sharer,
                     errorReporter = errorReporter,
                     onClose = { finish() },
                 )
@@ -126,6 +138,10 @@ private sealed interface SharePhase {
     data class Formats(
         val entries: List<FormatEntry>,
     ) : SharePhase
+
+    data class Downloading(
+        val percent: Int,
+    ) : SharePhase
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -137,6 +153,7 @@ private fun ShareSheetHost(
     service: DownloadService,
     enqueuer: DownloadEnqueuer,
     settings: SettingsRepository,
+    sharer: MediaShareIntentFactory,
     errorReporter: ErrorReporter,
     onClose: () -> Unit,
 ) {
@@ -146,6 +163,7 @@ private fun ShareSheetHost(
     var platform by remember { mutableStateOf(Platform.UNKNOWN) }
     var quality by remember { mutableStateOf(Quality.default) }
     var phase by remember { mutableStateOf<SharePhase>(SharePhase.Resolving) }
+    var message by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(sharedText) {
         val supported = detector.firstSupportedUrl(sharedText)
@@ -170,6 +188,39 @@ private fun ShareSheetHost(
                 errorReporter.reportError("ShareReceiver", "failed to enqueue shared download", error)
             }
             onClose()
+        }
+    }
+
+    fun shareFile() {
+        val target = url ?: return
+        val selected = quality
+        message = null
+        phase = SharePhase.Downloading(0)
+        scope.launch {
+            val outcome =
+                try {
+                    service.download(
+                        DownloadRequest(url = target, mode = DownloadMode.VIDEO, quality = selected),
+                    ) { _, percent ->
+                        phase = SharePhase.Downloading(percent.coerceIn(0, 100))
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    // The download service already reported the failure.
+                    phase = SharePhase.Ready
+                    message = downloadErrorText(context, error)
+                    return@launch
+                }
+            try {
+                ShareTargets.reportUsage(context)
+                openChooser(context, sharer, outcome.items, settings.current().includeCaptionOnShare)
+                onClose()
+            } catch (error: Exception) {
+                errorReporter.reportError("ShareReceiver", "failed to share the downloaded file", error)
+                phase = SharePhase.Ready
+                message = context.getString(R.string.share_share_failed)
+            }
         }
     }
 
@@ -222,6 +273,13 @@ private fun ShareSheetHost(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            message?.let {
+                Text(
+                    text = it,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
             when (val current = phase) {
                 SharePhase.Resolving -> LoadingRow(stringResource(R.string.share_resolving))
                 SharePhase.Unsupported ->
@@ -233,6 +291,7 @@ private fun ShareSheetHost(
                     QuickActions(
                         quality = quality,
                         onDownload = { start(DownloadMode.VIDEO, quality) },
+                        onShare = { shareFile() },
                         onAudio = { start(DownloadMode.AUDIO, null) },
                         onChooseQuality = { loadFormats() },
                     )
@@ -248,6 +307,7 @@ private fun ShareSheetHost(
                         onPickHeight = { height -> start(DownloadMode.VIDEO, qualityForHeight(height)) },
                         onAudio = { start(DownloadMode.AUDIO, null) },
                     )
+                is SharePhase.Downloading -> DownloadProgress(current.percent)
             }
             TextButton(
                 onClick = onClose,
@@ -260,10 +320,30 @@ private fun ShareSheetHost(
     }
 }
 
+private fun openChooser(
+    context: Context,
+    sharer: MediaShareIntentFactory,
+    items: List<DownloadedMedia>,
+    includeCaption: Boolean,
+) {
+    val send = sharer.create(items, includeCaption = false)
+    if (includeCaption) {
+        shareCaption(items)?.let { send.putExtra(Intent.EXTRA_TEXT, it) }
+    }
+    items
+        .firstOrNull()
+        ?.title
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?.let { send.putExtra(Intent.EXTRA_SUBJECT, it) }
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.share_chooser)))
+}
+
 @Composable
 private fun QuickActions(
     quality: Quality,
     onDownload: () -> Unit,
+    onShare: () -> Unit,
     onAudio: () -> Unit,
     onChooseQuality: () -> Unit,
 ) {
@@ -271,6 +351,11 @@ private fun QuickActions(
         Icon(imageVector = Icons.Rounded.Download, contentDescription = null)
         Spacer(modifier = Modifier.size(8.dp))
         Text(stringResource(R.string.share_download, quality.label))
+    }
+    OutlinedButton(onClick = onShare, modifier = Modifier.fillMaxWidth()) {
+        Icon(imageVector = Icons.Rounded.Share, contentDescription = null)
+        Spacer(modifier = Modifier.size(8.dp))
+        Text(stringResource(R.string.share_share))
     }
     OutlinedButton(onClick = onAudio, modifier = Modifier.fillMaxWidth()) {
         Icon(imageVector = Icons.Rounded.MusicNote, contentDescription = null)
@@ -317,6 +402,27 @@ private fun FormatChoices(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(stringResource(R.string.share_audio), style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun DownloadProgress(percent: Int) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(24.dp))
+            Text(
+                text =
+                    if (percent <= 0) {
+                        stringResource(R.string.share_preparing)
+                    } else {
+                        stringResource(R.string.share_downloading, percent)
+                    },
+            )
+        }
+        LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
     }
 }
 

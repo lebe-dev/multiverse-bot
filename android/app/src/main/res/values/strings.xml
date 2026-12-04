@@ -18,6 +18,11 @@
     <string name="share_download">Download %1$s</string>
     <string name="share_audio">Audio only</string>
     <string name="share_choose_quality">Choose quality</string>
+    <string name="share_share">Download and share</string>
+    <string name="share_preparing">Preparing the file</string>
+    <string name="share_downloading">Downloading %1$d%%</string>
+    <string name="share_chooser">Share with</string>
+    <string name="share_share_failed">Could not open the share sheet.</string>
     <string name="share_close">Close</string>
     <string name="share_formats_failed">Formats are unavailable for this link.</string>
     <string name="share_target_short">Multiverse</string>

@@ -28,12 +28,17 @@ class FileProviderUriProvider
         override fun uriFor(file: File): Uri = FileProvider.getUriForFile(appContext, authority, file)
     }
 
-/** Builds the ACTION_SEND intent for a library item. */
-fun interface MediaShareIntentFactory {
+/** Builds the send intent for one or more library items. */
+interface MediaShareIntentFactory {
+    fun create(
+        items: List<DownloadedMedia>,
+        includeCaption: Boolean,
+    ): Intent
+
     fun create(
         media: DownloadedMedia,
         includeCaption: Boolean,
-    ): Intent
+    ): Intent = create(listOf(media), includeCaption)
 }
 
 @Singleton
@@ -43,18 +48,35 @@ class MediaSharer
         private val uriProvider: MediaFileUriProvider,
     ) : MediaShareIntentFactory {
         override fun create(
-            media: DownloadedMedia,
+            items: List<DownloadedMedia>,
             includeCaption: Boolean,
         ): Intent {
-            val uri = uriProvider.uriFor(File(media.filePath))
-            return Intent(Intent.ACTION_SEND).apply {
-                type = MediaMime.typeFor(media)
-                putExtra(Intent.EXTRA_STREAM, uri)
-                clipData = ClipData.newRawUri(media.title, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                if (includeCaption && media.title.isNotBlank()) {
-                    putExtra(Intent.EXTRA_TEXT, media.title)
+            require(items.isNotEmpty()) { "nothing to share" }
+            val uris = items.map { uriProvider.uriFor(File(it.filePath)) }
+            val types = items.map(MediaMime::typeFor).distinct()
+            val type = types.singleOrNull() ?: "*/*"
+            val caption =
+                items
+                    .first()
+                    .title
+                    .takeIf { includeCaption && it.isNotBlank() }
+            val clip =
+                ClipData.newRawUri(items.first().title, uris.first()).apply {
+                    uris.drop(1).forEach { addItem(ClipData.Item(it)) }
                 }
+            val intent =
+                if (uris.size == 1) {
+                    Intent(Intent.ACTION_SEND).apply { putExtra(Intent.EXTRA_STREAM, uris.single()) }
+                } else {
+                    Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                        putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+                    }
+                }
+            return intent.apply {
+                this.type = type
+                clipData = clip
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                caption?.let { putExtra(Intent.EXTRA_TEXT, it) }
             }
         }
     }

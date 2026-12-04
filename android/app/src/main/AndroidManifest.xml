@@ -47,6 +47,7 @@
 
         <activity
             android:name=".share.ShareReceiverActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
             android:excludeFromRecents="true"
             android:exported="true"
             android:launchMode="singleTop"

@@ -11,6 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import ru.tinyops.android.multiverse.core.domain.MediaType
 import ru.tinyops.android.multiverse.feature.library.storage.MediaFileUriProvider
 import ru.tinyops.android.multiverse.feature.library.storage.MediaSharer
 
@@ -54,5 +55,38 @@ class MediaSharerTest {
         val intent = sharer.create(testMedia("a", title = " "), includeCaption = true)
 
         assertNull(intent.getStringExtra(Intent.EXTRA_TEXT))
+    }
+
+    @Test
+    fun `shares several files in one intent`() {
+        val intent =
+            sharer.create(
+                listOf(testMedia("a", title = "Clip title"), testMedia("b")),
+                includeCaption = true,
+            )
+
+        assertEquals(Intent.ACTION_SEND_MULTIPLE, intent.action)
+        assertEquals("video/mp4", intent.type)
+        assertEquals(
+            listOf(
+                Uri.parse("content://test.provider/library/file"),
+                Uri.parse("content://test.provider/library/file"),
+            ),
+            IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java),
+        )
+        assertEquals(2, intent.clipData?.itemCount)
+        assertTrue(intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        assertEquals("Clip title", intent.getStringExtra(Intent.EXTRA_TEXT))
+    }
+
+    @Test
+    fun `falls back to any type when the files differ`() {
+        val intent =
+            sharer.create(
+                listOf(testMedia("a"), testMedia("b", type = MediaType.AUDIO)),
+                includeCaption = false,
+            )
+
+        assertEquals("*/*", intent.type)
     }
 }
