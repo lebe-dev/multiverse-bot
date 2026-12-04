@@ -58,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,11 +69,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-
-private enum class WatchersMode {
-    FEED,
-    SOURCES,
-}
 
 /** Stateless Watchers screen with separate Feed and Sources views. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,6 +83,7 @@ fun WatchersScreen(
     var mode by rememberSaveable { mutableStateOf(WatchersMode.FEED) }
     var addDialogVisible by remember { mutableStateOf(false) }
     var pendingUnsubscribe by remember { mutableStateOf<WatcherSubscriptionRow?>(null) }
+    val addSubscriptionVisible = showsAddSubscription(mode, state.subscriptions)
 
     Scaffold(
         modifier = modifier,
@@ -122,7 +119,7 @@ fun WatchersScreen(
             }
         },
         floatingActionButton = {
-            if (mode == WatchersMode.SOURCES) {
+            if (addSubscriptionVisible) {
                 ExtendedFloatingActionButton(
                     onClick = { addDialogVisible = true },
                     icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
@@ -180,6 +177,7 @@ fun WatchersScreen(
                 if (mode == WatchersMode.FEED) {
                     FeedList(
                         events = state.events,
+                        addActionVisible = addSubscriptionVisible,
                         onDownload = callbacks.onDownload,
                         onOpen = callbacks.onOpen,
                     )
@@ -298,12 +296,19 @@ private fun ModePillTab(
 @Composable
 private fun FeedList(
     events: List<WatcherEvent>,
+    addActionVisible: Boolean,
     onDownload: (WatcherEvent) -> Unit,
     onOpen: (WatcherEvent) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 24.dp),
+        contentPadding =
+            PaddingValues(
+                start = 18.dp,
+                end = 18.dp,
+                top = 8.dp,
+                bottom = if (addActionVisible) 92.dp else 24.dp,
+            ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (events.isEmpty()) {
@@ -544,6 +549,22 @@ private fun AddSubscriptionDialog(
             stringResource(R.string.watchers_add_hint_instagram)
         }
 
+    val examples =
+        if (kind == WatcherKind.YOUTUBE) {
+            listOf(
+                stringResource(R.string.watchers_add_example_youtube_handle),
+                stringResource(R.string.watchers_add_example_youtube_handle_url),
+                stringResource(R.string.watchers_add_example_youtube_channel_url),
+                stringResource(R.string.watchers_add_example_youtube_channel_id),
+                stringResource(R.string.watchers_add_example_youtube_custom_url),
+            )
+        } else {
+            listOf(
+                stringResource(R.string.watchers_add_example_instagram_handle),
+                stringResource(R.string.watchers_add_example_instagram_url),
+            )
+        }
+
     AlertDialog(
         onDismissRequest = { if (!adding) onDismiss() },
         title = { Text(stringResource(R.string.watchers_add_title, kindLabel(kind))) },
@@ -558,6 +579,23 @@ private fun AddSubscriptionDialog(
                     placeholder = { Text(hint) },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = stringResource(R.string.watchers_add_accepted_formats),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    examples.forEach { example ->
+                        Text(
+                            text = example,
+                            style =
+                                MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
                 if (kind != WatcherKind.YOUTUBE) {
                     Text(
                         text = stringResource(R.string.watchers_instagram_warning),

@@ -7,6 +7,12 @@ import ru.tinyops.android.multiverse.core.usecase.watch.WatcherEvent
 import ru.tinyops.android.multiverse.core.usecase.watch.WatcherKind
 import java.time.Instant
 
+/** Views of the Watchers screen. */
+enum class WatchersMode {
+    FEED,
+    SOURCES,
+}
+
 /** One subscription row of the Watchers screen. */
 data class WatcherSubscriptionRow(
     val kind: WatcherKind,
@@ -46,6 +52,12 @@ data class WatchersCallbacks(
     val onDownload: (WatcherEvent) -> Unit = {},
     val onOpen: (WatcherEvent) -> Unit = {},
 )
+
+/** The add-subscription action stays available on an empty tab, whatever view is open. */
+fun showsAddSubscription(
+    mode: WatchersMode,
+    subscriptions: List<WatcherSubscriptionRow>,
+): Boolean = mode == WatchersMode.SOURCES || subscriptions.isEmpty()
 
 /** Tabs shown for the current Instagram watchers toggle. */
 fun visibleWatcherKinds(instagramWatchersEnabled: Boolean): List<WatcherKind> =

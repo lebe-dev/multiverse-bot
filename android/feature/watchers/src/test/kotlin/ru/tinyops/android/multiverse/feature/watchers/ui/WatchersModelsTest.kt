@@ -1,6 +1,7 @@
 package ru.tinyops.android.multiverse.feature.watchers.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import ru.tinyops.android.multiverse.core.domain.PostSubscription
@@ -63,6 +64,21 @@ class WatchersModelsTest {
     }
 
     @Test
+    fun `add subscription is available in sources`() {
+        assertTrue(showsAddSubscription(WatchersMode.SOURCES, listOf(row())))
+    }
+
+    @Test
+    fun `add subscription stays available on an empty feed`() {
+        assertTrue(showsAddSubscription(WatchersMode.FEED, emptyList()))
+    }
+
+    @Test
+    fun `add subscription is hidden on a populated feed`() {
+        assertFalse(showsAddSubscription(WatchersMode.FEED, listOf(row())))
+    }
+
+    @Test
     fun `events are filtered, newest first, and limited`() {
         val events =
             listOf(
@@ -76,6 +92,15 @@ class WatchersModelsTest {
 
         assertEquals(listOf("2", "4"), youtube.map { it.id })
     }
+
+    private fun row(): WatcherSubscriptionRow =
+        WatcherSubscriptionRow(
+            kind = WatcherKind.YOUTUBE,
+            id = "UC123",
+            title = "Channel",
+            subtitle = null,
+            lastChecked = null,
+        )
 
     private fun event(
         id: String,
