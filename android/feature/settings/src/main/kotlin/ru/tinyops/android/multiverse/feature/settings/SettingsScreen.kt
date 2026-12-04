@@ -97,7 +97,6 @@ fun SettingsScreen(
 ) {
     var activeSubpage by rememberSaveable { mutableStateOf<SettingsSubpage?>(null) }
     var pendingRetention by remember { mutableStateOf<Long?>(null) }
-    var cobaltDialog by remember { mutableStateOf(false) }
     var userAgentDialog by remember { mutableStateOf(false) }
     var pasteCookiePlatform by remember { mutableStateOf<Platform?>(null) }
     var cacheQuotaDialog by remember { mutableStateOf(false) }
@@ -164,7 +163,6 @@ fun SettingsScreen(
                     EnginesSubpage(
                         state = state,
                         callbacks = callbacks,
-                        onEditCobalt = { cobaltDialog = true },
                         onEditUserAgent = { userAgentDialog = true },
                         onPasteCookie = { pasteCookiePlatform = it },
                         onEnableInstagramWatchers = { confirmInstagramWatchers = true },
@@ -257,18 +255,6 @@ fun SettingsScreen(
                     Text(stringResource(R.string.settings_cancel))
                 }
             },
-        )
-    }
-
-    if (cobaltDialog) {
-        TextFieldDialog(
-            title = stringResource(R.string.settings_cobalt_url),
-            initialValue = state.settings.cobaltApiUrl,
-            onSave = {
-                callbacks.onCobaltUrl(it)
-                cobaltDialog = false
-            },
-            onDismiss = { cobaltDialog = false },
         )
     }
 
@@ -485,7 +471,6 @@ private fun DownloadsSubpage(
 private fun EnginesSubpage(
     state: SettingsUiState,
     callbacks: SettingsCallbacks,
-    onEditCobalt: () -> Unit,
     onEditUserAgent: () -> Unit,
     onPasteCookie: (Platform) -> Unit,
     onEnableInstagramWatchers: () -> Unit,
@@ -546,14 +531,6 @@ private fun EnginesSubpage(
                                         callbacks.onInstagramWatchers(false)
                                     }
                                 },
-                            )
-                        },
-                        {
-                            ValueRow(
-                                title = stringResource(R.string.settings_cobalt_url),
-                                value = state.settings.cobaltApiUrl,
-                                actionLabel = stringResource(R.string.settings_edit),
-                                onAction = onEditCobalt,
                             )
                         },
                         {

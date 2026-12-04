@@ -18,10 +18,27 @@ class LibraryModelsTest {
     }
 
     @Test
-    fun `ttl badge counts whole days left`() {
-        val media = testMedia("a", expiresAt = testNow.plusSeconds(6 * 86_400 + 12 * 3_600))
+    fun `ttl badge is hidden while more than three days remain`() {
+        assertEquals(
+            TtlBadge.Hidden,
+            ttlBadge(testMedia("a", expiresAt = testNow.plusSeconds(6 * 86_400 + 12 * 3_600)), testNow),
+        )
+        assertEquals(
+            TtlBadge.Hidden,
+            ttlBadge(testMedia("b", expiresAt = testNow.plusSeconds(4 * 86_400)), testNow),
+        )
+    }
 
-        assertEquals(TtlBadge.DaysLeft(6), ttlBadge(media, testNow))
+    @Test
+    fun `ttl badge counts whole days left within three days`() {
+        assertEquals(
+            TtlBadge.DaysLeft(3),
+            ttlBadge(testMedia("a", expiresAt = testNow.plusSeconds(3 * 86_400 + 12 * 3_600)), testNow),
+        )
+        assertEquals(
+            TtlBadge.DaysLeft(1),
+            ttlBadge(testMedia("b", expiresAt = testNow.plusSeconds(86_400 + 3_600)), testNow),
+        )
     }
 
     @Test

@@ -20,7 +20,6 @@ class DownloadBackendPlannerTest {
                 DownloadBackendKind.GIPHY,
                 DownloadBackendKind.REDDIT,
                 DownloadBackendKind.YTDLP,
-                DownloadBackendKind.COBALT,
             ),
             plan,
         )
@@ -37,7 +36,6 @@ class DownloadBackendPlannerTest {
                 DownloadBackendKind.GIPHY,
                 DownloadBackendKind.REDDIT,
                 DownloadBackendKind.YTDLP,
-                DownloadBackendKind.COBALT,
             ),
             plan,
         )
@@ -60,7 +58,7 @@ class DownloadBackendPlannerTest {
         val ytDlp = plan.indexOf(DownloadBackendKind.YTDLP)
         assertTrue(savevids >= 0)
         assertTrue(savevids < ytDlp)
-        assertEquals(DownloadBackendKind.COBALT, plan.last())
+        assertEquals(DownloadBackendKind.YTDLP, plan.last())
     }
 
     @Test

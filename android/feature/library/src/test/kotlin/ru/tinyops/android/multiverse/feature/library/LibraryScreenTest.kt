@@ -31,6 +31,7 @@ class LibraryScreenTest {
                 items =
                     listOf(
                         testMedia("fresh"),
+                        testMedia("soon", expiresAt = testNow.plusSeconds(2 * 86_400 + 3_600)),
                         testMedia("pinned", pinned = true),
                     ),
                 usedBytes = 1024,
@@ -40,7 +41,8 @@ class LibraryScreenTest {
 
         setContent(state)
 
-        compose.onNodeWithText("6d left").assertIsDisplayed()
+        compose.onAllNodesWithText("6d left").assertCountEquals(0)
+        compose.onNodeWithText("2d left").assertIsDisplayed()
         compose.onAllNodesWithText("Pinned").assertCountEquals(1)
         compose.onAllNodesWithContentDescription("Pinned").assertCountEquals(1)
         compose.onNodeWithTag("library_storage_pill").performClick()

@@ -585,6 +585,7 @@ private fun TtlBadgeText(
                 modifier = Modifier.size(14.dp),
             )
         TtlBadge.NoLimit -> Unit
+        TtlBadge.Hidden -> Unit
         TtlBadge.ExpiresSoon ->
             TtlBadgeLabel(
                 text = stringResource(R.string.library_ttl_expires_soon),

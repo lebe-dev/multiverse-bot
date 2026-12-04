@@ -13,14 +13,13 @@ enum class DownloadBackendKind {
     REDDIT,
     SAVEVIDS,
     YTDLP,
-    COBALT,
 }
 
 /**
  * Backend registration order for the current settings.
  *
  * Mirrors the bot wiring: the Threads engine comes first, then GIPHY and Reddit, the optional
- * savevids engine sits before yt-dlp, and cobalt is the last fallback.
+ * savevids engine sits before yt-dlp.
  */
 object DownloadBackendPlanner {
     fun plan(settings: AppSettings): List<DownloadBackendKind> =
@@ -39,6 +38,5 @@ object DownloadBackendPlanner {
                 add(DownloadBackendKind.SAVEVIDS)
             }
             add(DownloadBackendKind.YTDLP)
-            add(DownloadBackendKind.COBALT)
         }
 }

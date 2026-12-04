@@ -42,11 +42,26 @@ class YoutubeDlInitializer(private val context: Context) {
         initMutex.withLock {
             if (ready) return@withLock
             withContext(Dispatchers.IO) {
+                refreshBundledYoutubeDl()
                 FFmpeg.getInstance().init(context)
                 YoutubeDL.getInstance().init(context)
             }
             ready = true
         }
+    }
+
+    /**
+     * Drops the extracted yt-dlp binary when the bundled package version changes.
+     *
+     * The library only copies its raw asset when the binary is missing, so an app update would
+     * otherwise keep the version extracted by the previous release.
+     */
+    private fun refreshBundledYoutubeDl() {
+        val marker = File(context.noBackupFilesDir, BUNDLED_VERSION_MARKER)
+        if (marker.takeIf { it.isFile }?.readText()?.trim() == BUNDLED_YTDLP_VERSION) return
+        File(context.noBackupFilesDir, YTDLP_DIRECTORY).deleteRecursively()
+        marker.parentFile?.mkdirs()
+        marker.writeText(BUNDLED_YTDLP_VERSION)
     }
 
     /** Paths and environment needed to run the bundled ffmpeg binary. */
@@ -104,12 +119,17 @@ class YoutubeDlInitializer(private val context: Context) {
 
     private companion object {
         const val PACKAGES_DIRECTORY = "youtubedl-android/packages"
+        const val YTDLP_DIRECTORY = "youtubedl-android/yt-dlp"
+        const val BUNDLED_VERSION_MARKER = "youtubedl-android/bundled-ytdlp-version"
         const val FFMPEG_BINARY = "libffmpeg.so"
         const val SYSTEM_LIBRARY_PATH = "/usr/lib"
         const val UNKNOWN_VERSION = "unknown"
         val PACKAGE_DIRECTORIES = listOf("python", "ffmpeg", "aria2c")
     }
 }
+
+/** Version of the raw yt-dlp package shipped in the APK. */
+internal const val BUNDLED_YTDLP_VERSION = "2026.11.23"
 
 /** Runs yt-dlp commands on the bundled interpreter. */
 class YoutubeDlProcessRunner(private val initializer: YoutubeDlInitializer) : YtDlpProcessRunner {

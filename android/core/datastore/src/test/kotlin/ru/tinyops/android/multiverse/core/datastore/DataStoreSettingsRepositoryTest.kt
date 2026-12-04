@@ -67,7 +67,6 @@ class DataStoreSettingsRepositoryTest {
             assertFalse(settings.wifiOnlyBackground)
             assertEquals(YouTubeEngine.DEFAULT, settings.youtubeEngine)
             assertEquals(ThreadsEngine.DEFAULT, settings.threadsEngine)
-            assertEquals("https://api.cobalt.tools", settings.cobaltApiUrl)
             assertEquals(AppSettings.DEFAULT_BROWSER_USER_AGENT, settings.browserUserAgent)
             assertTrue(settings.instagramDownloadsEnabled)
             assertFalse(settings.instagramWatchersEnabled)
@@ -94,7 +93,6 @@ class DataStoreSettingsRepositoryTest {
                     wifiOnlyBackground = true,
                     youtubeEngine = YouTubeEngine.SAVEVIDS,
                     threadsEngine = ThreadsEngine.ANDROID,
-                    cobaltApiUrl = "https://cobalt.example",
                     browserUserAgent = "test-agent",
                     instagramDownloadsEnabled = true,
                     instagramWatchersEnabled = true,

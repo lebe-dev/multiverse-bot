@@ -14,7 +14,6 @@ import ru.tinyops.android.multiverse.core.usecase.download.DownloadBackendPlanne
 import ru.tinyops.android.multiverse.core.usecase.download.DownloadBackends
 import ru.tinyops.android.multiverse.core.usecase.download.DownloadEngineProvider
 import ru.tinyops.android.multiverse.core.usecase.download.platformGate
-import ru.tinyops.android.multiverse.feature.downloader.cobalt.CobaltDownloader
 import ru.tinyops.android.multiverse.feature.downloader.composite.CompositeDownloader
 import ru.tinyops.android.multiverse.feature.downloader.detector.RegexPlatformDetector
 import ru.tinyops.android.multiverse.feature.downloader.giphy.GiphyDownloader
@@ -115,11 +114,6 @@ class AndroidDownloadEngineProvider
                 DownloadBackendKind.SAVEVIDS ->
                     SaveVidsDownloader(tempDirectoryFactory = { directory(scratch, "savevids") })
                 DownloadBackendKind.YTDLP -> ytDlp
-                DownloadBackendKind.COBALT ->
-                    CobaltDownloader(
-                        apiUrl = settings.cobaltApiUrl,
-                        tempDirectoryFactory = { directory(scratch, "cobalt") },
-                    )
             }
 
         private fun directory(

@@ -167,7 +167,6 @@ fun SettingsRoute(
                 onWifiOnly = viewModel::setWifiOnly,
                 onYoutubeEngine = viewModel::setYoutubeEngine,
                 onThreadsEngine = viewModel::setThreadsEngine,
-                onCobaltUrl = viewModel::setCobaltUrl,
                 onBrowserUserAgent = viewModel::setBrowserUserAgent,
                 onInstagramDownloads = viewModel::setInstagramDownloads,
                 onInstagramWatchers = viewModel::setInstagramWatchers,
@@ -237,14 +236,15 @@ private fun settingsMessageText(message: SettingsMessage): String =
     }
 
 private fun openBatterySettings(context: Context) {
-    val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { context.startActivity(intent) }
+    val packageUri = android.net.Uri.parse("package:${context.packageName}")
+    val request =
+        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(request) }
         .onFailure {
             runCatching {
                 context.startActivity(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                        .setData(android.net.Uri.parse("package:${context.packageName}"))
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
             }

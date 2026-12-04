@@ -44,6 +44,9 @@ sealed interface TtlBadge {
 
     data object ExpiresSoon : TtlBadge
 
+    /** Remaining time is not shown until the item is close to expiry. */
+    data object Hidden : TtlBadge
+
     data class DaysLeft(
         val days: Long,
     ) : TtlBadge
@@ -94,7 +97,11 @@ fun ttlBadge(
     val remaining = Duration.between(now, expiresAt)
     if (remaining.isNegative || remaining.isZero) return TtlBadge.ExpiresSoon
     val days = remaining.seconds / SECONDS_PER_DAY
-    return if (days <= 0) TtlBadge.ExpiresSoon else TtlBadge.DaysLeft(days)
+    return when {
+        days <= 0 -> TtlBadge.ExpiresSoon
+        days > VISIBLE_TTL_DAYS -> TtlBadge.Hidden
+        else -> TtlBadge.DaysLeft(days)
+    }
 }
 
 /** Human readable file size with one decimal for units above bytes. */
@@ -126,3 +133,4 @@ fun formatDuration(durationMs: Long): String {
 }
 
 private const val SECONDS_PER_DAY = 86_400L
+private const val VISIBLE_TTL_DAYS = 3L

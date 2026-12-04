@@ -72,7 +72,6 @@ data class AppSettings(
     val wifiOnlyBackground: Boolean = false,
     val youtubeEngine: YouTubeEngine = YouTubeEngine.DEFAULT,
     val threadsEngine: ThreadsEngine = ThreadsEngine.DEFAULT,
-    val cobaltApiUrl: String = DEFAULT_COBALT_API_URL,
     val browserUserAgent: String = DEFAULT_BROWSER_USER_AGENT,
     val instagramDownloadsEnabled: Boolean = true,
     val instagramWatchersEnabled: Boolean = false,
@@ -88,8 +87,6 @@ data class AppSettings(
     val sentryEnabled: Boolean = true,
 ) {
     companion object {
-        const val DEFAULT_COBALT_API_URL = "https://api.cobalt.tools"
-
         const val DEFAULT_BROWSER_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"

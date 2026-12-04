@@ -19,7 +19,6 @@ internal object SettingsKeys {
     val wifiOnlyBackground = booleanPreferencesKey("wifi_only_background")
     val youtubeEngine = stringPreferencesKey("youtube_engine")
     val threadsEngine = stringPreferencesKey("threads_engine")
-    val cobaltApiUrl = stringPreferencesKey("cobalt_api_url")
     val browserUserAgent = stringPreferencesKey("browser_user_agent")
     val instagramDownloadsEnabled = booleanPreferencesKey("instagram_downloads_enabled")
     val instagramWatchersEnabled = booleanPreferencesKey("instagram_watchers_enabled")
@@ -45,7 +44,6 @@ internal fun Preferences.toAppSettings(): AppSettings {
         wifiOnlyBackground = this[SettingsKeys.wifiOnlyBackground] ?: defaults.wifiOnlyBackground,
         youtubeEngine = YouTubeEngine.fromValue(this[SettingsKeys.youtubeEngine] ?: defaults.youtubeEngine.value),
         threadsEngine = ThreadsEngine.fromValue(this[SettingsKeys.threadsEngine] ?: defaults.threadsEngine.value),
-        cobaltApiUrl = this[SettingsKeys.cobaltApiUrl] ?: defaults.cobaltApiUrl,
         browserUserAgent = this[SettingsKeys.browserUserAgent] ?: defaults.browserUserAgent,
         instagramDownloadsEnabled =
             this[SettingsKeys.instagramDownloadsEnabled]
@@ -80,7 +78,6 @@ internal fun MutablePreferences.writeAppSettings(settings: AppSettings) {
     this[SettingsKeys.wifiOnlyBackground] = settings.wifiOnlyBackground
     this[SettingsKeys.youtubeEngine] = settings.youtubeEngine.value
     this[SettingsKeys.threadsEngine] = settings.threadsEngine.value
-    this[SettingsKeys.cobaltApiUrl] = settings.cobaltApiUrl
     this[SettingsKeys.browserUserAgent] = settings.browserUserAgent
     this[SettingsKeys.instagramDownloadsEnabled] = settings.instagramDownloadsEnabled
     this[SettingsKeys.instagramWatchersEnabled] = settings.instagramWatchersEnabled

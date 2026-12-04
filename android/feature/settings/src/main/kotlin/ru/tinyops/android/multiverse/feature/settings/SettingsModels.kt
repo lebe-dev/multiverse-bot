@@ -79,7 +79,6 @@ data class SettingsCallbacks(
     val onWifiOnly: (Boolean) -> Unit = {},
     val onYoutubeEngine: (YouTubeEngine) -> Unit = {},
     val onThreadsEngine: (ThreadsEngine) -> Unit = {},
-    val onCobaltUrl: (String) -> Unit = {},
     val onBrowserUserAgent: (String) -> Unit = {},
     val onInstagramDownloads: (Boolean) -> Unit = {},
     val onInstagramWatchers: (Boolean) -> Unit = {},

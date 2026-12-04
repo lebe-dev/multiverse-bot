@@ -106,8 +106,6 @@ class SettingsViewModel
 
         fun setThreadsEngine(value: ThreadsEngine) = mutate { it.copy(threadsEngine = value) }
 
-        fun setCobaltUrl(value: String) = mutate { it.copy(cobaltApiUrl = value.trim()) }
-
         fun setBrowserUserAgent(value: String) = mutate { it.copy(browserUserAgent = value.trim()) }
 
         fun setInstagramDownloads(value: Boolean) = mutate { it.copy(instagramDownloadsEnabled = value) }

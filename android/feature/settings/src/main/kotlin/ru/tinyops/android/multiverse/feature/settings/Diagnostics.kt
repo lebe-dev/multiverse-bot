@@ -44,7 +44,6 @@ fun buildDiagnosticsLog(
                 "wifi only=${onOff(settings.wifiOnlyBackground)}",
         )
         appendLine("Engines: youtube=${settings.youtubeEngine.value}, threads=${settings.threadsEngine.value}")
-        appendLine("Cobalt API: ${settings.cobaltApiUrl}")
         appendLine("Browser User-Agent: ${settings.browserUserAgent}")
         appendLine(
             "Instagram: downloads=${onOff(settings.instagramDownloadsEnabled)}, " +

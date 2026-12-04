@@ -26,7 +26,6 @@
     <string name="settings_engine_savevids">SaveVids</string>
     <string name="settings_engine_android">Android</string>
     <string name="settings_engine_lovethreads">LoveThreads</string>
-    <string name="settings_cobalt_url">Cobalt API URL</string>
     <string name="settings_browser_user_agent">Browser User-Agent</string>
     <string name="settings_edit">Edit</string>
     <string name="settings_save">Save</string>
@@ -46,7 +45,7 @@
     <string name="settings_stories_interval">Instagram stories interval</string>
     <string name="settings_posts_interval">Instagram posts interval</string>
     <string name="settings_battery">Battery optimization</string>
-    <string name="settings_battery_summary">Open system battery settings to keep checks on time</string>
+    <string name="settings_battery_summary">Allow background checks to run without battery restrictions</string>
     <string name="settings_open">Open</string>
     <string name="settings_interval_minutes">%1$d min</string>
     <string name="settings_interval_hours">%1$d h</string>
