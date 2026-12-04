@@ -30,6 +30,8 @@ data class HomeUiState(
     val activeJobs: List<DownloadJob> = emptyList(),
     val failedJobs: List<DownloadJob> = emptyList(),
     val recentJobs: List<DownloadJob> = emptyList(),
+    /** Source links already stored in the library; failed jobs with these links are shown as downloaded. */
+    val libraryUrls: Set<String> = emptySet(),
     val sheet: FormatSheetState? = null,
     val message: String? = null,
     internal val allJobs: List<DownloadJob> = emptyList(),

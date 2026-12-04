@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -23,6 +24,7 @@ import ru.tinyops.android.multiverse.core.domain.DownloadJobStore
 import ru.tinyops.android.multiverse.core.domain.DownloadMode
 import ru.tinyops.android.multiverse.core.domain.DownloadStatus
 import ru.tinyops.android.multiverse.core.domain.ErrorReporter
+import ru.tinyops.android.multiverse.core.domain.MediaLibraryStore
 import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.domain.Quality
 import ru.tinyops.android.multiverse.core.domain.SettingsRepository
@@ -45,6 +47,7 @@ class HomeViewModel
         private val service: DownloadService,
         private val enqueuer: DownloadEnqueuer,
         private val jobs: DownloadJobStore,
+        private val library: MediaLibraryStore,
         settings: SettingsRepository,
         private val detector: SharedLinkDetector,
         private val errorReporter: ErrorReporter = ErrorReporter.NOOP,
@@ -80,14 +83,20 @@ class HomeViewModel
                     }
                 }.stateIn(viewModelScope, SharingStarted.Eagerly, LinkDetection())
 
+        private val queueState =
+            combine(
+                jobs.observeAll(),
+                library.observeAll().map { items -> items.mapTo(HashSet()) { it.sourceUrl } },
+            ) { allJobs, libraryUrls -> allJobs to libraryUrls }
+
         private val baseState =
             combine(
                 url,
                 detectionFlow,
                 clipboardUrl,
-                jobs.observeAll(),
+                queueState,
                 settings.settings,
-            ) { value, detection, clipboard, allJobs, appSettings ->
+            ) { value, detection, clipboard, (allJobs, libraryUrls), appSettings ->
                 val current = detection.input == value
                 HomeUiState(
                     url = value,
@@ -101,6 +110,7 @@ class HomeViewModel
                             .sortedBy { it.createdAt },
                     failedJobs = allJobs.filter { it.status == DownloadStatus.FAILED }.take(FAILED_LIMIT),
                     recentJobs = recentDownloads(allJobs),
+                    libraryUrls = libraryUrls,
                     allJobs = allJobs,
                 )
             }

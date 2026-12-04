@@ -41,6 +41,7 @@ import ru.tinyops.android.multiverse.core.domain.MediaMetadata
 import ru.tinyops.android.multiverse.core.domain.MediaProber
 import ru.tinyops.android.multiverse.core.domain.MediaProcessor
 import ru.tinyops.android.multiverse.core.domain.MediaResult
+import ru.tinyops.android.multiverse.core.domain.MediaType
 import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.domain.PlatformDetector
 import ru.tinyops.android.multiverse.core.domain.Quality
@@ -208,6 +209,33 @@ class HomeViewModelTest {
             assertEquals("Link copied", viewModel.uiState.value.message)
         }
 
+    @Test
+    fun `failed job keeps its place while its link exists in the library`() =
+        runTest(mainRule.dispatcher) {
+            val jobs = FakeHomeJobStore()
+            jobs.save(historyJob("downloaded", DownloadStatus.FAILED))
+            jobs.save(historyJob("missing", DownloadStatus.FAILED))
+            val library =
+                FakeHomeLibraryStore(
+                    listOf(
+                        DownloadedMedia(
+                            id = "media-1",
+                            sourceUrl = "https://youtu.be/downloaded",
+                            platform = Platform.YOUTUBE,
+                            title = "Downloaded",
+                            mediaType = MediaType.VIDEO,
+                            filePath = "/tmp/video.mp4",
+                            createdAt = Instant.EPOCH,
+                        ),
+                    ),
+                )
+            val viewModel = createViewModel(jobs = jobs, library = library)
+            advanceUntilIdle()
+
+            assertEquals(listOf("downloaded", "missing"), viewModel.uiState.value.failedJobs.map { it.id })
+            assertEquals(setOf("https://youtu.be/downloaded"), viewModel.uiState.value.libraryUrls)
+        }
+
     private fun historyJob(
         id: String,
         status: DownloadStatus,
@@ -225,12 +253,12 @@ class HomeViewModelTest {
 
     private fun createViewModel(
         jobs: DownloadJobStore = FakeHomeJobStore(),
+        library: FakeHomeLibraryStore = FakeHomeLibraryStore(),
         analyzeError: Throwable? = null,
         errorReporter: ErrorReporter = RecordingHomeErrorReporter(),
     ): HomeViewModel {
         val context = RuntimeEnvironment.getApplication()
         val settings = FakeHomeSettingsRepository()
-        val library = FakeHomeLibraryStore()
         val retention = RetentionService(library, settings, FakeHomeFileStore())
         val detector = RegexPlatformDetector()
         val provider =
@@ -297,6 +325,7 @@ class HomeViewModelTest {
             service = service,
             enqueuer = enqueuer,
             jobs = jobs,
+            library = library,
             settings = settings,
             detector = linkDetector,
             errorReporter = errorReporter,
@@ -386,10 +415,14 @@ private class NoopHomeMediaProcessor : MediaProcessor {
     ): String = error("unused")
 }
 
-private class FakeHomeLibraryStore : MediaLibraryStore {
-    override fun observeAll(): Flow<List<DownloadedMedia>> = MutableStateFlow(emptyList())
+private class FakeHomeLibraryStore(
+    private val items: MutableStateFlow<List<DownloadedMedia>> = MutableStateFlow(emptyList()),
+) : MediaLibraryStore {
+    constructor(items: List<DownloadedMedia>) : this(MutableStateFlow(items))
 
-    override suspend fun all(): List<DownloadedMedia> = emptyList()
+    override fun observeAll(): Flow<List<DownloadedMedia>> = items.asStateFlow()
+
+    override suspend fun all(): List<DownloadedMedia> = items.value
 
     override suspend fun get(id: String): DownloadedMedia? = null
 
