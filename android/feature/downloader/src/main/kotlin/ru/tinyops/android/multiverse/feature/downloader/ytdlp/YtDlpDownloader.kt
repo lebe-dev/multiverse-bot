@@ -77,6 +77,7 @@ class YtDlpDownloader(
         val requestId = processId ?: UUID.randomUUID().toString()
         val workDirectory = File(scratchDirectory(), "ytdlp-${safeName(requestId)}").apply { mkdirs() }
         val metadataFile = File(workDirectory, METADATA_FILE)
+        val descriptionFile = File(workDirectory, DESCRIPTION_FILE)
         var produced = false
 
         try {
@@ -91,7 +92,15 @@ class YtDlpDownloader(
                             add(YtDlpOption("--no-warnings"))
                             addAll(cookieOptions(platform))
                         },
-                    rawArguments = listOf("--print-to-file", "after_move:%(title)s", metadataFile.absolutePath),
+                    rawArguments =
+                        listOf(
+                            "--print-to-file",
+                            "after_move:%(title)s",
+                            metadataFile.absolutePath,
+                            "--print-to-file",
+                            "after_move:%(description)s",
+                            descriptionFile.absolutePath,
+                        ),
                     processId = requestId,
                 )
 
@@ -117,6 +126,7 @@ class YtDlpDownloader(
                         ),
                     ),
                 title = readTitle(metadataFile),
+                description = readDescription(descriptionFile),
                 platform = platform,
                 url = url,
             )
@@ -151,7 +161,19 @@ class YtDlpDownloader(
             ?.maxByOrNull { it.length() }
 
     private fun readTitle(metadataFile: File): String =
-        runCatching { metadataFile.readText().trim() }.getOrDefault("").lineSequence().firstOrNull().orEmpty()
+        runCatching { metadataFile.readText().trim() }
+            .getOrDefault("")
+            .lineSequence()
+            .firstOrNull()
+            .orEmpty()
+            .takeUnless { it == NA_VALUE }
+            .orEmpty()
+
+    private fun readDescription(metadataFile: File): String =
+        runCatching { metadataFile.readText().trim() }
+            .getOrDefault("")
+            .takeUnless { it == NA_VALUE }
+            .orEmpty()
 
     private fun safeName(value: String): String = value.replace(NON_SAFE_NAME, "_")
 
@@ -184,5 +206,7 @@ class YtDlpDownloader(
         val NON_SAFE_NAME = Regex("[^A-Za-z0-9._-]")
 
         const val METADATA_FILE = "metadata.txt"
+        const val DESCRIPTION_FILE = "description.txt"
+        const val NA_VALUE = "NA"
     }
 }

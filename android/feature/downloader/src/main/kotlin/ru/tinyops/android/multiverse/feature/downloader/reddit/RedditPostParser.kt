@@ -14,11 +14,13 @@ internal sealed interface ExtractedMedia {
     data class Video(
         val title: String,
         val video: ExtractedVideo,
+        val description: String = "",
     ) : ExtractedMedia
 
     data class Items(
         val title: String,
         val items: List<ExtractedItem>,
+        val description: String = "",
     ) : ExtractedMedia
 }
 
@@ -77,12 +79,14 @@ internal object RedditPostParser {
         }
 
         val title = RedditHtml.unescape(post.string("title").trim())
-        mediaFromPost(post, title)?.let { return it }
+        val description = RedditHtml.unescape(post.string("selftext").trim())
+        mediaFromPost(post, title, description)?.let { return it }
 
         val parents = post["crosspost_parent_list"]?.arrayElements().orEmpty()
         for (parent in parents) {
             val parentTitle = title.ifEmpty { RedditHtml.unescape(parent.string("title").trim()) }
-            mediaFromPost(parent, parentTitle)?.let { return it }
+            val parentDescription = description.ifEmpty { RedditHtml.unescape(parent.string("selftext").trim()) }
+            mediaFromPost(parent, parentTitle, parentDescription)?.let { return it }
         }
 
         val removed = post.string("removed_by_category")
@@ -98,15 +102,16 @@ internal object RedditPostParser {
     private fun mediaFromPost(
         post: JsonObject,
         title: String,
+        description: String,
     ): ExtractedMedia? {
-        findVideo(post)?.let { return ExtractedMedia.Video(title, it) }
+        findVideo(post)?.let { return ExtractedMedia.Video(title, it, description) }
         if (post.boolean("is_gallery")) {
             val items = galleryItems(post)
             if (items.isNotEmpty()) {
-                return ExtractedMedia.Items(title, items)
+                return ExtractedMedia.Items(title, items, description)
             }
         }
-        singleImageOrGif(post)?.let { return ExtractedMedia.Items(title, listOf(it)) }
+        singleImageOrGif(post)?.let { return ExtractedMedia.Items(title, listOf(it), description) }
         return null
     }
 

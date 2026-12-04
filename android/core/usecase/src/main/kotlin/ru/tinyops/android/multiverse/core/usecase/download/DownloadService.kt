@@ -127,7 +127,13 @@ class DownloadService(
             onProgress(DownloadStage.MUXING, 95)
             val saved = persist(request.jobId, platform, request.url, result)
             onProgress(DownloadStage.MUXING, 100)
-            val completed = job.copy(status = DownloadStatus.COMPLETED, progress = 100, updatedAt = clock.instant())
+            val completed =
+                job.copy(
+                    status = DownloadStatus.COMPLETED,
+                    progress = 100,
+                    title = result.title,
+                    updatedAt = clock.instant(),
+                )
             jobs.save(completed)
             retention.enforceQuota()
             return DownloadOutcome(jobId = request.jobId, title = result.title, items = saved)
@@ -216,6 +222,7 @@ class DownloadService(
                     itemId = UUID.randomUUID().toString(),
                     source = item,
                     title = result.title.ifBlank { mediaFile.nameWithoutExtension },
+                    description = result.description.trim(),
                     width = if (metadata.width > 0) metadata.width else item.width,
                     height = if (metadata.height > 0) metadata.height else item.height,
                     durationMs = if (metadata.durationMs > 0) metadata.durationMs else item.durationMs,
@@ -234,6 +241,7 @@ class DownloadService(
                 sourceUrl = sourceUrl,
                 platform = platform,
                 title = draft.title,
+                description = draft.description,
                 mediaType = draft.source.type,
                 filePath = files.mediaFile.absolutePath,
                 thumbPath = files.thumbFile?.absolutePath,
@@ -271,6 +279,7 @@ class DownloadService(
         val itemId: String,
         val source: MediaItem,
         val title: String,
+        val description: String,
         val width: Int,
         val height: Int,
         val durationMs: Long,

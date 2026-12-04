@@ -4,10 +4,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ru.tinyops.android.multiverse.core.domain.DownloadJob
+import ru.tinyops.android.multiverse.core.domain.DownloadMode
+import ru.tinyops.android.multiverse.core.domain.DownloadStatus
 import ru.tinyops.android.multiverse.core.domain.FormatEntry
 import ru.tinyops.android.multiverse.core.domain.FormatSummary
 import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.domain.Quality
+import java.time.Instant
 
 class HomeModelsTest {
     @Test
@@ -71,4 +75,36 @@ class HomeModelsTest {
 
         assertEquals(listOf(1080, 720, 360), summary.resolutions.map { it.height })
     }
+
+    @Test
+    fun `recent downloads keep the last ten completed jobs newest first`() {
+        val jobs =
+            (1..12).map { index ->
+                job("job-$index", DownloadStatus.COMPLETED, Instant.ofEpochSecond(index.toLong()))
+            } +
+                job("failed", DownloadStatus.FAILED, Instant.ofEpochSecond(99))
+
+        val recent = recentDownloads(jobs)
+
+        assertEquals(10, recent.size)
+        assertEquals("job-12", recent.first().id)
+        assertEquals("job-3", recent.last().id)
+        assertTrue(recent.none { it.status != DownloadStatus.COMPLETED })
+    }
+
+    private fun job(
+        id: String,
+        status: DownloadStatus,
+        updatedAt: Instant,
+    ): DownloadJob =
+        DownloadJob(
+            id = id,
+            sourceUrl = "https://youtu.be/$id",
+            platform = Platform.YOUTUBE,
+            mode = DownloadMode.VIDEO,
+            quality = Quality.BEST,
+            status = status,
+            createdAt = updatedAt,
+            updatedAt = updatedAt,
+        )
 }

@@ -38,6 +38,7 @@ class ThreadsDirectDownloader(
         return MediaResult(
             items = items,
             title = post.caption,
+            description = post.caption,
             platform = Platform.THREADS,
             url = url,
         )

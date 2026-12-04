@@ -52,7 +52,7 @@ class YtDlpDownloaderTest {
     @Test
     fun `downloads a video with the default quality selector`() =
         runBlocking {
-            val runner = FakeRunner { request -> writeOutput(request, "abc.mp4", "Test title") }
+            val runner = FakeRunner { request -> writeOutput(request, "abc.mp4", "Test title", "Post body") }
             val downloader = downloader(runner)
 
             val result = downloader.download("https://www.youtube.com/watch?v=abc")
@@ -64,6 +64,7 @@ class YtDlpDownloaderTest {
             assertEquals(2048L, item.size)
             assertEquals("video/mp4", item.mimeType)
             assertEquals("Test title", result.title)
+            assertEquals("Post body", result.description)
             assertEquals(Platform.YOUTUBE, result.platform)
 
             val request = runner.requests.single()
@@ -261,6 +262,7 @@ class YtDlpDownloaderTest {
         request: YtDlpRequest,
         fileName: String,
         title: String? = null,
+        description: String? = null,
     ): YtDlpResult {
         val template = request.option("--output") ?: error("missing output template")
         val file = File(template.replace("%(id)s.%(ext)s", fileName))
@@ -268,6 +270,9 @@ class YtDlpDownloaderTest {
         file.writeBytes(ByteArray(2048))
         if (title != null) {
             File(request.rawArguments[2]).writeText("$title\n")
+        }
+        if (description != null) {
+            File(request.rawArguments[5]).writeText(description)
         }
         return YtDlpResult("", "", 0)
     }

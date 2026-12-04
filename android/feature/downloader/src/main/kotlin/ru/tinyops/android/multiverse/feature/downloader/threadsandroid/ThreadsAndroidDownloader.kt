@@ -58,6 +58,7 @@ class ThreadsAndroidDownloader(
         return MediaResult(
             items = items,
             title = videos.first().caption,
+            description = videos.first().caption,
             platform = Platform.THREADS,
             url = url,
         )

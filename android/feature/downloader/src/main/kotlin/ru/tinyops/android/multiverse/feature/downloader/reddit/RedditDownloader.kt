@@ -73,7 +73,7 @@ class RedditDownloader(
         if (media.video.dashUrl.isNotEmpty()) {
             val dash = attempt { downloadFromDash(media.video.dashUrl, tempDir, output) }
             if (dash != null) {
-                return videoResult(sourceUrl, media.title, type, dash, media.video.dashUrl)
+                return videoResult(sourceUrl, media.title, media.description, type, dash, media.video.dashUrl)
             }
         }
 
@@ -87,14 +87,21 @@ class RedditDownloader(
                     )
                 }
             if (hls != null && output.length() > 0) {
-                return videoResult(sourceUrl, media.title, type, output.path, media.video.hlsUrl)
+                return videoResult(sourceUrl, media.title, media.description, type, output.path, media.video.hlsUrl)
             }
         }
 
         if (media.video.fallbackUrl.isNotEmpty()) {
             val size = attempt { client.downloadToPath(media.video.fallbackUrl, output) }
             if (size != null) {
-                return videoResult(sourceUrl, media.title, type, output.path, media.video.fallbackUrl)
+                return videoResult(
+                    sourceUrl = sourceUrl,
+                    title = media.title,
+                    description = media.description,
+                    type = type,
+                    filePath = output.path,
+                    mediaUrl = media.video.fallbackUrl,
+                )
             }
         }
 
@@ -155,6 +162,7 @@ class RedditDownloader(
         return MediaResult(
             items = downloaded,
             title = media.title,
+            description = media.description,
             platform = Platform.REDDIT,
             url = sourceUrl,
         )
@@ -163,6 +171,7 @@ class RedditDownloader(
     private fun videoResult(
         sourceUrl: String,
         title: String,
+        description: String,
         type: MediaType,
         filePath: String,
         mediaUrl: String,
@@ -170,6 +179,7 @@ class RedditDownloader(
         MediaResult(
             items = listOf(MediaItem(type = type, filePath = filePath, size = File(filePath).length(), url = mediaUrl)),
             title = title,
+            description = description,
             platform = Platform.REDDIT,
             url = sourceUrl,
         )

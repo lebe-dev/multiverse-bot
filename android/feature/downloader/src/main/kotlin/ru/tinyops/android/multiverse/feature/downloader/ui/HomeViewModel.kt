@@ -1,5 +1,6 @@
 package ru.tinyops.android.multiverse.feature.downloader.ui
 
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.lifecycle.ViewModel
@@ -95,6 +96,7 @@ class HomeViewModel
                             .filter { it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.RUNNING }
                             .sortedBy { it.createdAt },
                     failedJobs = allJobs.filter { it.status == DownloadStatus.FAILED }.take(FAILED_LIMIT),
+                    recentJobs = recentDownloads(allJobs),
                     allJobs = allJobs,
                 )
             }
@@ -205,6 +207,18 @@ class HomeViewModel
         fun dismiss(job: DownloadJob) {
             launchJobAction("dismiss job ${job.id}") {
                 jobs.delete(job.id)
+            }
+        }
+
+        fun copyLink(job: DownloadJob) {
+            try {
+                val manager = context.getSystemService(ClipboardManager::class.java) ?: return
+                manager.setPrimaryClip(
+                    ClipData.newPlainText(context.getString(R.string.home_link_label), job.sourceUrl),
+                )
+                message.value = context.getString(R.string.home_link_copied)
+            } catch (error: Exception) {
+                errorReporter.reportWarning(TAG, "failed to copy link for ${job.id}", error)
             }
         }
 

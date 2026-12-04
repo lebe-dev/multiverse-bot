@@ -107,6 +107,7 @@ class RoomDownloadJobStoreTest {
             mode = DownloadMode.VIDEO,
             quality = Quality.P720,
             status = status,
+            title = "Title $id",
             createdAt = createdAt,
             updatedAt = createdAt,
         )

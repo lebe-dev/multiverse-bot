@@ -145,6 +145,7 @@ class RoomMediaLibraryStoreTest {
             sourceUrl = "https://example.com/$id",
             platform = Platform.YOUTUBE,
             title = "Title $id",
+            description = "Post $id",
             mediaType = MediaType.VIDEO,
             filePath = "/tmp/$id.mp4",
             sizeBytes = sizeBytes,

@@ -61,12 +61,15 @@ class DownloadServiceTest {
             assertEquals(Platform.YOUTUBE, media.platform)
             assertEquals(startedAt.plus(30, ChronoUnit.DAYS), media.expiresAt)
             assertEquals(MediaType.VIDEO, media.mediaType)
+            assertEquals("Clip", media.title)
+            assertEquals("Post text", media.description)
             assertEquals(1280, media.width)
             assertTrue(media.filePath.startsWith(fixture.storage.libraryRoot.absolutePath))
 
             val job = fixture.jobs.all().single()
             assertEquals(DownloadStatus.COMPLETED, job.status)
             assertEquals(100, job.progress)
+            assertEquals("Clip", job.title)
             assertEquals(emptyList<Throwable>(), fixture.reporter.errors)
         }
 
@@ -384,6 +387,7 @@ private class FakeDownloader(
         return MediaResult(
             items = listOf(MediaItem(MediaType.VIDEO, file.absolutePath, size = file.length(), url = url)),
             title = "Clip",
+            description = "Post text",
             platform = platform,
             url = url,
         )
@@ -433,6 +437,7 @@ private class FakeQualityDownloader(
         MediaResult(
             items = listOf(MediaItem(type, file.absolutePath, size = file.length(), url = url)),
             title = "Clip",
+            description = "Post text",
             platform = platform,
             url = url,
         )

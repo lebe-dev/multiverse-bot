@@ -15,6 +15,7 @@ data class DownloadedMediaEntity(
     val sourceUrl: String,
     val platform: String,
     val title: String,
+    val description: String,
     @ColumnInfo(name = "media_type")
     val mediaType: String,
     @ColumnInfo(name = "file_path")
@@ -51,6 +52,7 @@ data class DownloadJobEntity(
     val mode: String,
     val quality: String,
     val status: String,
+    val title: String,
     val progress: Int,
     @ColumnInfo(name = "error_kind")
     val errorKind: String?,

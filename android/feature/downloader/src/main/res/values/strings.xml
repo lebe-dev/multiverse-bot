@@ -32,6 +32,11 @@
     <string name="home_audio_only">Audio only (M4A)</string>
     <string name="home_inspect_formats">Inspect formats</string>
     <string name="home_queue_title">In progress</string>
+    <string name="home_downloaded_title">Downloaded</string>
+    <string name="home_downloaded_item">Downloaded · %1$s</string>
+    <string name="home_copy_link">Copy link</string>
+    <string name="home_link_copied">Link copied</string>
+    <string name="home_link_label">Link</string>
     <string name="home_failed_title">Failed downloads</string>
     <string name="home_empty">Nothing is downloading right now.</string>
     <string name="home_formats_title">Available formats</string>

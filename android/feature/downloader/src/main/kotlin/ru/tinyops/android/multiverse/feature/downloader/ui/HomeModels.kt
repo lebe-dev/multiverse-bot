@@ -1,6 +1,7 @@
 package ru.tinyops.android.multiverse.feature.downloader.ui
 
 import ru.tinyops.android.multiverse.core.domain.DownloadJob
+import ru.tinyops.android.multiverse.core.domain.DownloadStatus
 import ru.tinyops.android.multiverse.core.domain.FormatEntry
 import ru.tinyops.android.multiverse.core.domain.FormatSummary
 import ru.tinyops.android.multiverse.core.domain.Platform
@@ -28,6 +29,7 @@ data class HomeUiState(
     val defaultQuality: Quality = Quality.default,
     val activeJobs: List<DownloadJob> = emptyList(),
     val failedJobs: List<DownloadJob> = emptyList(),
+    val recentJobs: List<DownloadJob> = emptyList(),
     val sheet: FormatSheetState? = null,
     val message: String? = null,
     internal val allJobs: List<DownloadJob> = emptyList(),
@@ -51,6 +53,7 @@ data class HomeCallbacks(
     val onCancel: (DownloadJob) -> Unit = {},
     val onRetry: (DownloadJob) -> Unit = {},
     val onDismiss: (DownloadJob) -> Unit = {},
+    val onCopyLink: (DownloadJob) -> Unit = {},
     val onDismissMessage: () -> Unit = {},
     val onDismissSheet: () -> Unit = {},
 )
@@ -95,3 +98,16 @@ fun formatDuration(seconds: Double): String {
 /** Formats with a resolution and a known size, highest first. */
 val FormatSummary.resolutions: List<FormatEntry>
     get() = entries.filter { it.height > 0 }.sortedByDescending { it.height }
+
+/** Recently completed jobs, newest first, capped to the history size of the Download screen. */
+fun recentDownloads(
+    jobs: List<DownloadJob>,
+    limit: Int = RECENT_DOWNLOADS_LIMIT,
+): List<DownloadJob> =
+    jobs
+        .filter { it.status == DownloadStatus.COMPLETED }
+        .sortedByDescending { it.updatedAt }
+        .take(limit)
+
+/** Number of completed downloads kept in the Download screen history. */
+const val RECENT_DOWNLOADS_LIMIT: Int = 10

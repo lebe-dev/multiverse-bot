@@ -9,6 +9,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import ru.tinyops.android.multiverse.core.database.MIGRATION_1_2
+import ru.tinyops.android.multiverse.core.database.MIGRATION_2_3
 import ru.tinyops.android.multiverse.core.database.MultiverseDatabase
 import ru.tinyops.android.multiverse.core.database.dao.CookieDao
 import ru.tinyops.android.multiverse.core.database.dao.DownloadJobDao
@@ -27,7 +28,7 @@ object DatabaseModule {
         @ApplicationContext context: Context,
     ): MultiverseDatabase =
         Room.databaseBuilder(context, MultiverseDatabase::class.java, MultiverseDatabase.NAME)
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
             .build()
 

@@ -28,7 +28,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -147,6 +149,7 @@ fun HomeRoute(
                     viewModel.retry(it)
                 },
                 onDismiss = viewModel::dismiss,
+                onCopyLink = viewModel::copyLink,
                 onDismissMessage = viewModel::dismissMessage,
                 onDismissSheet = viewModel::dismissSheet,
             ),
@@ -212,16 +215,20 @@ private fun HomeContent(
             LinkComposerCard(state = state, callbacks = callbacks)
             if (state.activeJobs.isNotEmpty()) {
                 ActiveQueueSection(jobs = state.activeJobs, callbacks = callbacks, jobProgress = jobProgress)
-            } else if (state.failedJobs.isEmpty()) {
+            }
+            if (state.failedJobs.isNotEmpty()) {
+                FailedJobsSection(jobs = state.failedJobs, callbacks = callbacks)
+            }
+            if (state.recentJobs.isNotEmpty()) {
+                RecentDownloadsSection(jobs = state.recentJobs, callbacks = callbacks)
+            }
+            if (state.activeJobs.isEmpty() && state.failedJobs.isEmpty() && state.recentJobs.isEmpty()) {
                 Text(
                     text = stringResource(R.string.home_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                 )
-            }
-            if (state.failedJobs.isNotEmpty()) {
-                FailedJobsSection(jobs = state.failedJobs, callbacks = callbacks)
             }
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -552,6 +559,7 @@ private fun ActiveQueueSection(
             jobs.forEach { job ->
                 ActiveJobCard(
                     job = job,
+                    onCopyLink = { callbacks.onCopyLink(job) },
                     onCancel = { callbacks.onCancel(job) },
                     jobProgress = jobProgress,
                 )
@@ -563,6 +571,7 @@ private fun ActiveQueueSection(
 @Composable
 private fun ActiveJobCard(
     job: DownloadJob,
+    onCopyLink: () -> Unit,
     onCancel: () -> Unit,
     jobProgress: @Composable (Float) -> Unit,
 ) {
@@ -584,7 +593,7 @@ private fun ActiveJobCard(
             jobProgress(progress)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = displayLink(job.sourceUrl),
+                    text = jobTitle(job),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -602,6 +611,13 @@ private fun ActiveJobCard(
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = scheme.tertiary,
+                )
+            }
+            IconButton(onClick = onCopyLink, modifier = Modifier.size(32.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.ContentCopy,
+                    contentDescription = stringResource(R.string.home_copy_link),
+                    modifier = Modifier.size(16.dp),
                 )
             }
             IconButton(onClick = onCancel, modifier = Modifier.size(32.dp)) {
@@ -659,7 +675,7 @@ private fun FailedJobsSection(
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = displayLink(job.sourceUrl),
+                                text = jobTitle(job),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -671,6 +687,16 @@ private fun FailedJobsSection(
                                 color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        IconButton(
+                            onClick = { callbacks.onCopyLink(job) },
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ContentCopy,
+                                contentDescription = stringResource(R.string.home_copy_link),
+                                modifier = Modifier.size(16.dp),
                             )
                         }
                         IconButton(
@@ -699,6 +725,88 @@ private fun FailedJobsSection(
         }
     }
 }
+
+@Composable
+private fun RecentDownloadsSection(
+    jobs: List<DownloadJob>,
+    callbacks: HomeCallbacks,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.home_downloaded_title).uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            jobs.forEach { job ->
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = scheme.surfaceContainerLow.copy(alpha = 0.90f),
+                    contentColor = scheme.onSurface,
+                    border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(scheme.primary.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = scheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = jobTitle(job),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text =
+                                    stringResource(
+                                        R.string.home_downloaded_item,
+                                        platformLabel(job.platform),
+                                    ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        IconButton(
+                            onClick = { callbacks.onCopyLink(job) },
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ContentCopy,
+                                contentDescription = stringResource(R.string.home_copy_link),
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun jobTitle(job: DownloadJob): String = job.title.ifBlank { displayLink(job.sourceUrl) }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable

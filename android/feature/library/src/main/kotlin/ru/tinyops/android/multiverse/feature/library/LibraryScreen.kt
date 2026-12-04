@@ -759,6 +759,15 @@ private fun MediaActionsSheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (media.description.isNotBlank()) {
+                Text(
+                    text = media.description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 5,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Spacer(modifier = Modifier.height(4.dp))
             SheetActionRow(R.string.library_action_share, Icons.Rounded.Share) {
                 onDismiss()

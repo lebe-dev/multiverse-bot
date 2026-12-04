@@ -1,5 +1,6 @@
 package ru.tinyops.android.multiverse.feature.downloader.ui
 
+import android.content.ClipboardManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -162,6 +163,31 @@ class HomeViewModelTest {
 
             assertEquals(1, reporter.errors.size)
             assertNull(viewModel.uiState.value.message)
+        }
+
+    @Test
+    fun `copyLink puts the source url on the clipboard`() =
+        runTest(mainRule.dispatcher) {
+            val viewModel = createViewModel()
+            val job =
+                DownloadJob(
+                    id = "job-1",
+                    sourceUrl = "https://youtu.be/abc",
+                    platform = Platform.YOUTUBE,
+                    mode = DownloadMode.VIDEO,
+                    quality = Quality.BEST,
+                    status = DownloadStatus.COMPLETED,
+                    createdAt = Instant.EPOCH,
+                    updatedAt = Instant.EPOCH,
+                )
+
+            viewModel.copyLink(job)
+            advanceUntilIdle()
+
+            val clipboard =
+                RuntimeEnvironment.getApplication().getSystemService(ClipboardManager::class.java)
+            assertEquals("https://youtu.be/abc", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+            assertEquals("Link copied", viewModel.uiState.value.message)
         }
 
     private fun createViewModel(

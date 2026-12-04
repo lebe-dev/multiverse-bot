@@ -11,6 +11,8 @@ data class DownloadedMedia(
     val sourceUrl: String,
     val platform: Platform,
     val title: String,
+    /** Caption or description of the source post. */
+    val description: String = "",
     val mediaType: MediaType,
     val filePath: String,
     val thumbPath: String? = null,
@@ -60,6 +62,8 @@ data class DownloadJob(
     val mode: DownloadMode,
     val quality: Quality,
     val status: DownloadStatus,
+    /** Title reported by the backend once the download finished. */
+    val title: String = "",
     val progress: Int = 0,
     val errorKind: String? = null,
     val errorMessage: String? = null,

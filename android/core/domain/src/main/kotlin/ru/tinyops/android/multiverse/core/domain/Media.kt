@@ -30,6 +30,8 @@ data class MediaItem(
 data class MediaResult(
     val items: List<MediaItem> = emptyList(),
     val title: String = "",
+    /** Caption or description of the source post, kept with the downloaded media. */
+    val description: String = "",
     val platform: Platform = Platform.UNKNOWN,
     val url: String = "",
 ) {
