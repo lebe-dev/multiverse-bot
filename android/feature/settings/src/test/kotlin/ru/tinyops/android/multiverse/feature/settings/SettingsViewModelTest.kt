@@ -60,11 +60,13 @@ class SettingsViewModelTest {
             advanceUntilIdle()
 
             viewModel.setPlayerMode(PlayerMode.SYSTEM_CHOOSER)
+            viewModel.setResumePlaybackMinDuration(180_000)
             viewModel.setInstagramWatchers(true)
             viewModel.setThemeMode(ThemeMode.DARK)
             advanceUntilIdle()
 
             assertEquals(PlayerMode.SYSTEM_CHOOSER, viewModel.uiState.value.settings.playerMode)
+            assertEquals(180_000L, viewModel.uiState.value.settings.resumePlaybackMinDurationMs)
             assertTrue(viewModel.uiState.value.settings.instagramWatchersEnabled)
             assertEquals(ThemeMode.DARK, viewModel.uiState.value.settings.themeMode)
             assertTrue(backend.syncedCount >= 1)

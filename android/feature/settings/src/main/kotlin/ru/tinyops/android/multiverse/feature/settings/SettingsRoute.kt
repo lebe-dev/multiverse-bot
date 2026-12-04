@@ -175,6 +175,7 @@ fun SettingsRoute(
                 onThemeMode = viewModel::setThemeMode,
                 onDefaultQuality = viewModel::setDefaultQuality,
                 onPlayerMode = viewModel::setPlayerMode,
+                onResumePlaybackMinDuration = viewModel::setResumePlaybackMinDuration,
                 onIncludeCaption = viewModel::setIncludeCaption,
                 onWifiOnly = viewModel::setWifiOnly,
                 onYoutubeEngine = viewModel::setYoutubeEngine,

@@ -103,6 +103,7 @@ fun SettingsScreen(
     var userAgentDialog by remember { mutableStateOf(false) }
     var pasteCookiePlatform by remember { mutableStateOf<Platform?>(null) }
     var cacheQuotaDialog by remember { mutableStateOf(false) }
+    var resumePlaybackDialog by remember { mutableStateOf(false) }
     var confirmClearUnpinned by remember { mutableStateOf(false) }
     var confirmInstagramWatchers by remember { mutableStateOf(false) }
     var intervalEditor by remember { mutableStateOf<IntervalEditor?>(null) }
@@ -114,6 +115,7 @@ fun SettingsScreen(
             userAgentDialog = false
             pasteCookiePlatform = null
             cacheQuotaDialog = false
+            resumePlaybackDialog = false
             confirmClearUnpinned = false
             confirmInstagramWatchers = false
             intervalEditor = null
@@ -175,7 +177,11 @@ fun SettingsScreen(
                         onOpenSubpage = { activeSubpage = it },
                     )
                 SettingsSubpage.DOWNLOADS ->
-                    DownloadsSubpage(state = state, callbacks = callbacks)
+                    DownloadsSubpage(
+                        state = state,
+                        callbacks = callbacks,
+                        onEditResumePlayback = { resumePlaybackDialog = true },
+                    )
                 SettingsSubpage.ENGINES ->
                     EnginesSubpage(
                         state = state,
@@ -308,6 +314,19 @@ fun SettingsScreen(
                 cacheQuotaDialog = false
             },
             onDismiss = { cacheQuotaDialog = false },
+        )
+    }
+
+    if (resumePlaybackDialog) {
+        ChoiceDialog(
+            title = stringResource(R.string.settings_resume_playback),
+            options = resumePlaybackDurations.map { resumeDurationLabel(it) to it },
+            selected = state.settings.resumePlaybackMinDurationMs,
+            onSelect = {
+                callbacks.onResumePlaybackMinDuration(it)
+                resumePlaybackDialog = false
+            },
+            onDismiss = { resumePlaybackDialog = false },
         )
     }
 
@@ -447,6 +466,7 @@ private fun SettingsHub(
 private fun DownloadsSubpage(
     state: SettingsUiState,
     callbacks: SettingsCallbacks,
+    onEditResumePlayback: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag(SettingsTestTags.LIST),
@@ -487,6 +507,32 @@ private fun DownloadsSubpage(
                                 onSelect = { value -> callbacks.onPlayerMode(PlayerMode.fromValue(value)) },
                                 tagFor = { value -> SettingsTestTags.player(PlayerMode.fromValue(value)) },
                             )
+                        },
+                        {
+                            Text(
+                                text = stringResource(R.string.settings_resume_playback),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                text =
+                                    stringResource(
+                                        R.string.settings_resume_playback_value,
+                                        resumeDurationLabel(state.settings.resumePlaybackMinDurationMs),
+                                    ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .testTag(SettingsTestTags.RESUME_PLAYBACK),
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                TextButton(onClick = onEditResumePlayback) {
+                                    Text(stringResource(R.string.settings_edit))
+                                }
+                            }
                         },
                         {
                             SwitchRow(
@@ -1283,6 +1329,14 @@ private fun intervalLabel(
         stringResource(R.string.settings_interval_minutes, value)
     } else {
         stringResource(R.string.settings_interval_hours, value)
+    }
+
+@Composable
+private fun resumeDurationLabel(milliseconds: Long): String =
+    if (milliseconds < 60_000) {
+        stringResource(R.string.settings_resume_playback_seconds, (milliseconds / 1_000).toInt())
+    } else {
+        stringResource(R.string.settings_resume_playback_minutes, (milliseconds / 60_000).toInt())
     }
 
 private fun formatBytes(bytes: Long): String {

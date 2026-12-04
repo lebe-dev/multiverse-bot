@@ -11,6 +11,7 @@ import ru.tinyops.android.multiverse.core.database.cookies.CookieCrypto
 import ru.tinyops.android.multiverse.core.database.cookies.CookieManager
 import ru.tinyops.android.multiverse.core.database.store.RoomDownloadJobStore
 import ru.tinyops.android.multiverse.core.database.store.RoomMediaLibraryStore
+import ru.tinyops.android.multiverse.core.database.store.RoomPlaybackPositionStore
 import ru.tinyops.android.multiverse.core.database.store.RoomPostSubscriptionStore
 import ru.tinyops.android.multiverse.core.database.store.RoomStorySubscriptionStore
 import ru.tinyops.android.multiverse.core.database.store.RoomSubscriptionStore
@@ -18,6 +19,7 @@ import ru.tinyops.android.multiverse.core.domain.CookieMaterializer
 import ru.tinyops.android.multiverse.core.domain.CookieStore
 import ru.tinyops.android.multiverse.core.domain.DownloadJobStore
 import ru.tinyops.android.multiverse.core.domain.MediaLibraryStore
+import ru.tinyops.android.multiverse.core.domain.PlaybackPositionStore
 import ru.tinyops.android.multiverse.core.domain.PostSubscriptionStore
 import ru.tinyops.android.multiverse.core.domain.StorySubscriptionStore
 import ru.tinyops.android.multiverse.core.domain.SubscriptionStore
@@ -40,6 +42,9 @@ abstract class StoreModule {
 
     @Binds
     abstract fun bindDownloadJobStore(store: RoomDownloadJobStore): DownloadJobStore
+
+    @Binds
+    abstract fun bindPlaybackPositionStore(store: RoomPlaybackPositionStore): PlaybackPositionStore
 
     @Binds
     abstract fun bindCookieStore(manager: CookieManager): CookieStore

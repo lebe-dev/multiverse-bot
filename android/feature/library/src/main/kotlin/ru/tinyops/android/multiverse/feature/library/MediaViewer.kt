@@ -116,6 +116,8 @@ import androidx.media3.common.MediaItem as ExoMediaItem
 fun MediaViewer(
     items: List<DownloadedMedia>,
     initialIndex: Int,
+    resumeThresholdMs: Long,
+    playbackPositions: PlaybackPositionRecorder,
     callbacks: LibraryCallbacks,
     onDismiss: () -> Unit,
 ) {
@@ -183,6 +185,8 @@ fun MediaViewer(
                         active = page == pagerState.currentPage,
                         chromeVisible = chromeVisible,
                         captionControls = captionControls,
+                        resumeThresholdMs = resumeThresholdMs,
+                        playbackPositions = playbackPositions,
                         onToggleChrome = toggleChrome,
                         onInteraction = showChrome,
                         onVerticalDrag = { drag ->
@@ -430,6 +434,8 @@ private fun MediaPage(
     active: Boolean,
     chromeVisible: Boolean,
     captionControls: CaptionControls,
+    resumeThresholdMs: Long,
+    playbackPositions: PlaybackPositionRecorder,
     onToggleChrome: () -> Unit,
     onInteraction: () -> Unit,
     onVerticalDrag: (Float) -> Unit,
@@ -451,6 +457,8 @@ private fun MediaPage(
                     active = active,
                     chromeVisible = chromeVisible,
                     captionControls = captionControls,
+                    resumeThresholdMs = resumeThresholdMs,
+                    playbackPositions = playbackPositions,
                     onToggleChrome = onToggleChrome,
                     onInteraction = onInteraction,
                     onVerticalDrag = onVerticalDrag,
@@ -467,13 +475,27 @@ private fun VideoPlayer(
     active: Boolean,
     chromeVisible: Boolean,
     captionControls: CaptionControls,
+    resumeThresholdMs: Long,
+    playbackPositions: PlaybackPositionRecorder,
     onToggleChrome: () -> Unit,
     onInteraction: () -> Unit,
     onVerticalDrag: (Float) -> Unit,
     onVerticalDragEnd: (Float) -> Unit,
 ) {
     val context = LocalContext.current
-    val player = rememberPlayer(context = context, media = media, active = active)
+    val resumeEnabled =
+        remember(media.id, media.durationMs, resumeThresholdMs) {
+            media.durationMs <= 0 || media.durationMs >= resumeThresholdMs
+        }
+    val player =
+        rememberPlayer(
+            context = context,
+            media = media,
+            active = active,
+            onPersistPosition = { position, duration ->
+                playbackPositions.record(media.id, position, duration, resumeThresholdMs)
+            },
+        )
     var isPlaying by remember(player) { mutableStateOf(player.isPlaying) }
     var positionMs by remember(player) { mutableLongStateOf(0L) }
     var durationMs by remember(player) { mutableLongStateOf(0L) }
@@ -488,6 +510,14 @@ private fun VideoPlayer(
             object : Player.Listener {
                 override fun onIsPlayingChanged(playing: Boolean) {
                     isPlaying = playing
+                    if (!playing) {
+                        playbackPositions.record(
+                            media.id,
+                            player.currentPosition,
+                            player.playableDuration(),
+                            resumeThresholdMs,
+                        )
+                    }
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
@@ -510,6 +540,34 @@ private fun VideoPlayer(
         while (true) {
             durationMs = player.playableDuration()
             if (!scrubbing) positionMs = player.currentPosition.coerceAtLeast(0)
+            delay(PROGRESS_INTERVAL_MS)
+        }
+    }
+
+    LaunchedEffect(player, media.id, resumeEnabled) {
+        if (!resumeEnabled) return@LaunchedEffect
+        val saved = playbackPositions.position(media.id) ?: return@LaunchedEffect
+        val duration = media.durationMs.takeIf { it > 0 } ?: player.playableDuration()
+        if (saved <= 0 || (duration > 0 && saved >= duration - PLAYBACK_COMPLETION_TAIL_MS)) {
+            playbackPositions.clear(media.id)
+            return@LaunchedEffect
+        }
+        player.seekTo(saved)
+        positionMs = saved
+    }
+
+    LaunchedEffect(player, media.id, resumeEnabled, resumeThresholdMs) {
+        if (!resumeEnabled) return@LaunchedEffect
+        var lastPersistedAt = 0L
+        while (true) {
+            val duration = player.playableDuration()
+            if (player.isPlaying && duration >= resumeThresholdMs) {
+                val now = System.currentTimeMillis()
+                if (now - lastPersistedAt >= RESUME_PERSIST_INTERVAL_MS) {
+                    playbackPositions.record(media.id, player.currentPosition, duration, resumeThresholdMs)
+                    lastPersistedAt = now
+                }
+            }
             delay(PROGRESS_INTERVAL_MS)
         }
     }
@@ -853,9 +911,11 @@ private fun rememberPlayer(
     context: Context,
     media: DownloadedMedia,
     active: Boolean,
+    onPersistPosition: (positionMs: Long, durationMs: Long) -> Unit = { _, _ -> },
 ): ExoPlayer {
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentActive by rememberUpdatedState(active)
+    val persistPosition by rememberUpdatedState(onPersistPosition)
     val player =
         remember(media.filePath) {
             ExoPlayer.Builder(context).build().apply {
@@ -899,7 +959,12 @@ private fun rememberPlayer(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    DisposableEffect(player) { onDispose { player.release() } }
+    DisposableEffect(player) {
+        onDispose {
+            persistPosition(player.currentPosition, player.playableDuration())
+            player.release()
+        }
+    }
     return player
 }
 
@@ -967,6 +1032,7 @@ private class CaptionControls {
 
 private const val CHROME_TIMEOUT_MS = 3_000L
 private const val PROGRESS_INTERVAL_MS = 400L
+private const val RESUME_PERSIST_INTERVAL_MS = 5_000L
 private const val SUBTITLE_TEXT_SIZE_SP = 18f
 private const val SWIPE_THRESHOLD_FRACTION = 0.1f
 private const val FULLSCREEN_PULL_RESISTANCE = 0.2f

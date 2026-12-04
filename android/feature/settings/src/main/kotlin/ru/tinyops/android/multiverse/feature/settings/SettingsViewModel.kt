@@ -101,6 +101,9 @@ class SettingsViewModel
 
         fun setPlayerMode(value: PlayerMode) = mutate { it.copy(playerMode = value) }
 
+        fun setResumePlaybackMinDuration(milliseconds: Long) =
+            mutate { it.copy(resumePlaybackMinDurationMs = milliseconds) }
+
         fun setIncludeCaption(value: Boolean) = mutate { it.copy(includeCaptionOnShare = value) }
 
         fun setWifiOnly(value: Boolean) = mutate(resyncWatchers = true) { it.copy(wifiOnlyBackground = value) }

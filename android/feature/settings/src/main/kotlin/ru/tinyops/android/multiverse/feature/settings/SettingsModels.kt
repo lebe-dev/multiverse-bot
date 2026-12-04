@@ -77,6 +77,7 @@ data class SettingsCallbacks(
     val onThemeMode: (ThemeMode) -> Unit = {},
     val onDefaultQuality: (Quality) -> Unit = {},
     val onPlayerMode: (PlayerMode) -> Unit = {},
+    val onResumePlaybackMinDuration: (Long) -> Unit = {},
     val onIncludeCaption: (Boolean) -> Unit = {},
     val onWifiOnly: (Boolean) -> Unit = {},
     val onYoutubeEngine: (YouTubeEngine) -> Unit = {},
@@ -124,6 +125,7 @@ object SettingsTestTags {
     const val HUB_STORAGE: String = "settings_hub_storage"
     const val HUB_SYSTEM: String = "settings_hub_system"
     const val SUBPAGE_BACK: String = "settings_subpage_back"
+    const val RESUME_PLAYBACK: String = "settings_resume_playback"
 
     fun quality(quality: Quality): String = "settings_quality_${quality.apiValue}"
 
@@ -147,3 +149,6 @@ val retentionDays: List<Long> = listOf(1, 3, 7, 14, 30, 90)
 
 /** Cache quota presets in bytes. */
 val cacheQuotaBytes: List<Long> = listOf(1L, 2L, 4L, 8L).map { it * 1024 * 1024 * 1024 }
+
+/** Shortest videos that keep a playback position, in milliseconds. */
+val resumePlaybackDurations: List<Long> = listOf(30_000L, 60_000L, 180_000L, 300_000L, 600_000L, 1_800_000L)

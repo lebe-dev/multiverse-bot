@@ -15,6 +15,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import ru.tinyops.android.multiverse.core.database.entity.PlaybackPositionEntity
 
 @RunWith(RobolectricTestRunner::class)
 class MigrationsTest {
@@ -27,13 +28,13 @@ class MigrationsTest {
     }
 
     @Test
-    fun `migration 1 to 3 preserves rows and applies defaults`() =
+    fun `migration 1 to 4 preserves rows and applies defaults`() =
         runTest {
             createVersion1Database().close()
 
             val migrated =
                 Room.databaseBuilder(context, MultiverseDatabase::class.java, dbName)
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .allowMainThreadQueries()
                     .build()
             try {
@@ -46,6 +47,11 @@ class MigrationsTest {
                 val job = migrated.downloadJobDao().active().single()
                 assertEquals("job-1", job.id)
                 assertEquals("", job.title)
+
+                migrated.playbackPositionDao().upsert(
+                    PlaybackPositionEntity(mediaId = "media-1", positionMs = 42_000, updatedAt = 1),
+                )
+                assertEquals(42_000L, migrated.playbackPositionDao().position("media-1"))
             } finally {
                 migrated.close()
             }

@@ -19,3 +19,22 @@ internal val MIGRATION_2_3 =
             db.execSQL("ALTER TABLE download_jobs ADD COLUMN title TEXT NOT NULL DEFAULT ''")
         }
     }
+
+/** Adds saved playback positions of library items. */
+internal val MIGRATION_3_4 =
+    object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `playback_positions` (
+                    `media_id` TEXT NOT NULL,
+                    `position_ms` INTEGER NOT NULL,
+                    `updated_at` INTEGER NOT NULL,
+                    PRIMARY KEY(`media_id`),
+                    FOREIGN KEY(`media_id`) REFERENCES `downloaded_media`(`id`)
+                        ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent(),
+            )
+        }
+    }

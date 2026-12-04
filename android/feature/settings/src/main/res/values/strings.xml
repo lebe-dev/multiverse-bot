@@ -23,6 +23,10 @@
     <string name="settings_section_playback">Playback</string>
     <string name="settings_video_player">Video player</string>
     <string name="settings_video_player_summary">Ask opens the system app chooser for each video</string>
+    <string name="settings_resume_playback">Resume playback</string>
+    <string name="settings_resume_playback_value">Videos over %1$s</string>
+    <string name="settings_resume_playback_seconds">%1$d sec</string>
+    <string name="settings_resume_playback_minutes">%1$d min</string>
     <string name="settings_player_built_in">Built-in</string>
     <string name="settings_player_ask">Ask</string>
 

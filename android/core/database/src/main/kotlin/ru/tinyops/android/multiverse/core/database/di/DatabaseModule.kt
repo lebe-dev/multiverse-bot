@@ -10,10 +10,12 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import ru.tinyops.android.multiverse.core.database.MIGRATION_1_2
 import ru.tinyops.android.multiverse.core.database.MIGRATION_2_3
+import ru.tinyops.android.multiverse.core.database.MIGRATION_3_4
 import ru.tinyops.android.multiverse.core.database.MultiverseDatabase
 import ru.tinyops.android.multiverse.core.database.dao.CookieDao
 import ru.tinyops.android.multiverse.core.database.dao.DownloadJobDao
 import ru.tinyops.android.multiverse.core.database.dao.MediaLibraryDao
+import ru.tinyops.android.multiverse.core.database.dao.PlaybackPositionDao
 import ru.tinyops.android.multiverse.core.database.dao.PostSubscriptionDao
 import ru.tinyops.android.multiverse.core.database.dao.StorySubscriptionDao
 import ru.tinyops.android.multiverse.core.database.dao.YoutubeSubscriptionDao
@@ -28,7 +30,7 @@ object DatabaseModule {
         @ApplicationContext context: Context,
     ): MultiverseDatabase =
         Room.databaseBuilder(context, MultiverseDatabase::class.java, MultiverseDatabase.NAME)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
             .build()
 
@@ -51,4 +53,7 @@ object DatabaseModule {
 
     @Provides
     fun provideDownloadJobDao(database: MultiverseDatabase): DownloadJobDao = database.downloadJobDao()
+
+    @Provides
+    fun providePlaybackPositionDao(database: MultiverseDatabase): PlaybackPositionDao = database.playbackPositionDao()
 }

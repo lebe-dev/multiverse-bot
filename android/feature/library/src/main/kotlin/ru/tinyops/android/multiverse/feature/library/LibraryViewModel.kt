@@ -52,6 +52,7 @@ class LibraryViewModel
                     maxBytes = appSettings.maxCacheBytes,
                     retentionDays = appSettings.retentionDays,
                     playerMode = appSettings.playerMode,
+                    resumePlaybackMinDurationMs = appSettings.resumePlaybackMinDurationMs,
                     includeCaptionOnShare = appSettings.includeCaptionOnShare,
                     now = clock.instant(),
                 )

@@ -216,6 +216,20 @@ class LibraryViewModelTest {
             assertEquals(PlayerMode.SYSTEM_CHOOSER, viewModel.uiState.value.playerMode)
         }
 
+    @Test
+    fun `exposes the configured resume threshold`() =
+        runTest(mainRule.dispatcher) {
+            val viewModel =
+                viewModel(
+                    FakeMediaLibraryStore(),
+                    settings = AppSettings(resumePlaybackMinDurationMs = 300_000),
+                )
+
+            advanceUntilIdle()
+
+            assertEquals(300_000L, viewModel.uiState.value.resumePlaybackMinDurationMs)
+        }
+
     private fun viewModel(
         store: FakeMediaLibraryStore,
         settings: AppSettings = AppSettings(maxCacheBytes = 1_000),

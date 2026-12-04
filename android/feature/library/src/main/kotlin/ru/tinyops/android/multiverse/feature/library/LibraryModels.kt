@@ -99,6 +99,7 @@ data class LibraryUiState(
     val maxBytes: Long = AppSettings.DEFAULT_MAX_CACHE_BYTES,
     val retentionDays: Long = Retention.default.days,
     val playerMode: PlayerMode = PlayerMode.BUILT_IN,
+    val resumePlaybackMinDurationMs: Long = AppSettings.DEFAULT_RESUME_PLAYBACK_MIN_DURATION_MS,
     val includeCaptionOnShare: Boolean = true,
     val now: Instant = Instant.EPOCH,
 ) {

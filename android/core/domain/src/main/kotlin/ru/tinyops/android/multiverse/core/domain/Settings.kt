@@ -80,6 +80,8 @@ enum class Retention(val days: Long) {
 data class AppSettings(
     val defaultQuality: Quality = Quality.default,
     val playerMode: PlayerMode = PlayerMode.BUILT_IN,
+    /** Shortest video that keeps a playback position, in milliseconds. */
+    val resumePlaybackMinDurationMs: Long = DEFAULT_RESUME_PLAYBACK_MIN_DURATION_MS,
     val includeCaptionOnShare: Boolean = true,
     /** Removes the downloaded media from the library after sharing it from the share sheet. */
     val deleteAfterShare: Boolean = false,
@@ -107,6 +109,7 @@ data class AppSettings(
                 "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
         const val DEFAULT_MAX_CACHE_BYTES = 2L * 1024 * 1024 * 1024
+        const val DEFAULT_RESUME_PLAYBACK_MIN_DURATION_MS = 60_000L
     }
 }
 

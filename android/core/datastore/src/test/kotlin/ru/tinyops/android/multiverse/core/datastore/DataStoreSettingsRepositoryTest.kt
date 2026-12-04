@@ -64,6 +64,7 @@ class DataStoreSettingsRepositoryTest {
 
             assertEquals(Quality.P720, settings.defaultQuality)
             assertEquals(PlayerMode.BUILT_IN, settings.playerMode)
+            assertEquals(AppSettings.DEFAULT_RESUME_PLAYBACK_MIN_DURATION_MS, settings.resumePlaybackMinDurationMs)
             assertTrue(settings.includeCaptionOnShare)
             assertFalse(settings.deleteAfterShare)
             assertFalse(settings.wifiOnlyBackground)
@@ -92,6 +93,7 @@ class DataStoreSettingsRepositoryTest {
                 AppSettings(
                     defaultQuality = Quality.P1080,
                     playerMode = PlayerMode.SYSTEM_CHOOSER,
+                    resumePlaybackMinDurationMs = 300_000,
                     includeCaptionOnShare = false,
                     deleteAfterShare = true,
                     wifiOnlyBackground = true,

@@ -31,6 +31,8 @@ import ru.tinyops.android.multiverse.feature.library.storage.LibraryActions
 internal interface LibraryActionsEntryPoint {
     fun actions(): LibraryActions
 
+    fun playbackPositionRecorder(): PlaybackPositionRecorder
+
     fun errorReporter(): ErrorReporter
 }
 
@@ -50,6 +52,7 @@ fun LibraryRoute(
                 .fromApplication(context.applicationContext, LibraryActionsEntryPoint::class.java)
         }
     val actions = entryPoint.actions()
+    val playbackPositionRecorder = entryPoint.playbackPositionRecorder()
     val errorReporter = entryPoint.errorReporter()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -188,6 +191,8 @@ fun LibraryRoute(
             MediaViewer(
                 items = items,
                 initialIndex = items.indexOfFirst { it.id == request.startId }.coerceAtLeast(0),
+                resumeThresholdMs = state.resumePlaybackMinDurationMs,
+                playbackPositions = playbackPositionRecorder,
                 callbacks = callbacks,
                 onDismiss = { viewerRequest = null },
             )
