@@ -3,6 +3,7 @@ package ru.tinyops.android.multiverse.ui.navigation
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -77,6 +79,7 @@ fun MultiverseNavHost(
     navController: NavHostController,
     modifier: Modifier = Modifier,
     onReselect: (AppDestination) -> Unit = {},
+    darkTheme: Boolean = true,
     content: @Composable (AppDestination, Modifier) -> Unit,
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -92,6 +95,7 @@ fun MultiverseNavHost(
             FloatingNavDock(
                 selected = selected,
                 onSelect = { select(navController, it, onReselect) },
+                darkTheme = darkTheme,
             )
         },
     ) { innerPadding ->
@@ -120,21 +124,30 @@ fun MultiverseNavHost(
 private fun FloatingNavDock(
     selected: AppDestination,
     onSelect: (AppDestination) -> Unit,
+    darkTheme: Boolean,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val dockPadding = if (darkTheme) 14.dp else 0.dp
     Box(
         modifier =
             Modifier
                 .fillMaxWidth()
+                .background(if (darkTheme) Color.Transparent else scheme.surface)
                 .navigationBarsPadding()
-                .padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 8.dp),
+                .padding(
+                    start = dockPadding,
+                    top = if (darkTheme) 4.dp else 0.dp,
+                    end = dockPadding,
+                    bottom = if (darkTheme) 8.dp else 0.dp,
+                ),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-            tonalElevation = 2.dp,
+            shape = if (darkTheme) MaterialTheme.shapes.large else RectangleShape,
+            color = if (darkTheme) scheme.surface.copy(alpha = 0.96f) else scheme.surface,
+            contentColor = scheme.onSurface,
+            border = if (darkTheme) BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.45f)) else null,
+            tonalElevation = if (darkTheme) 2.dp else 0.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
@@ -149,6 +162,7 @@ private fun FloatingNavDock(
                     FloatingNavItem(
                         destination = destination,
                         isSelected = destination == selected,
+                        darkTheme = darkTheme,
                         onClick = { onSelect(destination) },
                         modifier = Modifier.weight(1f),
                     )
@@ -162,6 +176,7 @@ private fun FloatingNavDock(
 private fun FloatingNavItem(
     destination: AppDestination,
     isSelected: Boolean,
+    darkTheme: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -194,7 +209,17 @@ private fun FloatingNavItem(
             modifier = Modifier.width(58.dp).height(32.dp),
             contentAlignment = Alignment.Center,
         ) {
-            if (isSelected) SpaceNavPlanet()
+            if (isSelected) {
+                if (darkTheme) {
+                    SpaceNavPlanet()
+                } else {
+                    Box(
+                        Modifier
+                            .size(width = 50.dp, height = 27.dp)
+                            .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                    )
+                }
+            }
             Icon(
                 imageVector = destination.icon,
                 contentDescription = null,

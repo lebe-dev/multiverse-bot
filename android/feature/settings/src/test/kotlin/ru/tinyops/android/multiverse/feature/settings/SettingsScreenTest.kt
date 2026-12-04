@@ -23,6 +23,7 @@ import org.robolectric.annotation.Config
 import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.domain.PlayerMode
 import ru.tinyops.android.multiverse.core.domain.Quality
+import ru.tinyops.android.multiverse.core.domain.ThemeMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp")
@@ -58,8 +59,10 @@ class SettingsScreenTest {
     fun `clean install shows the default toggle states across hub and subpages`() {
         setContent()
 
-        compose.onNodeWithText("Theme").assertDoesNotExist()
         compose.onNodeWithText("Starfield").assertDoesNotExist()
+
+        scrollTo(SettingsTestTags.theme(ThemeMode.SYSTEM))
+        compose.onNodeWithTag(SettingsTestTags.theme(ThemeMode.SYSTEM)).assertIsSelected()
 
         openHub(SettingsTestTags.HUB_DOWNLOADS)
         scrollTo(SettingsTestTags.INCLUDE_CAPTION)
@@ -215,6 +218,17 @@ class SettingsScreenTest {
         compose.onNodeWithTag(SettingsTestTags.quality(Quality.P1080)).performClick()
 
         assertEquals(listOf(Quality.P1080), changes)
+    }
+
+    @Test
+    fun `selecting a theme reports the requested mode`() {
+        val changes = mutableListOf<ThemeMode>()
+        setContent(callbacks = SettingsCallbacks(onThemeMode = { changes += it }))
+
+        scrollTo(SettingsTestTags.theme(ThemeMode.DARK))
+        compose.onNodeWithTag(SettingsTestTags.theme(ThemeMode.DARK)).performClick()
+
+        assertEquals(listOf(ThemeMode.DARK), changes)
     }
 
     private fun openHub(tag: String) {

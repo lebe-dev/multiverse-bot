@@ -1,6 +1,7 @@
 package ru.tinyops.android.multiverse
 
 import android.app.Application
+import android.app.UiModeManager
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
@@ -8,9 +9,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.core.domain.SettingsRepository
+import ru.tinyops.android.multiverse.core.domain.ThemeMode
 import ru.tinyops.android.multiverse.feature.library.retention.RetentionMaintenance
 import ru.tinyops.android.multiverse.feature.updater.cache.UpdateCacheCleaner
 import ru.tinyops.android.multiverse.feature.updater.work.UpdateScheduler
@@ -60,6 +64,7 @@ class MultiverseApplication :
             environment = if (BuildConfig.DEBUG) "debug" else "release",
             release = "${BuildConfig.APPLICATION_ID}@${BuildConfig.VERSION_NAME}+${BuildConfig.GIT_HASH}",
         )
+        launchStartupTask("theme-settings-observer") { observeTheme() }
         launchStartupTask("update-cache-cleanup") { updateCacheCleaner.onStartup() }
         launchStartupTask("share-target") { ShareTargets.publish(this@MultiverseApplication) }
         launchStartupTask("retention-maintenance") { retentionMaintenance.onAppStart() }
@@ -70,6 +75,19 @@ class MultiverseApplication :
         }
         launchStartupTask("sentry-settings-observer") {
             settings.settings.collect { current -> SentryBootstrap.setEnabled(current.sentryEnabled) }
+        }
+    }
+
+    private suspend fun observeTheme() {
+        val uiModeManager = getSystemService(UiModeManager::class.java) ?: return
+        settings.settings.map { it.themeMode }.distinctUntilChanged().collect { mode ->
+            val nightMode =
+                when (mode) {
+                    ThemeMode.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+                    ThemeMode.LIGHT -> UiModeManager.MODE_NIGHT_NO
+                    ThemeMode.DARK -> UiModeManager.MODE_NIGHT_YES
+                }
+            uiModeManager.setApplicationNightMode(nightMode)
         }
     }
 

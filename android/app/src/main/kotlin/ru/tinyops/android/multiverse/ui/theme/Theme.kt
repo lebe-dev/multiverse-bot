@@ -1,9 +1,11 @@
 package ru.tinyops.android.multiverse.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
@@ -39,11 +41,46 @@ private val SpaceColorScheme =
         inverseOnSurface = Color(0xFF30213E),
     )
 
+private val ShipColorScheme =
+    lightColorScheme(
+        primary = Color(0xFF3343CA),
+        onPrimary = Color.White,
+        primaryContainer = Color(0xFFEDECFB),
+        onPrimaryContainer = Color(0xFF292764),
+        inversePrimary = Color(0xFFB8C3FF),
+        secondary = Color(0xFF714A36),
+        onSecondary = Color.White,
+        secondaryContainer = Color(0xFFF9E5D8),
+        onSecondaryContainer = Color(0xFF3D251A),
+        tertiary = Color(0xFF873B78),
+        onTertiary = Color.White,
+        tertiaryContainer = Color(0xFFF5DDF0),
+        onTertiaryContainer = Color(0xFF4E1944),
+        background = Color(0xFFFCF9F6),
+        onBackground = Color(0xFF241B31),
+        surface = Color(0xFFFFFCFB),
+        onSurface = Color(0xFF241B31),
+        surfaceVariant = Color(0xFFECE5EF),
+        onSurfaceVariant = Color(0xFF635B70),
+        surfaceContainerLowest = Color.White,
+        surfaceContainerLow = Color(0xFFFFFCFB),
+        surfaceContainer = Color(0xFFF6F0F7),
+        surfaceContainerHigh = Color(0xFFF1EAF5),
+        surfaceContainerHighest = Color(0xFFECE5F1),
+        outline = Color(0xFF847890),
+        outlineVariant = Color(0xFFE7DFE7),
+        inverseSurface = Color(0xFF362B43),
+        inverseOnSurface = Color(0xFFFFF8FC),
+    )
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun MultiverseTheme(content: @Composable () -> Unit) {
+fun MultiverseTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    content: @Composable () -> Unit,
+) {
     MaterialExpressiveTheme(
-        colorScheme = SpaceColorScheme,
+        colorScheme = if (darkTheme) SpaceColorScheme else ShipColorScheme,
         motionScheme = MotionScheme.expressive(),
         typography = MultiverseTypography,
         shapes = SpaceShapes,

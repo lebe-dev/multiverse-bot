@@ -163,6 +163,7 @@ fun SettingsRoute(
         header = header,
         callbacks =
             SettingsCallbacks(
+                onThemeMode = viewModel::setThemeMode,
                 onDefaultQuality = viewModel::setDefaultQuality,
                 onPlayerMode = viewModel::setPlayerMode,
                 onIncludeCaption = viewModel::setIncludeCaption,

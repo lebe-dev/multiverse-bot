@@ -5,6 +5,7 @@ import ru.tinyops.android.multiverse.core.domain.ImportResult
 import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.domain.PlayerMode
 import ru.tinyops.android.multiverse.core.domain.Quality
+import ru.tinyops.android.multiverse.core.domain.ThemeMode
 import ru.tinyops.android.multiverse.core.domain.ThreadsEngine
 import ru.tinyops.android.multiverse.core.domain.YouTubeEngine
 import java.time.Instant
@@ -73,6 +74,7 @@ data class SettingsUiState(
 
 /** Callbacks of the Settings screen. */
 data class SettingsCallbacks(
+    val onThemeMode: (ThemeMode) -> Unit = {},
     val onDefaultQuality: (Quality) -> Unit = {},
     val onPlayerMode: (PlayerMode) -> Unit = {},
     val onIncludeCaption: (Boolean) -> Unit = {},
@@ -126,6 +128,8 @@ object SettingsTestTags {
     fun quality(quality: Quality): String = "settings_quality_${quality.apiValue}"
 
     fun player(mode: PlayerMode): String = "settings_player_${mode.value}"
+
+    fun theme(mode: ThemeMode): String = "settings_theme_${mode.value}"
 
     fun retention(days: Long): String = "settings_retention_$days"
 

@@ -25,6 +25,7 @@ import org.junit.runners.JUnit4
 import ru.tinyops.android.multiverse.core.domain.AppSettings
 import ru.tinyops.android.multiverse.core.domain.PlayerMode
 import ru.tinyops.android.multiverse.core.domain.Quality
+import ru.tinyops.android.multiverse.core.domain.ThemeMode
 import ru.tinyops.android.multiverse.core.domain.ThreadsEngine
 import ru.tinyops.android.multiverse.core.domain.YouTubeEngine
 import ru.tinyops.android.multiverse.core.domain.YtDlpChannel
@@ -68,6 +69,7 @@ class DataStoreSettingsRepositoryTest {
             assertEquals(YouTubeEngine.DEFAULT, settings.youtubeEngine)
             assertEquals(ThreadsEngine.DEFAULT, settings.threadsEngine)
             assertEquals(AppSettings.DEFAULT_BROWSER_USER_AGENT, settings.browserUserAgent)
+            assertEquals(ThemeMode.SYSTEM, settings.themeMode)
             assertTrue(settings.instagramDownloadsEnabled)
             assertFalse(settings.instagramWatchersEnabled)
             assertFalse(settings.watchAutoDownload)
@@ -106,6 +108,7 @@ class DataStoreSettingsRepositoryTest {
                     betaChannelEnabled = true,
                     ytdlpUpdateChannel = YtDlpChannel.NIGHTLY,
                     sentryEnabled = false,
+                    themeMode = ThemeMode.DARK,
                 )
 
             repository.update(updated)
@@ -132,12 +135,14 @@ class DataStoreSettingsRepositoryTest {
                 preferences[SettingsKeys.youtubeEngine] = "unknown"
                 preferences[SettingsKeys.defaultQuality] = "4320p"
                 preferences[SettingsKeys.playerMode] = "streaming-service"
+                preferences[SettingsKeys.themeMode] = "sepia"
             }
 
             val settings = repository.current()
             assertEquals(YouTubeEngine.DEFAULT, settings.youtubeEngine)
             assertEquals(Quality.P720, settings.defaultQuality)
             assertEquals(PlayerMode.BUILT_IN, settings.playerMode)
+            assertEquals(ThemeMode.SYSTEM, settings.themeMode)
         }
 
     @Test

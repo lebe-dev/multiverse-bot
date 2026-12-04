@@ -7,8 +7,11 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -21,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.rememberNavController
 import dagger.hilt.android.AndroidEntryPoint
@@ -38,6 +42,8 @@ import ru.tinyops.android.multiverse.ui.navigation.LaunchRequest
 import ru.tinyops.android.multiverse.ui.navigation.LaunchRequests
 import ru.tinyops.android.multiverse.ui.navigation.MultiverseNavHost
 import ru.tinyops.android.multiverse.ui.theme.MultiverseTheme
+import ru.tinyops.android.multiverse.ui.theme.ShipInterior
+import ru.tinyops.android.multiverse.ui.theme.ShipScreenHeader
 import ru.tinyops.android.multiverse.ui.theme.SpaceDownloadFlights
 import ru.tinyops.android.multiverse.ui.theme.SpaceJobProgress
 import ru.tinyops.android.multiverse.ui.theme.SpacePlanet
@@ -51,16 +57,18 @@ class MainActivity : ComponentActivity() {
     private val launchRequest = MutableStateFlow<LaunchRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val transparent = android.graphics.Color.TRANSPARENT
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            statusBarStyle = SystemBarStyle.auto(transparent, transparent),
+            navigationBarStyle = SystemBarStyle.auto(transparent, transparent),
         )
         super.onCreate(savedInstanceState)
         launchRequest.value = readLaunchRequest(intent)
         setContent {
-            MultiverseTheme {
+            val darkTheme = isSystemInDarkTheme()
+            MultiverseTheme(darkTheme = darkTheme) {
                 Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    SpaceStarfield()
+                    if (darkTheme) SpaceStarfield()
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = Color.Transparent,
@@ -69,6 +77,7 @@ class MainActivity : ComponentActivity() {
                         MultiverseApp(
                             appVersion = BuildConfig.VERSION_NAME,
                             gitHash = BuildConfig.GIT_HASH,
+                            darkTheme = darkTheme,
                             launchRequest = launchRequest,
                             onLaunchHandled = { launchRequest.value = null },
                         )
@@ -96,11 +105,12 @@ class MainActivity : ComponentActivity() {
 private fun MultiverseApp(
     appVersion: String,
     gitHash: String,
+    darkTheme: Boolean,
     launchRequest: StateFlow<LaunchRequest?>,
     onLaunchHandled: () -> Unit,
 ) {
     val navController = rememberNavController()
-    val flightScene = rememberSpaceFlightScene()
+    val flightScene = if (darkTheme) rememberSpaceFlightScene() else null
     var openUpdater by rememberSaveable { mutableStateOf(false) }
     var settingsHubResets by remember { mutableStateOf(0) }
     val request by launchRequest.collectAsStateWithLifecycle()
@@ -119,20 +129,38 @@ private fun MultiverseApp(
 
     MultiverseNavHost(
         navController = navController,
+        darkTheme = darkTheme,
         onReselect = { destination ->
             if (destination == AppDestination.SETTINGS) settingsHubResets++
         },
     ) { destination, modifier ->
         val header: @Composable () -> Unit = {
-            SpaceScreenHeader(stringResource(destination.labelRes), destination.spacePlanet())
+            val title = stringResource(destination.labelRes)
+            if (darkTheme) {
+                SpaceScreenHeader(title, destination.spacePlanet())
+            } else {
+                ShipScreenHeader(title, destination.shipInterior())
+            }
         }
         when (destination) {
             AppDestination.DOWNLOAD ->
                 HomeRoute(
                     modifier = modifier,
                     header = header,
-                    jobProgress = { progress -> SpaceJobProgress(progress) },
-                    background = { jobs -> SpaceDownloadFlights(jobs, flightScene) },
+                    jobProgress = { progress ->
+                        if (darkTheme) {
+                            SpaceJobProgress(progress)
+                        } else {
+                            CircularProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier.size(36.dp),
+                                strokeWidth = 2.5.dp,
+                            )
+                        }
+                    },
+                    background = { jobs ->
+                        if (flightScene != null) SpaceDownloadFlights(jobs, flightScene)
+                    },
                 )
             AppDestination.LIBRARY -> LibraryRoute(modifier = modifier, header = header)
             AppDestination.WATCHERS -> WatchersRoute(modifier = modifier, header = header)
@@ -156,4 +184,12 @@ private fun AppDestination.spacePlanet(): SpacePlanet =
         AppDestination.LIBRARY -> SpacePlanet.LIBRARY
         AppDestination.WATCHERS -> SpacePlanet.WATCHERS
         AppDestination.SETTINGS -> SpacePlanet.SETTINGS
+    }
+
+private fun AppDestination.shipInterior(): ShipInterior =
+    when (this) {
+        AppDestination.DOWNLOAD -> ShipInterior.BRIDGE
+        AppDestination.LIBRARY -> ShipInterior.LOUNGE
+        AppDestination.WATCHERS -> ShipInterior.OBSERVATORY
+        AppDestination.SETTINGS -> ShipInterior.WORKSHOP
     }

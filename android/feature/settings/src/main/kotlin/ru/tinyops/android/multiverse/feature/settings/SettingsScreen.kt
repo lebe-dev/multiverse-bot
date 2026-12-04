@@ -69,6 +69,7 @@ import ru.tinyops.android.multiverse.core.domain.AppSettings
 import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.domain.PlayerMode
 import ru.tinyops.android.multiverse.core.domain.Quality
+import ru.tinyops.android.multiverse.core.domain.ThemeMode
 import ru.tinyops.android.multiverse.core.domain.ThreadsEngine
 import ru.tinyops.android.multiverse.core.domain.YouTubeEngine
 import java.time.ZoneId
@@ -170,6 +171,7 @@ fun SettingsScreen(
                     SettingsHub(
                         state = state,
                         appVersion = appVersion,
+                        callbacks = callbacks,
                         onOpenSubpage = { activeSubpage = it },
                     )
                 SettingsSubpage.DOWNLOADS ->
@@ -338,6 +340,7 @@ fun SettingsScreen(
 private fun SettingsHub(
     state: SettingsUiState,
     appVersion: String,
+    callbacks: SettingsCallbacks,
     onOpenSubpage: (SettingsSubpage) -> Unit,
 ) {
     val activeCookies = state.visibleCookies.count { it.updatedAt != null }
@@ -353,6 +356,33 @@ private fun SettingsHub(
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        item { SectionTitle(R.string.settings_section_appearance) }
+        item {
+            SegmentedGroup(
+                items =
+                    listOf(
+                        {
+                            Text(
+                                text = stringResource(R.string.settings_appearance),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_appearance_summary),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            ChipSelector(
+                                options = themeOptions(),
+                                selected = state.settings.themeMode.value,
+                                onSelect = { value -> callbacks.onThemeMode(ThemeMode.fromValue(value)) },
+                                tagFor = { value -> SettingsTestTags.theme(ThemeMode.fromValue(value)) },
+                            )
+                        },
+                    ),
+            )
+        }
+
         item {
             SegmentedGroup(
                 items =
@@ -1199,6 +1229,17 @@ private fun playerOptions(): List<Pair<String, String>> =
         PlayerMode.BUILT_IN.value to stringResource(R.string.settings_player_built_in),
         PlayerMode.SYSTEM_CHOOSER.value to stringResource(R.string.settings_player_ask),
     )
+
+@Composable
+private fun themeOptions(): List<Pair<String, String>> =
+    ThemeMode.entries.map { mode -> mode.value to stringResource(mode.labelRes()) }
+
+private fun ThemeMode.labelRes(): Int =
+    when (this) {
+        ThemeMode.SYSTEM -> R.string.settings_theme_system
+        ThemeMode.LIGHT -> R.string.settings_theme_light
+        ThemeMode.DARK -> R.string.settings_theme_dark
+    }
 
 @Composable
 private fun youtubeEngineOptions(): List<Pair<String, String>> =

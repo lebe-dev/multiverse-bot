@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import ru.tinyops.android.multiverse.core.domain.AppSettings
 import ru.tinyops.android.multiverse.core.domain.PlayerMode
 import ru.tinyops.android.multiverse.core.domain.Quality
+import ru.tinyops.android.multiverse.core.domain.ThemeMode
 import ru.tinyops.android.multiverse.core.domain.ThreadsEngine
 import ru.tinyops.android.multiverse.core.domain.YouTubeEngine
 import ru.tinyops.android.multiverse.core.domain.YtDlpChannel
@@ -33,6 +34,7 @@ internal object SettingsKeys {
     val betaChannelEnabled = booleanPreferencesKey("beta_channel_enabled")
     val ytdlpUpdateChannel = stringPreferencesKey("ytdlp_update_channel")
     val sentryEnabled = booleanPreferencesKey("sentry_enabled")
+    val themeMode = stringPreferencesKey("theme_mode")
 }
 
 internal fun Preferences.toAppSettings(): AppSettings {
@@ -68,6 +70,7 @@ internal fun Preferences.toAppSettings(): AppSettings {
         ytdlpUpdateChannel =
             YtDlpChannel.fromValue(this[SettingsKeys.ytdlpUpdateChannel] ?: defaults.ytdlpUpdateChannel.value),
         sentryEnabled = this[SettingsKeys.sentryEnabled] ?: defaults.sentryEnabled,
+        themeMode = ThemeMode.fromValue(this[SettingsKeys.themeMode] ?: defaults.themeMode.value),
     )
 }
 
@@ -92,4 +95,5 @@ internal fun MutablePreferences.writeAppSettings(settings: AppSettings) {
     this[SettingsKeys.betaChannelEnabled] = settings.betaChannelEnabled
     this[SettingsKeys.ytdlpUpdateChannel] = settings.ytdlpUpdateChannel.value
     this[SettingsKeys.sentryEnabled] = settings.sentryEnabled
+    this[SettingsKeys.themeMode] = settings.themeMode.value
 }

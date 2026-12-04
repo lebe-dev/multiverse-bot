@@ -36,4 +36,8 @@ class DataStoreSettingsRepository
         override suspend fun update(settings: AppSettings) {
             dataStore.edit { it.writeAppSettings(settings) }
         }
+
+        override suspend fun update(transform: (AppSettings) -> AppSettings) {
+            dataStore.edit { preferences -> preferences.writeAppSettings(transform(preferences.toAppSettings())) }
+        }
     }

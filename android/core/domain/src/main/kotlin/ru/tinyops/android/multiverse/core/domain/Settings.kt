@@ -2,6 +2,18 @@ package ru.tinyops.android.multiverse.core.domain
 
 import kotlinx.coroutines.flow.Flow
 
+/** Appearance selected for the app. */
+enum class ThemeMode(val value: String) {
+    SYSTEM("system"),
+    LIGHT("light"),
+    DARK("dark"),
+    ;
+
+    companion object {
+        fun fromValue(value: String): ThemeMode = entries.firstOrNull { it.value == value } ?: SYSTEM
+    }
+}
+
 /** YouTube extraction backend. */
 enum class YouTubeEngine(val value: String) {
     DEFAULT("default"),
@@ -64,7 +76,7 @@ enum class Retention(val days: Long) {
     }
 }
 
-/** User preferences that drive downloads, watchers, storage, and updates. */
+/** User preferences for appearance, downloads, watchers, storage, and updates. */
 data class AppSettings(
     val defaultQuality: Quality = Quality.default,
     val playerMode: PlayerMode = PlayerMode.BUILT_IN,
@@ -85,6 +97,7 @@ data class AppSettings(
     val betaChannelEnabled: Boolean = false,
     val ytdlpUpdateChannel: YtDlpChannel = YtDlpChannel.STABLE,
     val sentryEnabled: Boolean = true,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
 ) {
     companion object {
         const val DEFAULT_BROWSER_USER_AGENT =
