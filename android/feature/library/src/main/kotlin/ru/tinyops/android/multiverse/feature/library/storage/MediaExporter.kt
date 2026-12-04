@@ -2,16 +2,11 @@
 
 package ru.tinyops.android.multiverse.feature.library.storage
 
-import android.Manifest
 import android.content.ContentValues
 import android.content.Context
-import android.content.pm.PackageManager
-import android.media.MediaScannerConnection
 import android.net.Uri
-import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -29,9 +24,6 @@ sealed interface ExportResult {
         val uri: Uri,
         val displayName: String,
     ) : ExportResult
-
-    /** API 26-28 needs WRITE_EXTERNAL_STORAGE before the export can run. */
-    data object PermissionRequired : ExportResult
 
     data object SourceMissing : ExportResult
 
@@ -58,17 +50,9 @@ class MediaExporter
             withContext(Dispatchers.IO) {
                 val source = File(media.filePath)
                 if (!source.exists()) return@withContext ExportResult.SourceMissing
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && !hasLegacyWritePermission()) {
-                    return@withContext ExportResult.PermissionRequired
-                }
                 val target = targetFor(media)
                 val name = displayName(media, source, target.mimeType)
-                val uri =
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        insertIntoMediaStore(source, name, target)
-                    } else {
-                        insertIntoPublicDirectory(source, name, target)
-                    }
+                val uri = insertIntoMediaStore(source, name, target)
                 if (uri == null) {
                     ExportResult.Failed("could not write to the gallery")
                 } else {
@@ -76,37 +60,6 @@ class MediaExporter
                     ExportResult.Exported(uri, name)
                 }
             }
-
-        private fun hasLegacyWritePermission(): Boolean =
-            ContextCompat.checkSelfPermission(appContext, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
-                PackageManager.PERMISSION_GRANTED
-
-        @Suppress("DEPRECATION")
-        private fun insertIntoPublicDirectory(
-            source: File,
-            name: String,
-            target: ExportTarget,
-        ): Uri? {
-            val directory =
-                File(
-                    Environment.getExternalStoragePublicDirectory(target.publicDirectory),
-                    MULTIVERSE_DIRECTORY,
-                )
-            if (!directory.exists() && !directory.mkdirs()) return null
-            val destination = uniqueFile(directory, name)
-            return try {
-                source.copyTo(destination, overwrite = false)
-                MediaScannerConnection.scanFile(
-                    appContext,
-                    arrayOf(destination.absolutePath),
-                    arrayOf(target.mimeType),
-                    null,
-                )
-                Uri.fromFile(destination)
-            } catch (error: Exception) {
-                null
-            }
-        }
 
         private fun insertIntoMediaStore(
             source: File,
@@ -146,21 +99,18 @@ class MediaExporter
                     ExportTarget(
                         collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                         relativePath = "${Environment.DIRECTORY_PICTURES}/$MULTIVERSE_DIRECTORY",
-                        publicDirectory = Environment.DIRECTORY_PICTURES,
                         mimeType = mimeType,
                     )
                 media.mediaType == MediaType.AUDIO ->
                     ExportTarget(
                         collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                         relativePath = "${Environment.DIRECTORY_MUSIC}/$MULTIVERSE_DIRECTORY",
-                        publicDirectory = Environment.DIRECTORY_MUSIC,
                         mimeType = mimeType,
                     )
                 else ->
                     ExportTarget(
                         collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
                         relativePath = "${Environment.DIRECTORY_MOVIES}/$MULTIVERSE_DIRECTORY",
-                        publicDirectory = Environment.DIRECTORY_MOVIES,
                         mimeType = mimeType,
                     )
             }
@@ -192,26 +142,9 @@ class MediaExporter
                 else -> "mp4"
             }
 
-        private fun uniqueFile(
-            directory: File,
-            name: String,
-        ): File {
-            var candidate = File(directory, name)
-            val extension = name.substringAfterLast('.', missingDelimiterValue = "")
-            val base = name.removeSuffix(if (extension.isEmpty()) "" else ".$extension")
-            var index = 1
-            while (candidate.exists()) {
-                val suffix = if (extension.isEmpty()) "" else ".$extension"
-                candidate = File(directory, "$base ($index)$suffix")
-                index++
-            }
-            return candidate
-        }
-
         internal data class ExportTarget(
             val collection: Uri,
             val relativePath: String,
-            val publicDirectory: String,
             val mimeType: String,
         )
 

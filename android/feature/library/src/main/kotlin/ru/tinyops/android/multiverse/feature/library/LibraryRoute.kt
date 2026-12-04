@@ -1,9 +1,6 @@
 package ru.tinyops.android.multiverse.feature.library
 
-import android.Manifest
 import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,28 +55,11 @@ fun LibraryRoute(
 
     var viewerRequest by remember { mutableStateOf<ViewerRequest?>(null) }
     var pendingDelete by remember { mutableStateOf<DownloadedMedia?>(null) }
-    var pendingPermissionMedia by remember { mutableStateOf<DownloadedMedia?>(null) }
-    var exportAfterPermission by remember { mutableStateOf<DownloadedMedia?>(null) }
-
-    val permissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            val media = pendingPermissionMedia
-            pendingPermissionMedia = null
-            if (granted && media != null) {
-                exportAfterPermission = media
-            } else if (media != null) {
-                scope.launch { snackbar.showSnackbar(context.getString(R.string.library_export_permission)) }
-            }
-        }
 
     suspend fun saveToGallery(media: DownloadedMedia) {
         try {
             when (actions.saveToGallery(media)) {
                 is ExportResult.Exported -> snackbar.showSnackbar(context.getString(R.string.library_exported))
-                ExportResult.PermissionRequired -> {
-                    pendingPermissionMedia = media
-                    permissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                }
                 ExportResult.SourceMissing, is ExportResult.Failed ->
                     snackbar.showSnackbar(context.getString(R.string.library_export_failed))
             }
@@ -89,12 +69,6 @@ fun LibraryRoute(
             errorReporter.reportError("LibraryRoute", "failed to export media to gallery", error)
             snackbar.showSnackbar(context.getString(R.string.library_export_failed))
         }
-    }
-
-    LaunchedEffect(exportAfterPermission) {
-        val media = exportAfterPermission ?: return@LaunchedEffect
-        exportAfterPermission = null
-        saveToGallery(media)
     }
 
     LaunchedEffect(viewModel) {

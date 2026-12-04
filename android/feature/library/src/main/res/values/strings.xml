@@ -31,7 +31,6 @@
     <string name="library_viewer_close">Close</string>
     <string name="library_exported">Saved to Gallery</string>
     <string name="library_export_failed">Could not save to Gallery</string>
-    <string name="library_export_permission">Storage permission is required to save on this Android version</string>
     <string name="library_cleaned">Removed %1$d items</string>
     <string name="library_nothing_to_clean">Nothing to clean</string>
     <string name="library_delete_title">Delete this item?</string>

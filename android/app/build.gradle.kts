@@ -108,7 +108,7 @@ android {
 
     defaultConfig {
         applicationId = "ru.tinyops.android.multiverse"
-        minSdk = 26
+        minSdk = 35
         targetSdk = 35
         versionCode = versionCodeOf(appVersionName)
         versionName = appVersionName
