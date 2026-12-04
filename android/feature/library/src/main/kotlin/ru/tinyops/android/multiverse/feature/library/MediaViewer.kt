@@ -41,12 +41,10 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.SubtitlesOff
 import androidx.compose.material3.DropdownMenu
@@ -136,6 +134,7 @@ fun MediaViewer(
 
     var chromeVisible by remember { mutableStateOf(true) }
     var interactionAt by remember { mutableLongStateOf(0L) }
+    var captionsMenuOpen by remember { mutableStateOf(false) }
     val showChrome = {
         chromeVisible = true
         interactionAt = System.currentTimeMillis()
@@ -144,11 +143,15 @@ fun MediaViewer(
         if (chromeVisible) chromeVisible = false else showChrome()
     }
 
-    LaunchedEffect(chromeVisible, interactionAt) {
-        if (chromeVisible) {
+    LaunchedEffect(chromeVisible, interactionAt, captionsMenuOpen) {
+        if (chromeVisible && !captionsMenuOpen) {
             delay(CHROME_TIMEOUT_MS)
             chromeVisible = false
         }
+    }
+
+    LaunchedEffect(pagerState.currentPage) {
+        captionsMenuOpen = false
     }
 
     Dialog(
@@ -220,6 +223,8 @@ fun MediaViewer(
                         current = current,
                         position = if (items.size > 1) "${pagerState.currentPage + 1} / ${items.size}" else null,
                         captionControls = captionControls,
+                        captionsMenuOpen = captionsMenuOpen,
+                        onCaptionsMenuChange = { captionsMenuOpen = it },
                         onDismiss = onDismiss,
                         callbacks = callbacks,
                     )
@@ -279,6 +284,8 @@ private fun ViewerTopBar(
     current: DownloadedMedia,
     position: String?,
     captionControls: CaptionControls,
+    captionsMenuOpen: Boolean,
+    onCaptionsMenuChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     callbacks: LibraryCallbacks,
     modifier: Modifier = Modifier,
@@ -313,22 +320,18 @@ private fun ViewerTopBar(
                     color = Color.White.copy(alpha = 0.7f),
                 )
             }
-            if (current.mediaType != MediaType.PHOTO) {
-                IconButton(onClick = { callbacks.onShare(current) }) {
-                    Icon(
-                        Icons.Rounded.Share,
-                        contentDescription = stringResource(R.string.library_action_share),
-                        tint = Color.White,
-                    )
-                }
-                if (current.mediaType == MediaType.VIDEO) {
-                    val captionsAvailable =
-                        captionControls.mediaId == current.id &&
-                            captionControls.hasTracks
-                    SubtitlesButton(available = captionsAvailable, captionControls = captionControls)
-                } else {
-                    PinButton(current = current, onClick = { callbacks.onTogglePin(current) })
-                }
+            if (current.mediaType == MediaType.VIDEO) {
+                val captionsAvailable =
+                    captionControls.mediaId == current.id &&
+                        captionControls.tracks.isNotEmpty()
+                SubtitlesButton(
+                    available = captionsAvailable,
+                    captionControls = captionControls,
+                    menuOpen = captionsMenuOpen,
+                    onMenuOpenChange = onCaptionsMenuChange,
+                )
+            } else if (current.mediaType != MediaType.PHOTO) {
+                PinButton(current = current, onClick = { callbacks.onTogglePin(current) })
             }
             IconButton(onClick = { callbacks.onOpenOriginal(current) }) {
                 Icon(
@@ -341,31 +344,56 @@ private fun ViewerTopBar(
     }
 }
 
-/** Subtitle toggle for videos, disabled while the video has no text tracks. */
+/** Subtitle button for videos that opens the track list; disabled while the video has no text tracks. */
 @Composable
 private fun SubtitlesButton(
     available: Boolean,
     captionControls: CaptionControls,
+    menuOpen: Boolean,
+    onMenuOpenChange: (Boolean) -> Unit,
 ) {
     val enabled = available && captionControls.enabled
-    IconButton(onClick = { captionControls.toggle?.invoke() }, enabled = available) {
-        Icon(
-            if (enabled) Icons.Rounded.Subtitles else Icons.Rounded.SubtitlesOff,
-            contentDescription =
-                stringResource(
+    Box {
+        IconButton(onClick = { onMenuOpenChange(!menuOpen) }, enabled = available) {
+            Icon(
+                if (enabled) Icons.Rounded.Subtitles else Icons.Rounded.SubtitlesOff,
+                contentDescription =
+                    stringResource(
+                        when {
+                            !available -> R.string.library_viewer_captions_unavailable
+                            enabled -> R.string.library_viewer_captions_off
+                            else -> R.string.library_viewer_captions_on
+                        },
+                    ),
+                tint =
                     when {
-                        !available -> R.string.library_viewer_captions_unavailable
-                        enabled -> R.string.library_viewer_captions_off
-                        else -> R.string.library_viewer_captions_on
+                        !available -> Color.White.copy(alpha = 0.38f)
+                        enabled -> MaterialTheme.colorScheme.primary
+                        else -> Color.White
                     },
-                ),
-            tint =
-                when {
-                    !available -> Color.White.copy(alpha = 0.38f)
-                    enabled -> MaterialTheme.colorScheme.primary
-                    else -> Color.White
+            )
+        }
+        DropdownMenu(
+            expanded = menuOpen && available,
+            onDismissRequest = { onMenuOpenChange(false) },
+        ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.library_viewer_caption_off)) },
+                onClick = {
+                    captionControls.select?.invoke(null)
+                    onMenuOpenChange(false)
                 },
-        )
+            )
+            captionControls.tracks.forEach { track ->
+                DropdownMenuItem(
+                    text = { Text(track.label) },
+                    onClick = {
+                        captionControls.select?.invoke(track)
+                        onMenuOpenChange(false)
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -410,16 +438,11 @@ private fun MediaPage(
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when (media.mediaType) {
             MediaType.PHOTO ->
-                AsyncImage(
-                    model = File(media.filePath),
-                    contentDescription = media.title,
-                    contentScale = ContentScale.Fit,
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .pointerInput(Unit) {
-                                detectTapGestures { onToggleChrome() }
-                            },
+                PhotoPage(
+                    media = media,
+                    onToggleChrome = onToggleChrome,
+                    onVerticalDrag = onVerticalDrag,
+                    onVerticalDragEnd = onVerticalDragEnd,
                 )
             MediaType.AUDIO -> AudioPage(media = media, active = active, onToggleChrome = onToggleChrome)
             MediaType.VIDEO ->
@@ -456,7 +479,6 @@ private fun VideoPlayer(
     var durationMs by remember(player) { mutableLongStateOf(0L) }
     var captionTracks by remember(player) { mutableStateOf(emptyList<CaptionTrack>()) }
     var captionsEnabled by remember(player) { mutableStateOf(false) }
-    var captionsMenuOpen by remember(player) { mutableStateOf(false) }
     var scrubbing by remember(player) { mutableStateOf(false) }
     var scrubPositionMs by remember(player) { mutableLongStateOf(0L) }
     var muted by remember(player) { mutableStateOf(false) }
@@ -510,11 +532,9 @@ private fun VideoPlayer(
     SideEffect {
         if (active) {
             captionControls.mediaId = media.id
-            captionControls.hasTracks = captionTracks.isNotEmpty()
+            captionControls.tracks = captionTracks
             captionControls.enabled = captionsEnabled
-            captionControls.toggle = {
-                selectCaption(if (captionsEnabled) null else captionTracks.firstOrNull())
-            }
+            captionControls.select = { track -> selectCaption(track) }
         }
     }
 
@@ -522,15 +542,15 @@ private fun VideoPlayer(
         onDispose {
             if (active && captionControls.mediaId == media.id) {
                 captionControls.mediaId = null
-                captionControls.hasTracks = false
-                captionControls.toggle = null
+                captionControls.tracks = emptyList()
+                captionControls.select = null
             }
         }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
         PlayerSurface(player = player, useController = false)
-        PlayerGestures(
+        ViewerGestures(
             onToggleChrome = onToggleChrome,
             onVerticalDrag = onVerticalDrag,
             onVerticalDragEnd = onVerticalDragEnd,
@@ -559,9 +579,6 @@ private fun VideoPlayer(
                 muted = muted,
                 positionMs = if (scrubbing) scrubPositionMs else positionMs,
                 durationMs = durationMs,
-                captionTracks = captionTracks,
-                captionsEnabled = captionsEnabled,
-                captionsMenuOpen = captionsMenuOpen,
                 onToggleMute = {
                     muted = !muted
                     player.volume = if (muted) 0f else 1f
@@ -577,17 +594,6 @@ private fun VideoPlayer(
                     positionMs = scrubPositionMs
                     scrubbing = false
                     onInteraction()
-                },
-                onToggleCaptions = {
-                    selectCaption(if (captionsEnabled) null else captionTracks.firstOrNull())
-                },
-                onCaptionsMenuChange = { open ->
-                    captionsMenuOpen = open
-                    onInteraction()
-                },
-                onSelectCaption = { track ->
-                    selectCaption(track)
-                    captionsMenuOpen = false
                 },
                 modifier =
                     Modifier
@@ -652,7 +658,7 @@ private fun CenterPlayButton(
 }
 
 @Composable
-private fun PlayerGestures(
+private fun ViewerGestures(
     onToggleChrome: () -> Unit,
     onVerticalDrag: (Float) -> Unit,
     onVerticalDragEnd: (Float) -> Unit,
@@ -698,15 +704,9 @@ private fun PlayerControls(
     muted: Boolean,
     positionMs: Long,
     durationMs: Long,
-    captionTracks: List<CaptionTrack>,
-    captionsEnabled: Boolean,
-    captionsMenuOpen: Boolean,
     onToggleMute: () -> Unit,
     onScrub: (Long) -> Unit,
     onScrubFinished: () -> Unit,
-    onToggleCaptions: () -> Unit,
-    onCaptionsMenuChange: (Boolean) -> Unit,
-    onSelectCaption: (CaptionTrack?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -757,47 +757,29 @@ private fun PlayerControls(
                 )
             }
             Spacer(modifier = Modifier.weight(1f))
-            if (captionTracks.isNotEmpty()) {
-                IconButton(onClick = onToggleCaptions) {
-                    Icon(
-                        if (captionsEnabled) Icons.Rounded.Subtitles else Icons.Rounded.SubtitlesOff,
-                        contentDescription =
-                            stringResource(
-                                if (captionsEnabled) {
-                                    R.string.library_viewer_captions_off
-                                } else {
-                                    R.string.library_viewer_captions_on
-                                },
-                            ),
-                        tint = if (captionsEnabled) MaterialTheme.colorScheme.primary else Color.White,
-                    )
-                }
-                Box {
-                    IconButton(onClick = { onCaptionsMenuChange(true) }) {
-                        Icon(
-                            Icons.Rounded.Language,
-                            contentDescription = stringResource(R.string.library_viewer_caption_language),
-                            tint = Color.White,
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = captionsMenuOpen,
-                        onDismissRequest = { onCaptionsMenuChange(false) },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.library_viewer_caption_off)) },
-                            onClick = { onSelectCaption(null) },
-                        )
-                        captionTracks.forEach { track ->
-                            DropdownMenuItem(
-                                text = { Text(track.label) },
-                                onClick = { onSelectCaption(track) },
-                            )
-                        }
-                    }
-                }
-            }
         }
+    }
+}
+
+@Composable
+private fun PhotoPage(
+    media: DownloadedMedia,
+    onToggleChrome: () -> Unit,
+    onVerticalDrag: (Float) -> Unit,
+    onVerticalDragEnd: (Float) -> Unit,
+) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        AsyncImage(
+            model = File(media.filePath),
+            contentDescription = media.title,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(),
+        )
+        ViewerGestures(
+            onToggleChrome = onToggleChrome,
+            onVerticalDrag = onVerticalDrag,
+            onVerticalDragEnd = onVerticalDragEnd,
+        )
     }
 }
 
@@ -978,9 +960,9 @@ private data class CaptionTrack(
 
 private class CaptionControls {
     var mediaId by mutableStateOf<String?>(null)
-    var hasTracks by mutableStateOf(false)
+    var tracks by mutableStateOf(emptyList<CaptionTrack>())
     var enabled by mutableStateOf(false)
-    var toggle: (() -> Unit)? = null
+    var select: ((CaptionTrack?) -> Unit)? = null
 }
 
 private const val CHROME_TIMEOUT_MS = 3_000L
