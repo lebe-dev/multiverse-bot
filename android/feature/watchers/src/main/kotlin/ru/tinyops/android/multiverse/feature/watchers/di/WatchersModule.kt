@@ -7,6 +7,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import ru.tinyops.android.multiverse.core.domain.CookieMaterializer
+import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.core.domain.PostFetcher
 import ru.tinyops.android.multiverse.core.domain.PostSubscriptionStore
 import ru.tinyops.android.multiverse.core.domain.SettingsRepository
@@ -93,12 +94,14 @@ object WatchersModule {
     fun provideStoryFetcher(
         runner: YtDlpProcessRunner,
         cookies: CookieMaterializer,
+        errorReporter: ErrorReporter,
         @ApplicationContext context: Context,
     ): StoryFetcher =
         InstagramStoryFetcher(
             runner = runner,
             cookies = cookies,
             workDirectory = File(context.cacheDir, STORY_DIRECTORY),
+            errorReporter = errorReporter,
         )
 
     @Provides
@@ -106,14 +109,16 @@ object WatchersModule {
     fun providePostFetcher(
         runner: YtDlpProcessRunner,
         cookies: CookieMaterializer,
-    ): PostFetcher = InstagramPostFetcher(runner, cookies)
+        errorReporter: ErrorReporter,
+    ): PostFetcher = InstagramPostFetcher(runner, cookies, errorReporter = errorReporter)
 
     @Provides
     @Singleton
     fun provideStoryMetadataEnricher(
         @WatcherHttpEngine engine: HttpEngine,
         cookies: CookieMaterializer,
-    ): StoryMetadataEnricher = InstagramApiClient(engine, cookies)
+        errorReporter: ErrorReporter,
+    ): StoryMetadataEnricher = InstagramApiClient(engine, cookies, errorReporter = errorReporter)
 
     @Provides
     @Singleton

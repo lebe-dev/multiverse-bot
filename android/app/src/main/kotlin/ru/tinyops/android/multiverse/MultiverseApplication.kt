@@ -4,11 +4,12 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.core.domain.SettingsRepository
 import ru.tinyops.android.multiverse.feature.library.retention.RetentionMaintenance
 import ru.tinyops.android.multiverse.feature.updater.cache.UpdateCacheCleaner
@@ -39,6 +40,9 @@ class MultiverseApplication :
     @Inject
     lateinit var updateCacheCleaner: UpdateCacheCleaner
 
+    @Inject
+    lateinit var errorReporter: ErrorReporter
+
     private val startupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override val workManagerConfiguration: Configuration
@@ -55,17 +59,34 @@ class MultiverseApplication :
             environment = if (BuildConfig.DEBUG) "debug" else "release",
             release = "${BuildConfig.APPLICATION_ID}@${BuildConfig.VERSION_NAME}+${BuildConfig.GIT_HASH}",
         )
-        startupScope.launch { runCatching { updateCacheCleaner.onStartup() } }
-        startupScope.launch { runCatching { retentionMaintenance.onAppStart() } }
-        startupScope.launch { runCatching { watcherScheduler.syncCurrent() } }
-        startupScope.launch {
-            runCatching {
-                updateScheduler.syncCurrent(settings)
-                updateScheduler.observe(settings)
-            }
+        launchStartupTask("update-cache-cleanup") { updateCacheCleaner.onStartup() }
+        launchStartupTask("retention-maintenance") { retentionMaintenance.onAppStart() }
+        launchStartupTask("watcher-scheduler-sync") { watcherScheduler.syncCurrent() }
+        launchStartupTask("update-scheduler") {
+            updateScheduler.syncCurrent(settings)
+            updateScheduler.observe(settings)
         }
-        startupScope.launch {
+        launchStartupTask("sentry-settings-observer") {
             settings.settings.collect { current -> SentryBootstrap.setEnabled(current.sentryEnabled) }
         }
+    }
+
+    private fun launchStartupTask(
+        name: String,
+        block: suspend () -> Unit,
+    ) {
+        startupScope.launch {
+            try {
+                block()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                errorReporter.reportError(TAG, "startup task '$name' failed", error)
+            }
+        }
+    }
+
+    private companion object {
+        const val TAG = "MultiverseApp"
     }
 }

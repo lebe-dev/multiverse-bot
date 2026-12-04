@@ -1,5 +1,3 @@
-@file:Suppress("SwallowedException")
-
 package ru.tinyops.android.multiverse.feature.watchers.schedule
 
 import android.content.Context
@@ -10,6 +8,7 @@ import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
+import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.core.domain.SettingsRepository
 import ru.tinyops.android.multiverse.core.usecase.watch.PostWatchService
 import ru.tinyops.android.multiverse.core.usecase.watch.StoryWatchService
@@ -27,9 +26,10 @@ class YoutubeWatchWorker
         @Assisted params: WorkerParameters,
         private val service: WatchService,
         private val state: WatcherStateStore,
+        private val errorReporter: ErrorReporter,
     ) : CoroutineWorker(context, params) {
         override suspend fun doWork(): Result =
-            runPoll {
+            runPoll("YoutubeWatchWorker", runAttemptCount, errorReporter) {
                 service.poll()
                 state.markChecked(WatcherKind.YOUTUBE, Instant.now())
             }
@@ -45,10 +45,11 @@ class InstagramStoryWatchWorker
         private val service: StoryWatchService,
         private val settings: SettingsRepository,
         private val state: WatcherStateStore,
+        private val errorReporter: ErrorReporter,
     ) : CoroutineWorker(context, params) {
         override suspend fun doWork(): Result {
             if (!settings.current().instagramFeaturesEnabled) return Result.success()
-            return runPoll {
+            return runPoll("InstagramStoryWatchWorker", runAttemptCount, errorReporter) {
                 service.poll()
                 state.markChecked(WatcherKind.INSTAGRAM_STORIES, Instant.now())
             }
@@ -65,22 +66,35 @@ class InstagramPostWatchWorker
         private val service: PostWatchService,
         private val settings: SettingsRepository,
         private val state: WatcherStateStore,
+        private val errorReporter: ErrorReporter,
     ) : CoroutineWorker(context, params) {
         override suspend fun doWork(): Result {
             if (!settings.current().instagramFeaturesEnabled) return Result.success()
-            return runPoll {
+            return runPoll("InstagramPostWatchWorker", runAttemptCount, errorReporter) {
                 service.poll()
                 state.markChecked(WatcherKind.INSTAGRAM_POSTS, Instant.now())
             }
         }
     }
 
-private suspend fun runPoll(block: suspend () -> Unit): Result =
+private const val MAX_SILENT_RETRIES = 2
+
+private suspend fun runPoll(
+    tag: String,
+    runAttemptCount: Int,
+    errorReporter: ErrorReporter,
+    block: suspend () -> Unit,
+): Result =
     try {
         block()
         Result.success()
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (error: Exception) {
+        if (runAttemptCount >= MAX_SILENT_RETRIES) {
+            errorReporter.reportError(tag, "watcher poll failed (attempt ${runAttemptCount + 1})", error)
+        } else {
+            errorReporter.reportWarning(tag, "watcher poll failed, retrying", error)
+        }
         Result.retry()
     }

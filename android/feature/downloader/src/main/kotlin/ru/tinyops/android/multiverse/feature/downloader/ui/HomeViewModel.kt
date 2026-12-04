@@ -1,5 +1,3 @@
-@file:Suppress("SwallowedException")
-
 package ru.tinyops.android.multiverse.feature.downloader.ui
 
 import android.content.ClipboardManager
@@ -22,11 +20,13 @@ import ru.tinyops.android.multiverse.core.domain.DownloadJob
 import ru.tinyops.android.multiverse.core.domain.DownloadJobStore
 import ru.tinyops.android.multiverse.core.domain.DownloadMode
 import ru.tinyops.android.multiverse.core.domain.DownloadStatus
+import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.domain.Quality
 import ru.tinyops.android.multiverse.core.domain.SettingsRepository
 import ru.tinyops.android.multiverse.core.usecase.download.DownloadRequest
 import ru.tinyops.android.multiverse.core.usecase.download.DownloadService
+import ru.tinyops.android.multiverse.core.usecase.download.isReportable
 import ru.tinyops.android.multiverse.feature.downloader.R
 import ru.tinyops.android.multiverse.feature.downloader.detector.SharedLinkDetector
 import ru.tinyops.android.multiverse.feature.downloader.downloadErrorText
@@ -45,6 +45,7 @@ class HomeViewModel
         private val jobs: DownloadJobStore,
         settings: SettingsRepository,
         private val detector: SharedLinkDetector,
+        private val errorReporter: ErrorReporter = ErrorReporter.NOOP,
     ) : ViewModel() {
         private val url = MutableStateFlow("")
         private val clipboardUrl = MutableStateFlow<String?>(null)
@@ -146,6 +147,8 @@ class HomeViewModel
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
+                    // DownloadService.analyzeFormats already reports reportable errors to Sentry.
+                    errorReporter.reportWarning(TAG, "format analysis failed for $target", error)
                     sheet.value =
                         FormatSheetState(
                             url = target,
@@ -165,8 +168,8 @@ class HomeViewModel
 
         fun cancel(job: DownloadJob) {
             enqueuer.cancel(job.id)
-            viewModelScope.launch {
-                runCatching { jobs.save(job.copy(status = DownloadStatus.CANCELLED)) }
+            launchJobAction("cancel job ${job.id}") {
+                jobs.save(job.copy(status = DownloadStatus.CANCELLED))
             }
         }
 
@@ -180,8 +183,23 @@ class HomeViewModel
         }
 
         fun dismiss(job: DownloadJob) {
+            launchJobAction("dismiss job ${job.id}") {
+                jobs.delete(job.id)
+            }
+        }
+
+        private fun launchJobAction(
+            description: String,
+            block: suspend () -> Unit,
+        ) {
             viewModelScope.launch {
-                runCatching { jobs.delete(job.id) }
+                try {
+                    block()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    errorReporter.reportError(TAG, "failed to $description", error)
+                }
             }
         }
 
@@ -213,21 +231,32 @@ class HomeViewModel
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    message.value =
-                        downloadErrorText(context, error)
+                    if (isReportable(error)) {
+                        errorReporter.reportError(TAG, "failed to enqueue download", error)
+                    } else {
+                        errorReporter.reportWarning(TAG, "rejected download link", error)
+                    }
+                    message.value = downloadErrorText(context, error)
                 }
             }
         }
 
         private fun clipboardText(): String? =
-            runCatching {
-                val manager = context.getSystemService(ClipboardManager::class.java) ?: return null
-                val clip = manager.primaryClip ?: return null
-                if (clip.itemCount == 0) return null
-                clip.getItemAt(0).coerceToText(context)?.toString()
-            }.getOrNull()
+            try {
+                val manager = context.getSystemService(ClipboardManager::class.java)
+                val clip = manager?.primaryClip
+                if (clip != null && clip.itemCount > 0) {
+                    clip.getItemAt(0).coerceToText(context)?.toString()
+                } else {
+                    null
+                }
+            } catch (error: Exception) {
+                errorReporter.reportWarning(TAG, "failed to read clipboard", error)
+                null
+            }
 
         private companion object {
+            const val TAG = "HomeViewModel"
             const val DETECT_DEBOUNCE_MS = 200L
             const val FAILED_LIMIT = 5
         }

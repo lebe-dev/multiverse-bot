@@ -1,10 +1,7 @@
-@file:Suppress("SwallowedException")
-
 package ru.tinyops.android.multiverse.feature.watchers.instagram
 
-import kotlinx.coroutines.CancellationException
 import ru.tinyops.android.multiverse.core.domain.CookieMaterializer
-import ru.tinyops.android.multiverse.core.domain.Platform
+import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.core.domain.StoryFetcher
 import ru.tinyops.android.multiverse.core.domain.StoryItem
 import ru.tinyops.android.multiverse.core.domain.StoryMedia
@@ -19,6 +16,7 @@ class InstagramStoryFetcher(
     private val runner: YtDlpProcessRunner,
     private val cookies: CookieMaterializer,
     private val workDirectory: File,
+    private val errorReporter: ErrorReporter = ErrorReporter.NOOP,
 ) : StoryFetcher {
     override suspend fun fetchStoryIds(username: String): List<StoryItem> {
         val arguments = mutableListOf("--flat-playlist", "-J", "--no-warnings")
@@ -66,14 +64,7 @@ class InstagramStoryFetcher(
     }
 
     private suspend fun addCookieArgument(arguments: MutableList<String>) {
-        val file =
-            try {
-                cookies.materialize(Platform.INSTAGRAM)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                null
-            }
+        val file = materializeInstagramCookies(cookies, errorReporter, "InstagramStoryFetcher")
         if (file != null) {
             arguments += "--cookies"
             arguments += file.absolutePath

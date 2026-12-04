@@ -1,5 +1,3 @@
-@file:Suppress("SwallowedException")
-
 package ru.tinyops.android.multiverse.feature.watchers.notify
 
 import android.content.BroadcastReceiver
@@ -11,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.feature.downloader.worker.DownloadEnqueuer
 import javax.inject.Inject
 
@@ -19,6 +18,9 @@ import javax.inject.Inject
 class WatcherDownloadReceiver : BroadcastReceiver() {
     @Inject
     lateinit var enqueuer: DownloadEnqueuer
+
+    @Inject
+    lateinit var errorReporter: ErrorReporter
 
     override fun onReceive(
         context: Context,
@@ -33,7 +35,7 @@ class WatcherDownloadReceiver : BroadcastReceiver() {
             try {
                 enqueuer.enqueueNew(url)
             } catch (error: Exception) {
-                // The user can retry from the Watchers screen when the queue rejects the link.
+                errorReporter.reportError("WatcherDownloadReceiver", "failed to enqueue watcher download", error)
             } finally {
                 if (notificationId >= 0) {
                     NotificationManagerCompat.from(context).cancel(notificationId)

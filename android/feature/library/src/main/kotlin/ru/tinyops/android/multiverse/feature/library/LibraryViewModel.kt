@@ -1,5 +1,3 @@
-@file:Suppress("SwallowedException")
-
 package ru.tinyops.android.multiverse.feature.library
 
 import androidx.lifecycle.ViewModel
@@ -15,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ru.tinyops.android.multiverse.core.domain.DownloadedMedia
+import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.core.domain.MediaLibraryStore
 import ru.tinyops.android.multiverse.core.domain.SettingsRepository
 import ru.tinyops.android.multiverse.core.usecase.retention.RetentionService
@@ -30,6 +29,7 @@ class LibraryViewModel
         private val retention: RetentionService,
         settings: SettingsRepository,
         clock: Clock,
+        private val errorReporter: ErrorReporter = ErrorReporter.NOOP,
     ) : ViewModel() {
         private val filter = MutableStateFlow(LibraryFilter.ALL)
         private val layout = MutableStateFlow(LibraryLayout.GRID)
@@ -91,8 +91,13 @@ class LibraryViewModel
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
+                    errorReporter.reportError(TAG, "library operation failed", error)
                     mutableEvents.emit(LibraryEvent.OperationFailed)
                 }
             }
+        }
+
+        private companion object {
+            const val TAG = "LibraryViewModel"
         }
     }

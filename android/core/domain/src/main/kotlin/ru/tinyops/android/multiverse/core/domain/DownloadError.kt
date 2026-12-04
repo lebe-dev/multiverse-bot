@@ -3,9 +3,8 @@ package ru.tinyops.android.multiverse.core.domain
 /**
  * Failure taxonomy for downloads.
  *
- * [ContentUnavailable] and [NoMedia] describe expected conditions and are shown to the
- * user without error reporting. [DownloadFailed] and [UnsupportedPlatform] are unexpected
- * and eligible for reporting.
+ * [ContentUnavailable], [NoMedia], and [UnsupportedPlatform] describe expected outcomes and
+ * stay local. [DownloadFailed] is unexpected and eligible for error reporting.
  */
 sealed class DownloadError(
     message: String,

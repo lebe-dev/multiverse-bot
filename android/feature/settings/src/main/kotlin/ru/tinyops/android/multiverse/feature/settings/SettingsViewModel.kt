@@ -1,5 +1,3 @@
-@file:Suppress("SwallowedException")
-
 package ru.tinyops.android.multiverse.feature.settings
 
 import android.net.Uri
@@ -19,6 +17,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import ru.tinyops.android.multiverse.core.domain.AppSettings
 import ru.tinyops.android.multiverse.core.domain.CookieStore
+import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.core.domain.ImportResult
 import ru.tinyops.android.multiverse.core.domain.MediaLibraryStore
 import ru.tinyops.android.multiverse.core.domain.Platform
@@ -46,6 +45,7 @@ class SettingsViewModel
         private val backup: BackupDocumentManager,
         private val watcherScheduler: WatcherScheduler,
         private val ytdlp: YtDlpRuntimeUpdater,
+        private val errorReporter: ErrorReporter = ErrorReporter.NOOP,
     ) : ViewModel() {
         private data class Extras(
             val cookies: List<CookiePlatformStatus> = defaultCookieStatuses(),
@@ -140,10 +140,19 @@ class SettingsViewModel
             recalculateExisting: Boolean,
         ) {
             viewModelScope.launch {
-                updateMutex.withLock { settingsRepository.update { it.copy(retentionDays = days) } }
+                try {
+                    updateMutex.withLock { settingsRepository.update { it.copy(retentionDays = days) } }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    errorReporter.reportError(TAG, "failed to update retention setting", error)
+                    return@launch
+                }
                 val recalculated =
                     if (recalculateExisting) {
-                        runCatching { retention.recalculateExpiryForUnpinned(days) }.getOrDefault(0)
+                        runOrReport("recalculate media expiry", default = 0) {
+                            retention.recalculateExpiryForUnpinned(days)
+                        }
                     } else {
                         0
                     }
@@ -153,14 +162,14 @@ class SettingsViewModel
 
         fun cleanExpiredNow() {
             viewModelScope.launch {
-                val removed = runCatching { retention.cleanExpiredNow() }.getOrDefault(0)
+                val removed = runOrReport("clean expired media", default = 0) { retention.cleanExpiredNow() }
                 postMessage(SettingsMessage.Cleaned(removed))
             }
         }
 
         fun clearAllUnpinned() {
             viewModelScope.launch {
-                val removed = runCatching { retention.clearAllUnpinned() }.getOrDefault(0)
+                val removed = runOrReport("clear unpinned media", default = 0) { retention.clearAllUnpinned() }
                 postMessage(SettingsMessage.Cleared(removed))
             }
         }
@@ -177,6 +186,7 @@ class SettingsViewModel
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (invalid: Exception) {
+                    errorReporter.reportWarning(TAG, "invalid cookies for ${platform.key}", invalid)
                     postMessage(SettingsMessage.CookieInvalid)
                 }
             }
@@ -195,8 +205,8 @@ class SettingsViewModel
                     postMessage(SettingsMessage.CookiesDeleted)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (ignored: Exception) {
-                    // The row keeps its previous status; the user can retry.
+                } catch (error: Exception) {
+                    errorReporter.reportError(TAG, "failed to delete cookies for ${platform.key}", error)
                 }
             }
         }
@@ -209,7 +219,8 @@ class SettingsViewModel
                     postMessage(SettingsMessage.BackupExported)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (ignored: Exception) {
+                } catch (error: Exception) {
+                    errorReporter.reportError(TAG, "failed to export backup", error)
                     postMessage(SettingsMessage.BackupExportFailed)
                 } finally {
                     setBusy(false)
@@ -226,7 +237,8 @@ class SettingsViewModel
                     refreshCookies()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (ignored: Exception) {
+                } catch (error: Exception) {
+                    errorReporter.reportError(TAG, "failed to import backup", error)
                     postMessage(SettingsMessage.BackupImportFailed)
                 } finally {
                     setBusy(false)
@@ -244,7 +256,8 @@ class SettingsViewModel
                         ytdlp.update(YtDlpChannel.STABLE)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
-                    } catch (ignored: Exception) {
+                    } catch (error: Exception) {
+                        errorReporter.reportError(TAG, "failed to update yt-dlp", error)
                         null
                     }
                 extras.update {
@@ -270,12 +283,12 @@ class SettingsViewModel
                 try {
                     updateMutex.withLock { settingsRepository.update(transform) }
                     if (resyncWatchers) {
-                        runCatching { watcherScheduler.syncCurrent() }
+                        runOrReport("resync watcher schedules", default = Unit) { watcherScheduler.syncCurrent() }
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (ignored: Exception) {
-                    // The previous value stays active until the next successful write.
+                } catch (error: Exception) {
+                    errorReporter.reportError(TAG, "failed to persist settings", error)
                 }
             }
         }
@@ -286,7 +299,10 @@ class SettingsViewModel
                     cookiePlatforms.map { platform ->
                         CookiePlatformStatus(
                             platform = platform,
-                            updatedAt = runCatching { cookieStore.lastUpdated(platform) }.getOrNull(),
+                            updatedAt =
+                                runOrReport("read cookie status for ${platform.key}", default = null) {
+                                    cookieStore.lastUpdated(platform)
+                                },
                         )
                     }
                 extras.update { it.copy(cookies = statuses) }
@@ -295,10 +311,24 @@ class SettingsViewModel
 
         private fun refreshYtdlpVersion() {
             viewModelScope.launch {
-                val version = runCatching { ytdlp.installedVersion() }.getOrNull()
+                val version = runOrReport("read yt-dlp version", default = null) { ytdlp.installedVersion() }
                 extras.update { it.copy(ytdlpVersion = version) }
             }
         }
+
+        private suspend fun <T> runOrReport(
+            action: String,
+            default: T,
+            block: suspend () -> T,
+        ): T =
+            try {
+                block()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                errorReporter.reportError(TAG, "failed to $action", error)
+                default
+            }
 
         private fun setBusy(value: Boolean) {
             extras.update { it.copy(busy = value) }
@@ -306,5 +336,9 @@ class SettingsViewModel
 
         private fun postMessage(message: SettingsMessage) {
             extras.update { it.copy(message = message) }
+        }
+
+        private companion object {
+            const val TAG = "SettingsViewModel"
         }
     }

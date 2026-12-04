@@ -1,0 +1,328 @@
+package ru.tinyops.android.multiverse.feature.downloader.ui
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import ru.tinyops.android.multiverse.core.domain.AppSettings
+import ru.tinyops.android.multiverse.core.domain.DownloadError
+import ru.tinyops.android.multiverse.core.domain.DownloadJob
+import ru.tinyops.android.multiverse.core.domain.DownloadJobStore
+import ru.tinyops.android.multiverse.core.domain.DownloadMode
+import ru.tinyops.android.multiverse.core.domain.DownloadStatus
+import ru.tinyops.android.multiverse.core.domain.DownloadedMedia
+import ru.tinyops.android.multiverse.core.domain.Downloader
+import ru.tinyops.android.multiverse.core.domain.ErrorReporter
+import ru.tinyops.android.multiverse.core.domain.FormatSummary
+import ru.tinyops.android.multiverse.core.domain.MediaLibraryStore
+import ru.tinyops.android.multiverse.core.domain.MediaMetadata
+import ru.tinyops.android.multiverse.core.domain.MediaProber
+import ru.tinyops.android.multiverse.core.domain.MediaResult
+import ru.tinyops.android.multiverse.core.domain.Platform
+import ru.tinyops.android.multiverse.core.domain.PlatformDetector
+import ru.tinyops.android.multiverse.core.domain.Quality
+import ru.tinyops.android.multiverse.core.domain.SettingsRepository
+import ru.tinyops.android.multiverse.core.usecase.download.CommittedItem
+import ru.tinyops.android.multiverse.core.usecase.download.DownloadBackends
+import ru.tinyops.android.multiverse.core.usecase.download.DownloadEngineProvider
+import ru.tinyops.android.multiverse.core.usecase.download.DownloadErrorReporter
+import ru.tinyops.android.multiverse.core.usecase.download.DownloadService
+import ru.tinyops.android.multiverse.core.usecase.download.DownloadStorage
+import ru.tinyops.android.multiverse.core.usecase.download.MediaPreviewWriter
+import ru.tinyops.android.multiverse.core.usecase.download.QualityCapableDownloader
+import ru.tinyops.android.multiverse.core.usecase.download.StagedItem
+import ru.tinyops.android.multiverse.core.usecase.retention.LibraryFileStore
+import ru.tinyops.android.multiverse.core.usecase.retention.RetentionService
+import ru.tinyops.android.multiverse.feature.downloader.detector.RegexPlatformDetector
+import ru.tinyops.android.multiverse.feature.downloader.detector.SharedLinkDetector
+import ru.tinyops.android.multiverse.feature.downloader.worker.DownloadEnqueuer
+import java.io.File
+import java.time.Instant
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class HomeViewModelTest {
+    @get:Rule
+    val mainRule = HomeMainDispatcherRule()
+
+    @Test
+    fun `setUrl detects platform after debounce`() =
+        runTest(mainRule.dispatcher) {
+            val viewModel = createViewModel()
+            viewModel.setUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+            advanceTimeBy(300)
+            advanceUntilIdle()
+
+            assertEquals(Platform.YOUTUBE, viewModel.uiState.value.platform)
+            assertTrue(viewModel.uiState.value.canDownload)
+        }
+
+    @Test
+    fun `inspectFormats shows error and reports warning on failure`() =
+        runTest(mainRule.dispatcher) {
+            val reporter = RecordingHomeErrorReporter()
+            val viewModel =
+                createViewModel(
+                    analyzeError = DownloadError.DownloadFailed("network error"),
+                    errorReporter = reporter,
+                )
+
+            viewModel.setUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+            advanceTimeBy(300)
+            advanceUntilIdle()
+
+            viewModel.inspectFormats()
+            advanceUntilIdle()
+
+            val sheet = viewModel.uiState.value.sheet
+            assertNotNull(sheet)
+            assertNotNull(sheet!!.error)
+            assertEquals(1, reporter.warnings.size)
+        }
+
+    @Test
+    fun `dismiss reports error when job store delete fails`() =
+        runTest(mainRule.dispatcher) {
+            val reporter = RecordingHomeErrorReporter()
+            val jobs = FakeHomeJobStore(failDelete = true)
+            val viewModel = createViewModel(jobs = jobs, errorReporter = reporter)
+            val job =
+                DownloadJob(
+                    id = "job-1",
+                    sourceUrl = "https://youtu.be/abc",
+                    platform = Platform.YOUTUBE,
+                    mode = DownloadMode.VIDEO,
+                    quality = Quality.BEST,
+                    status = DownloadStatus.FAILED,
+                    createdAt = Instant.EPOCH,
+                    updatedAt = Instant.EPOCH,
+                )
+
+            viewModel.dismiss(job)
+            advanceUntilIdle()
+
+            assertEquals(1, reporter.errors.size)
+            assertNull(viewModel.uiState.value.message)
+        }
+
+    private fun createViewModel(
+        jobs: DownloadJobStore = FakeHomeJobStore(),
+        analyzeError: Throwable? = null,
+        errorReporter: ErrorReporter = RecordingHomeErrorReporter(),
+    ): HomeViewModel {
+        val context = RuntimeEnvironment.getApplication()
+        val settings = FakeHomeSettingsRepository()
+        val library = FakeHomeLibraryStore()
+        val retention = RetentionService(library, settings, FakeHomeFileStore())
+        val detector = RegexPlatformDetector()
+        val provider =
+            object : DownloadEngineProvider {
+                override fun detector(settings: AppSettings): PlatformDetector = detector
+
+                override fun backends(
+                    settings: AppSettings,
+                    scratchDirectory: File,
+                    processId: String,
+                    onProgress: (Int) -> Unit,
+                ): DownloadBackends {
+                    val qualityDownloader =
+                        object : QualityCapableDownloader {
+                            override fun supports(platform: Platform): Boolean = platform == Platform.YOUTUBE
+
+                            override suspend fun download(url: String): MediaResult = error("unused")
+
+                            override suspend fun analyzeFormats(url: String): FormatSummary {
+                                analyzeError?.let { throw it }
+                                return FormatSummary(title = "Video", durationSeconds = 10.0, entries = emptyList())
+                            }
+
+                            override suspend fun downloadQuality(
+                                url: String,
+                                quality: Quality,
+                            ): MediaResult = error("unused")
+
+                            override suspend fun downloadBest(url: String): MediaResult = error("unused")
+
+                            override suspend fun downloadAudio(url: String): MediaResult = error("unused")
+                        }
+                    return DownloadBackends(
+                        downloader =
+                            object : Downloader {
+                                override fun supports(platform: Platform): Boolean = true
+
+                                override suspend fun download(url: String): MediaResult = error("unused")
+                            },
+                        qualityDownloader = qualityDownloader,
+                    )
+                }
+            }
+        val service =
+            DownloadService(
+                settings = settings,
+                engines = provider,
+                storage = FakeHomeStorage(context.cacheDir),
+                library = library,
+                jobs = jobs,
+                prober =
+                    object : MediaProber {
+                        override suspend fun probe(filePath: String): MediaMetadata = MediaMetadata()
+                    },
+                previews = MediaPreviewWriter { _, _ -> null },
+                retention = retention,
+                reporter = DownloadErrorReporter {},
+            )
+        val linkDetector = SharedLinkDetector(settings)
+        val enqueuer = DownloadEnqueuer(context, jobs, settings, linkDetector)
+        return HomeViewModel(
+            context = context,
+            service = service,
+            enqueuer = enqueuer,
+            jobs = jobs,
+            settings = settings,
+            detector = linkDetector,
+            errorReporter = errorReporter,
+        )
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HomeMainDispatcherRule(
+    val dispatcher: TestDispatcher = StandardTestDispatcher(),
+) : TestWatcher() {
+    override fun starting(description: Description) {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    override fun finished(description: Description) {
+        Dispatchers.resetMain()
+    }
+}
+
+private class FakeHomeSettingsRepository : SettingsRepository {
+    private val state = MutableStateFlow(AppSettings())
+
+    override val settings: Flow<AppSettings> = state.asStateFlow()
+
+    override suspend fun current(): AppSettings = state.value
+
+    override suspend fun update(settings: AppSettings) {
+        state.value = settings
+    }
+}
+
+private class FakeHomeJobStore(
+    private val failDelete: Boolean = false,
+) : DownloadJobStore {
+    private val jobs = MutableStateFlow<List<DownloadJob>>(emptyList())
+
+    override fun observeActive(): Flow<List<DownloadJob>> = MutableStateFlow(emptyList())
+
+    override fun observeAll(): Flow<List<DownloadJob>> = jobs.asStateFlow()
+
+    override suspend fun active(): List<DownloadJob> = emptyList()
+
+    override suspend fun save(job: DownloadJob) {
+        jobs.value = jobs.value.filterNot { it.id == job.id } + job
+    }
+
+    override suspend fun updateProgress(
+        id: String,
+        progress: Int,
+        status: DownloadStatus,
+    ) = Unit
+
+    override suspend fun delete(id: String) {
+        if (failDelete) error("db error")
+        jobs.value = jobs.value.filterNot { it.id == id }
+    }
+}
+
+private class FakeHomeLibraryStore : MediaLibraryStore {
+    override fun observeAll(): Flow<List<DownloadedMedia>> = MutableStateFlow(emptyList())
+
+    override suspend fun all(): List<DownloadedMedia> = emptyList()
+
+    override suspend fun get(id: String): DownloadedMedia? = null
+
+    override suspend fun save(media: DownloadedMedia) = Unit
+
+    override suspend fun delete(id: String) = Unit
+
+    override suspend fun setPinned(
+        id: String,
+        pinned: Boolean,
+    ) = Unit
+
+    override suspend fun markExportedToGallery(id: String) = Unit
+
+    override suspend fun deleteExpired(now: Instant): Int = 0
+
+    override suspend fun usedBytes(): Long = 0L
+
+    override suspend fun deleteAll(includePinned: Boolean): Int = 0
+}
+
+private class FakeHomeFileStore : LibraryFileStore {
+    override fun exists(path: String): Boolean = false
+
+    override fun deleteFiles(paths: Collection<String>): Int = 0
+
+    override fun deleteItemDirectory(itemId: String): Boolean = true
+
+    override fun sweepScratch(olderThan: Instant): Int = 0
+}
+
+private class FakeHomeStorage(
+    private val root: File,
+) : DownloadStorage {
+    override fun scratchDirectory(jobId: String): File = File(root, jobId).apply { mkdirs() }
+
+    override fun clearScratch(jobId: String) = Unit
+
+    override fun commitItems(
+        jobId: String,
+        items: List<StagedItem>,
+    ): List<CommittedItem> = emptyList()
+}
+
+private class RecordingHomeErrorReporter : ErrorReporter {
+    val errors = mutableListOf<String>()
+    val warnings = mutableListOf<String>()
+
+    override fun reportError(
+        tag: String,
+        message: String,
+        error: Throwable?,
+    ) {
+        errors += "$tag: $message"
+    }
+
+    override fun reportWarning(
+        tag: String,
+        message: String,
+        error: Throwable?,
+    ) {
+        warnings += "$tag: $message"
+    }
+}

@@ -1,5 +1,3 @@
-@file:Suppress("SwallowedException")
-
 package ru.tinyops.android.multiverse.feature.library
 
 import android.Manifest
@@ -25,6 +23,7 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import ru.tinyops.android.multiverse.core.domain.DownloadedMedia
+import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.feature.library.storage.ExportResult
 import ru.tinyops.android.multiverse.feature.library.storage.LibraryActions
 
@@ -32,6 +31,8 @@ import ru.tinyops.android.multiverse.feature.library.storage.LibraryActions
 @InstallIn(SingletonComponent::class)
 internal interface LibraryActionsEntryPoint {
     fun actions(): LibraryActions
+
+    fun errorReporter(): ErrorReporter
 }
 
 /** Library screen with local viewer and platform actions. */
@@ -42,12 +43,13 @@ fun LibraryRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val actions =
+    val entryPoint =
         remember(context) {
             EntryPointAccessors
                 .fromApplication(context.applicationContext, LibraryActionsEntryPoint::class.java)
-                .actions()
         }
+    val actions = entryPoint.actions()
+    val errorReporter = entryPoint.errorReporter()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -80,6 +82,7 @@ fun LibraryRoute(
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
+            errorReporter.reportError("LibraryRoute", "failed to export media to gallery", error)
             snackbar.showSnackbar(context.getString(R.string.library_export_failed))
         }
     }
@@ -119,6 +122,7 @@ fun LibraryRoute(
             val send = actions.share(media, state.includeCaptionOnShare)
             context.startActivity(Intent.createChooser(send, context.getString(R.string.library_share_chooser)))
         } catch (error: Exception) {
+            errorReporter.reportError("LibraryRoute", "failed to share media", error)
             scope.launch { snackbar.showSnackbar(context.getString(R.string.library_operation_failed)) }
         }
     }
@@ -127,6 +131,7 @@ fun LibraryRoute(
         try {
             context.startActivity(actions.openOriginal(media))
         } catch (error: Exception) {
+            errorReporter.reportWarning("LibraryRoute", "failed to open original URL", error)
             scope.launch { snackbar.showSnackbar(context.getString(R.string.library_open_failed)) }
         }
     }

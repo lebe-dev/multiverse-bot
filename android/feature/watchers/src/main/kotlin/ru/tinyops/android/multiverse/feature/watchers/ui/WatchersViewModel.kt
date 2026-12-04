@@ -1,5 +1,3 @@
-@file:Suppress("SwallowedException")
-
 package ru.tinyops.android.multiverse.feature.watchers.ui
 
 import androidx.lifecycle.ViewModel
@@ -14,6 +12,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ru.tinyops.android.multiverse.core.domain.AlreadySubscribedException
 import ru.tinyops.android.multiverse.core.domain.AppSettings
+import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.core.domain.NotSubscribedException
 import ru.tinyops.android.multiverse.core.domain.PostSubscription
 import ru.tinyops.android.multiverse.core.domain.SettingsRepository
@@ -43,6 +42,7 @@ class WatchersViewModel
         private val stateStore: WatcherStateStore,
         private val scheduler: WatcherScheduler,
         private val enqueuer: DownloadEnqueuer,
+        private val errorReporter: ErrorReporter = ErrorReporter.NOOP,
     ) : ViewModel() {
         private val selected = MutableStateFlow<WatcherKind?>(null)
         private val refreshing = MutableStateFlow(false)
@@ -102,8 +102,8 @@ class WatchersViewModel
                     scheduler.syncCurrent()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (ignored: Exception) {
-                    // A failed resync is retried when the screen is opened again.
+                } catch (error: Exception) {
+                    errorReporter.reportWarning(TAG, "failed to sync watcher schedule", error)
                 }
             }
         }
@@ -125,7 +125,8 @@ class WatchersViewModel
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (ignored: Exception) {
+                } catch (error: Exception) {
+                    errorReporter.reportError(TAG, "failed to refresh $kind watcher", error)
                     message.value = WatcherMessage.FAILED
                 } finally {
                     refreshing.value = false
@@ -151,7 +152,13 @@ class WatchersViewModel
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    message.value = subscribeError(error)
+                    val mapped = subscribeError(error)
+                    if (mapped == WatcherMessage.FAILED) {
+                        errorReporter.reportError(TAG, "failed to subscribe to $kind", error)
+                    } else {
+                        errorReporter.reportWarning(TAG, "subscribe rejected for $kind", error)
+                    }
+                    message.value = mapped
                 } finally {
                     adding.value = false
                 }
@@ -169,8 +176,10 @@ class WatchersViewModel
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: NotSubscribedException) {
+                    errorReporter.reportWarning(TAG, "subscription ${row.id} already removed", error)
                     message.value = WatcherMessage.NOT_SUBSCRIBED
                 } catch (error: Exception) {
+                    errorReporter.reportError(TAG, "failed to unsubscribe from ${row.kind}", error)
                     message.value = WatcherMessage.FAILED
                 }
             }
@@ -182,7 +191,8 @@ class WatchersViewModel
                     enqueuer.enqueueNew(event.url)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (ignored: Exception) {
+                } catch (error: Exception) {
+                    errorReporter.reportError(TAG, "failed to enqueue watcher event", error)
                     message.value = WatcherMessage.DOWNLOAD_FAILED
                 }
             }
@@ -213,4 +223,8 @@ class WatchersViewModel
             val adding: Boolean,
             val message: WatcherMessage?,
         )
+
+        private companion object {
+            const val TAG = "WatchersViewModel"
+        }
     }

@@ -4,7 +4,9 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.feature.updater.ytdlp.YtDlpRuntimeUpdater
+import ru.tinyops.android.multiverse.observability.SentryErrorReporter
 import ru.tinyops.android.multiverse.updates.YoutubeDlRuntimeUpdater
 
 @Module
@@ -12,4 +14,7 @@ import ru.tinyops.android.multiverse.updates.YoutubeDlRuntimeUpdater
 abstract class AppModule {
     @Binds
     abstract fun bindYtDlpRuntimeUpdater(updater: YoutubeDlRuntimeUpdater): YtDlpRuntimeUpdater
+
+    @Binds
+    abstract fun bindErrorReporter(reporter: SentryErrorReporter): ErrorReporter
 }

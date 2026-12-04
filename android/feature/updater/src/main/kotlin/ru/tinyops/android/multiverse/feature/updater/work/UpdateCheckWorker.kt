@@ -6,6 +6,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 
 /**
  * Periodic background check, enqueued only while auto-update is enabled.
@@ -20,17 +21,27 @@ class UpdateCheckWorker
         @Assisted appContext: Context,
         @Assisted params: WorkerParameters,
         private val runner: UpdateCheckRunner,
+        private val errorReporter: ErrorReporter,
     ) : CoroutineWorker(appContext, params) {
-        override suspend fun doWork(): Result {
-            val outcome = runner.run()
-            return if (outcome is UpdateCheckOutcome.Failed && runAttemptCount < MAX_ATTEMPTS) {
-                Result.retry()
-            } else {
-                Result.success()
+        override suspend fun doWork(): Result =
+            when (val outcome = runner.run()) {
+                is UpdateCheckOutcome.Failed -> {
+                    if (runAttemptCount < MAX_ATTEMPTS) {
+                        errorReporter.reportWarning(TAG, "update check failed, retrying: ${outcome.error.message}")
+                        Result.retry()
+                    } else {
+                        errorReporter.reportError(
+                            TAG,
+                            "update check failed after $runAttemptCount retries: ${outcome.error.message}",
+                        )
+                        Result.success()
+                    }
+                }
+                else -> Result.success()
             }
-        }
 
         private companion object {
+            const val TAG = "UpdateCheckWorker"
             const val MAX_ATTEMPTS = 3
         }
     }

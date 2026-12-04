@@ -50,25 +50,25 @@ object SentryBootstrap {
             options.tracesSampleRate = 0.0
             options.profilesSampleRate = 0.0
             options.beforeSend =
-                SentryOptions.BeforeSendCallback { event, _ ->
-                    if (enabled.get()) scrub(event) else null
-                }
+                SentryOptions.BeforeSendCallback { event, _ -> filterEvent(event) }
         }
     }
 
+    internal fun filterEvent(event: SentryEvent): SentryEvent? = if (enabled.get()) scrub(event) else null
+
     private fun scrub(event: SentryEvent): SentryEvent {
-        event.request?.headers?.let { headers ->
-            headers.keys
-                .filter { it.lowercase() in sensitiveHeaders }
-                .forEach { key -> headers[key] = FILTERED }
-        }
+        event.request?.headers?.let { scrubMap(it) }
         event.breadcrumbs?.forEach { breadcrumb ->
-            breadcrumb.data?.let { data ->
-                data.keys
-                    .filter { it.lowercase() in sensitiveHeaders }
-                    .forEach { key -> data[key] = FILTERED }
-            }
+            breadcrumb.data?.let { scrubMap(it) }
         }
+        event.extras?.let { scrubMap(it) }
         return event
+    }
+
+    private fun <V> scrubMap(map: MutableMap<String, V>) {
+        @Suppress("UNCHECKED_CAST")
+        map.keys
+            .filter { it.lowercase() in sensitiveHeaders }
+            .forEach { key -> map[key] = FILTERED as V }
     }
 }

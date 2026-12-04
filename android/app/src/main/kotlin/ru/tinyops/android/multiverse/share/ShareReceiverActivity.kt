@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -51,6 +52,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import ru.tinyops.android.multiverse.R
 import ru.tinyops.android.multiverse.core.domain.DownloadMode
+import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.core.domain.FormatEntry
 import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.domain.Quality
@@ -79,6 +81,8 @@ class ShareReceiverActivity : ComponentActivity() {
 
     @Inject lateinit var settings: SettingsRepository
 
+    @Inject lateinit var errorReporter: ErrorReporter
+
     private val shareScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -94,6 +98,7 @@ class ShareReceiverActivity : ComponentActivity() {
                     service = service,
                     enqueuer = enqueuer,
                     settings = settings,
+                    errorReporter = errorReporter,
                     onClose = { finish() },
                 )
             }
@@ -131,6 +136,7 @@ private fun ShareSheetHost(
     service: DownloadService,
     enqueuer: DownloadEnqueuer,
     settings: SettingsRepository,
+    errorReporter: ErrorReporter,
     onClose: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -153,7 +159,13 @@ private fun ShareSheetHost(
     ) {
         val target = url ?: return
         scope.launch {
-            runCatching { enqueuer.enqueue(DownloadRequest(url = target, mode = mode, quality = selected)) }
+            try {
+                enqueuer.enqueue(DownloadRequest(url = target, mode = mode, quality = selected))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                errorReporter.reportError("ShareReceiver", "failed to enqueue shared download", error)
+            }
             onClose()
         }
     }

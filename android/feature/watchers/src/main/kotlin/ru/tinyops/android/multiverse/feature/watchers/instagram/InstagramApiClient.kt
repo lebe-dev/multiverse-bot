@@ -1,12 +1,9 @@
-@file:Suppress("SwallowedException")
-
 package ru.tinyops.android.multiverse.feature.watchers.instagram
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import ru.tinyops.android.multiverse.core.domain.CookieMaterializer
-import ru.tinyops.android.multiverse.core.domain.Platform
+import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.core.domain.StoryMetadataEnricher
 import ru.tinyops.android.multiverse.core.domain.StoryReshare
 import ru.tinyops.android.multiverse.core.network.HttpEngine
@@ -20,6 +17,7 @@ class InstagramApiClient(
     private val cookies: CookieMaterializer,
     private val baseUrl: String = DEFAULT_BASE_URL,
     private val userAgent: String = DEFAULT_USER_AGENT,
+    private val errorReporter: ErrorReporter = ErrorReporter.NOOP,
 ) : StoryMetadataEnricher {
     private val mutex = Mutex()
     private val userIds = mutableMapOf<String, String>()
@@ -73,14 +71,7 @@ class InstagramApiClient(
                 "X-Requested-With" to "XMLHttpRequest",
                 "Accept" to "*/*",
             )
-        val file =
-            try {
-                cookies.materialize(Platform.INSTAGRAM)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                null
-            }
+        val file = materializeInstagramCookies(cookies, errorReporter, "InstagramApiClient")
         val jar = file?.let { NetscapeCookieReader.read(it, "instagram.com") }.orEmpty()
         if (jar.isNotEmpty()) headers["Cookie"] = NetscapeCookieReader.header(jar)
         return headers

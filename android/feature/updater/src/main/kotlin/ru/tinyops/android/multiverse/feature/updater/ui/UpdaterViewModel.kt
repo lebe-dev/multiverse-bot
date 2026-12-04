@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.feature.updater.AvailableUpdate
 import ru.tinyops.android.multiverse.feature.updater.DownloadStatus
 import ru.tinyops.android.multiverse.feature.updater.UpdateCheckResult
@@ -27,6 +28,7 @@ class UpdaterViewModel
         private val checker: UpdateCheck,
         private val downloader: UpdateArtifactDownloader,
         private val installer: UpdateInstaller,
+        private val errorReporter: ErrorReporter = ErrorReporter.NOOP,
     ) : ViewModel() {
         private val mutableState = MutableStateFlow(UpdaterUiState())
         val state: StateFlow<UpdaterUiState> = mutableState.asStateFlow()
@@ -111,6 +113,7 @@ class UpdaterViewModel
             } catch (_: InstallPermissionRequiredException) {
                 mutableState.update { it.copy(phase = UpdaterPhase.PERMISSION_REQUIRED) }
             } catch (error: Exception) {
+                errorReporter.reportError("UpdaterViewModel", "failed to launch apk installer", error)
                 mutableState.update {
                     it.copy(phase = UpdaterPhase.FAILED, message = error.message)
                 }

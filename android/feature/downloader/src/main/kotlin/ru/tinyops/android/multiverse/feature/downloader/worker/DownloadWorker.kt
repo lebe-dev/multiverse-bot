@@ -22,6 +22,7 @@ import kotlinx.coroutines.withContext
 import ru.tinyops.android.multiverse.core.domain.DownloadJobStore
 import ru.tinyops.android.multiverse.core.domain.DownloadMode
 import ru.tinyops.android.multiverse.core.domain.DownloadStatus
+import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.core.domain.Quality
 import ru.tinyops.android.multiverse.core.usecase.download.DownloadRequest
 import ru.tinyops.android.multiverse.core.usecase.download.DownloadService
@@ -43,6 +44,7 @@ class DownloadWorker
         private val service: DownloadService,
         private val jobs: DownloadJobStore,
         private val notifications: DownloadNotifications,
+        private val errorReporter: ErrorReporter,
     ) : CoroutineWorker(appContext, params) {
         private val jobId: String? = inputData.getString(DownloadWork.KEY_JOB_ID)
 
@@ -58,10 +60,14 @@ class DownloadWorker
                 )
             val label = inputData.getString(DownloadWork.KEY_LABEL).orEmpty()
             val cancelIntent = WorkManager.getInstance(applicationContext).createCancelPendingIntent(id)
-            runCatching {
+            try {
                 setForeground(
                     notifications.foreground(jobId, label, DownloadStage.EXTRACTING, 0, cancelIntent),
                 )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                errorReporter.reportWarning(TAG, "failed to promote download worker $jobId to foreground", error)
             }
 
             val publisher = ProgressPublisher(jobId, label, cancelIntent, notifications)
@@ -124,7 +130,15 @@ class DownloadWorker
                 }
                 // The row is updated before the service stores the final status, so a late
                 // progress event cannot flip a finished job back to running.
-                runBlocking { runCatching { jobs.updateProgress(jobId, percent, DownloadStatus.RUNNING) } }
+                runBlocking {
+                    try {
+                        jobs.updateProgress(jobId, percent, DownloadStatus.RUNNING)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        errorReporter.reportWarning(TAG, "failed to update progress for $jobId", error)
+                    }
+                }
                 scope.launch { notifications.progress(jobId, label, stage, percent, cancelIntent) }
             }
 
@@ -134,6 +148,7 @@ class DownloadWorker
         }
 
         private companion object {
+            const val TAG = "DownloadWorker"
             const val PROGRESS_STEP = 2
         }
     }
