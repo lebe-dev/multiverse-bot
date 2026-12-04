@@ -33,18 +33,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
@@ -114,7 +110,6 @@ import ru.tinyops.android.multiverse.core.domain.MediaType
 import java.io.File
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.roundToLong
 import android.graphics.Color as AndroidColor
 import androidx.media3.common.MediaItem as ExoMediaItem
 
@@ -463,10 +458,7 @@ private fun VideoPlayer(
     var captionsMenuOpen by remember(player) { mutableStateOf(false) }
     var scrubbing by remember(player) { mutableStateOf(false) }
     var scrubPositionMs by remember(player) { mutableLongStateOf(0L) }
-    var seekOverlay by remember(player) { mutableStateOf<SeekPreview?>(null) }
     var muted by remember(player) { mutableStateOf(false) }
-    var doubleTapForward by remember(player) { mutableStateOf<Boolean?>(null) }
-    var doubleTapToken by remember(player) { mutableLongStateOf(0L) }
 
     DisposableEffect(player) {
         val listener =
@@ -535,39 +527,27 @@ private fun VideoPlayer(
         }
     }
 
-    LaunchedEffect(doubleTapToken) {
-        if (doubleTapToken > 0L) {
-            delay(DOUBLE_TAP_INDICATOR_MS)
-            doubleTapForward = null
-        }
-    }
-
     Box(modifier = Modifier.fillMaxSize()) {
         PlayerSurface(player = player, useController = false)
         PlayerGestures(
-            player = player,
-            durationMs = durationMs,
             onToggleChrome = onToggleChrome,
-            onInteraction = onInteraction,
-            onSeekPreview = { seekOverlay = it },
-            onSeekFinished = { target ->
-                player.seekTo(target)
-                positionMs = target
-            },
             onVerticalDrag = onVerticalDrag,
             onVerticalDragEnd = onVerticalDragEnd,
-            onDoubleTapSeek = { forward ->
-                if (durationMs > 0L) {
-                    val delta = if (forward) DOUBLE_TAP_SEEK_MS else -DOUBLE_TAP_SEEK_MS
-                    val target = (player.currentPosition + delta).coerceIn(0L, durationMs)
-                    player.seekTo(target)
-                    positionMs = target
-                    doubleTapForward = forward
-                    doubleTapToken += 1
-                }
-                onInteraction()
-            },
         )
+        AnimatedVisibility(
+            visible = chromeVisible,
+            modifier = Modifier.align(Alignment.Center),
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            CenterPlayButton(
+                isPlaying = isPlaying,
+                onClick = {
+                    if (player.isPlaying) player.pause() else player.play()
+                    onInteraction()
+                },
+            )
+        }
         AnimatedVisibility(
             visible = chromeVisible,
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -575,17 +555,12 @@ private fun VideoPlayer(
             exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
         ) {
             PlayerControls(
-                isPlaying = isPlaying,
                 muted = muted,
                 positionMs = if (scrubbing) scrubPositionMs else positionMs,
                 durationMs = durationMs,
                 captionTracks = captionTracks,
                 captionsEnabled = captionsEnabled,
                 captionsMenuOpen = captionsMenuOpen,
-                onTogglePlay = {
-                    if (player.isPlaying) player.pause() else player.play()
-                    onInteraction()
-                },
                 onToggleMute = {
                     muted = !muted
                     player.volume = if (muted) 0f else 1f
@@ -618,8 +593,6 @@ private fun VideoPlayer(
                         .fillMaxWidth(),
             )
         }
-        DoubleTapSeekIndicator(forward = doubleTapForward)
-        SeekIndicator(preview = seekOverlay)
     }
 }
 
@@ -653,82 +626,67 @@ private fun PlayerSurface(
 }
 
 @Composable
+private fun CenterPlayButton(
+    isPlaying: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = Color.Black.copy(alpha = 0.55f),
+        modifier = Modifier.size(PLAY_BUTTON_SIZE),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                contentDescription =
+                    stringResource(
+                        if (isPlaying) R.string.library_viewer_pause else R.string.library_viewer_play,
+                    ),
+                tint = Color.White,
+                modifier = Modifier.size(PLAY_ICON_SIZE),
+            )
+        }
+    }
+}
+
+@Composable
 private fun PlayerGestures(
-    player: ExoPlayer,
-    durationMs: Long,
     onToggleChrome: () -> Unit,
-    onInteraction: () -> Unit,
-    onSeekPreview: (SeekPreview?) -> Unit,
-    onSeekFinished: (Long) -> Unit,
     onVerticalDrag: (Float) -> Unit,
     onVerticalDragEnd: (Float) -> Unit,
-    onDoubleTapSeek: (Boolean) -> Unit,
 ) {
     val latestToggle by rememberUpdatedState(onToggleChrome)
-    val latestInteraction by rememberUpdatedState(onInteraction)
-    val latestSeekPreview by rememberUpdatedState(onSeekPreview)
-    val latestSeekFinished by rememberUpdatedState(onSeekFinished)
     val latestVerticalDrag by rememberUpdatedState(onVerticalDrag)
     val latestVerticalDragEnd by rememberUpdatedState(onVerticalDragEnd)
-    val latestDoubleTapSeek by rememberUpdatedState(onDoubleTapSeek)
-    val latestDuration by rememberUpdatedState(durationMs)
 
     Box(
         modifier =
             Modifier
                 .fillMaxSize()
-                .pointerInput(player) {
-                    detectTapGestures(
-                        onTap = { latestToggle() },
-                        onDoubleTap = { offset -> latestDoubleTapSeek(offset.x >= size.width / 2f) },
-                    )
+                .pointerInput(Unit) {
+                    detectTapGestures(onTap = { latestToggle() })
                 }
-                .pointerInput(player) {
+                .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var total = Offset.Zero
-                        var mode: GestureMode? = null
-                        var startPosition = 0L
-                        var targetPosition = 0L
+                        var vertical: Boolean? = null
                         var pressed = true
                         while (pressed) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             total += change.positionChange()
-                            if (mode == null && total.getDistance() > viewConfiguration.touchSlop) {
-                                mode = if (abs(total.x) >= abs(total.y)) GestureMode.SEEK else GestureMode.SWIPE
-                                if (mode == GestureMode.SEEK) {
-                                    latestInteraction()
-                                    startPosition = player.currentPosition.coerceAtLeast(0)
-                                    targetPosition = startPosition
-                                }
+                            if (vertical == null && total.getDistance() > viewConfiguration.touchSlop) {
+                                vertical = abs(total.y) >= abs(total.x)
                             }
-                            when (mode) {
-                                GestureMode.SEEK -> {
-                                    val width = size.width.coerceAtLeast(1)
-                                    val jump = (total.x / width * SEEK_RANGE_MS).roundToLong()
-                                    targetPosition =
-                                        (startPosition + jump).coerceIn(0L, latestDuration.coerceAtLeast(0L))
-                                    latestSeekPreview(SeekPreview(targetPosition, jump))
-                                    change.consume()
-                                }
-                                GestureMode.SWIPE -> {
-                                    latestVerticalDrag(total.y)
-                                    change.consume()
-                                }
-                                null -> Unit
+                            if (vertical == true) {
+                                latestVerticalDrag(total.y)
+                                change.consume()
                             }
                             pressed = change.pressed
                         }
-                        when (mode) {
-                            GestureMode.SEEK -> {
-                                latestSeekFinished(targetPosition)
-                                latestSeekPreview(null)
-                                latestInteraction()
-                            }
-                            GestureMode.SWIPE -> latestVerticalDragEnd(total.y)
-                            null -> Unit
-                        }
+                        if (vertical == true) latestVerticalDragEnd(total.y)
                     }
                 },
     )
@@ -736,14 +694,12 @@ private fun PlayerGestures(
 
 @Composable
 private fun PlayerControls(
-    isPlaying: Boolean,
     muted: Boolean,
     positionMs: Long,
     durationMs: Long,
     captionTracks: List<CaptionTrack>,
     captionsEnabled: Boolean,
     captionsMenuOpen: Boolean,
-    onTogglePlay: () -> Unit,
     onToggleMute: () -> Unit,
     onScrub: (Long) -> Unit,
     onScrubFinished: () -> Unit,
@@ -789,16 +745,6 @@ private fun PlayerControls(
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onTogglePlay) {
-                Icon(
-                    if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription =
-                        stringResource(
-                            if (isPlaying) R.string.library_viewer_pause else R.string.library_viewer_play,
-                        ),
-                    tint = Color.White,
-                )
-            }
             IconButton(onClick = onToggleMute) {
                 Icon(
                     if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
@@ -848,80 +794,6 @@ private fun PlayerControls(
                             )
                         }
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DoubleTapSeekIndicator(forward: Boolean?) {
-    if (forward == null) return
-    Box(modifier = Modifier.fillMaxSize()) {
-        Surface(
-            modifier =
-                Modifier
-                    .align(if (forward) Alignment.CenterEnd else Alignment.CenterStart)
-                    .padding(horizontal = 24.dp),
-            shape = CircleShape,
-            color = Color.Black.copy(alpha = 0.7f),
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Icon(
-                    if (forward) Icons.Rounded.FastForward else Icons.Rounded.FastRewind,
-                    contentDescription = null,
-                    tint = Color.White,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.library_viewer_seek_seconds, DOUBLE_TAP_SEEK_MS / 1000),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SeekIndicator(preview: SeekPreview?) {
-    if (preview == null) return
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = Color.Black.copy(alpha = 0.7f),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    if (preview.deltaMs >= 0) {
-                        Icons.Rounded.FastForward
-                    } else {
-                        Icons.Rounded.FastRewind
-                    },
-                    contentDescription = null,
-                    tint = Color.White,
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = formatDuration(preview.targetMs),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
-                )
-                if (preview.deltaMs != 0L) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text =
-                            (if (preview.deltaMs > 0) "+" else "-") +
-                                formatDuration(abs(preview.deltaMs)),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White.copy(alpha = 0.7f),
-                    )
                 }
             }
         }
@@ -1103,11 +975,6 @@ private data class CaptionTrack(
     val label: String,
 )
 
-private data class SeekPreview(
-    val targetMs: Long,
-    val deltaMs: Long,
-)
-
 private class CaptionControls {
     var mediaId by mutableStateOf<String?>(null)
     var hasTracks by mutableStateOf(false)
@@ -1115,16 +982,8 @@ private class CaptionControls {
     var toggle: (() -> Unit)? = null
 }
 
-private enum class GestureMode {
-    SEEK,
-    SWIPE,
-}
-
 private const val CHROME_TIMEOUT_MS = 3_000L
 private const val PROGRESS_INTERVAL_MS = 400L
-private const val SEEK_RANGE_MS = 120_000L
-private const val DOUBLE_TAP_SEEK_MS = 10_000L
-private const val DOUBLE_TAP_INDICATOR_MS = 700L
 private const val SUBTITLE_TEXT_SIZE_SP = 18f
 private const val SWIPE_THRESHOLD_FRACTION = 0.1f
 private const val FULLSCREEN_PULL_RESISTANCE = 0.2f
@@ -1132,3 +991,5 @@ private const val DRAG_EXIT_MS = 220
 private val CHROME_EDGE_PADDING = 10.dp
 private val PIN_BUTTON_SIZE = 32.dp
 private val PIN_ICON_SIZE = 18.dp
+private val PLAY_BUTTON_SIZE = 72.dp
+private val PLAY_ICON_SIZE = 40.dp

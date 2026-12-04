@@ -135,7 +135,7 @@ fun LibraryRoute(
             }
             return
         }
-        viewerRequest = viewerFor(media, state.items)
+        viewerRequest = viewerFor(media, state.visibleItems)
     }
 
     val callbacks =
@@ -197,13 +197,4 @@ private data class ViewerRequest(
 private fun viewerFor(
     media: DownloadedMedia,
     items: List<DownloadedMedia>,
-): ViewerRequest {
-    val groupId = media.groupId
-    val ids =
-        if (groupId == null) {
-            listOf(media.id)
-        } else {
-            items.filter { it.groupId == groupId }.map { it.id }
-        }
-    return ViewerRequest(ids = ids, startId = media.id)
-}
+): ViewerRequest = ViewerRequest(ids = items.map { it.id }, startId = media.id)
