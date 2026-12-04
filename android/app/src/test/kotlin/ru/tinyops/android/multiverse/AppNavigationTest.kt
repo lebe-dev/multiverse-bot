@@ -28,7 +28,7 @@ class AppNavigationTest {
         compose.setContent {
             MaterialTheme {
                 val navController = rememberNavController()
-                MultiverseNavHost(navController = navController) { destination, modifier ->
+                MultiverseNavHost(navController = navController) { destination, modifier, _ ->
                     Text(
                         text = destination.route,
                         modifier = modifier.testTag("content_${destination.route}"),
@@ -51,6 +51,33 @@ class AppNavigationTest {
     }
 
     @Test
+    fun `content can slide the bottom navigation dock away`() {
+        lateinit var setChromeVisible: (Boolean) -> Unit
+        compose.setContent {
+            MaterialTheme {
+                val navController = rememberNavController()
+                MultiverseNavHost(navController = navController) { destination, modifier, onChromeVisible ->
+                    setChromeVisible = onChromeVisible
+                    Text(
+                        text = destination.route,
+                        modifier = modifier.testTag("content_${destination.route}"),
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithTag("nav_${AppDestination.DOWNLOAD.route}").assertIsDisplayed()
+
+        compose.runOnUiThread { setChromeVisible(false) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("nav_${AppDestination.DOWNLOAD.route}").assertDoesNotExist()
+
+        compose.runOnUiThread { setChromeVisible(true) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("nav_${AppDestination.DOWNLOAD.route}").assertIsDisplayed()
+    }
+
+    @Test
     fun `tapping the selected destination reports a reselect`() {
         val reselects = mutableListOf<AppDestination>()
         compose.setContent {
@@ -59,7 +86,7 @@ class AppNavigationTest {
                 MultiverseNavHost(
                     navController = navController,
                     onReselect = { reselects += it },
-                ) { destination, modifier ->
+                ) { destination, modifier, _ ->
                     Text(
                         text = destination.route,
                         modifier = modifier.testTag("content_${destination.route}"),

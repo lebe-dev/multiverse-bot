@@ -1,7 +1,12 @@
 package ru.tinyops.android.multiverse.ui.navigation
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,9 +35,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,7 +80,8 @@ enum class AppDestination(
  * Compact floating bottom navigation shell.
  *
  * The destination content is a parameter so the shell stays independent of the feature
- * modules and can be rendered with lightweight content in tests.
+ * modules and can be rendered with lightweight content in tests. Content reports whether its
+ * chrome is visible, so a screen can slide the navigation dock away while the user scrolls.
  */
 @Composable
 fun MultiverseNavHost(
@@ -80,23 +89,32 @@ fun MultiverseNavHost(
     modifier: Modifier = Modifier,
     onReselect: (AppDestination) -> Unit = {},
     darkTheme: Boolean = true,
-    content: @Composable (AppDestination, Modifier) -> Unit,
+    content: @Composable (AppDestination, Modifier, (Boolean) -> Unit) -> Unit,
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destinationContent by rememberUpdatedState(content)
     val currentRoute = backStackEntry?.destination?.route
     val selected = AppDestination.entries.firstOrNull { it.route == currentRoute } ?: AppDestination.DOWNLOAD
+    var chromeVisible by remember { mutableStateOf(true) }
+
+    LaunchedEffect(selected) { chromeVisible = true }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
         bottomBar = {
-            FloatingNavDock(
-                selected = selected,
-                onSelect = { select(navController, it, onReselect) },
-                darkTheme = darkTheme,
-            )
+            AnimatedVisibility(
+                visible = chromeVisible,
+                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+            ) {
+                FloatingNavDock(
+                    selected = selected,
+                    onSelect = { select(navController, it, onReselect) },
+                    darkTheme = darkTheme,
+                )
+            }
         },
     ) { innerPadding ->
         NavHost(
@@ -113,7 +131,7 @@ fun MultiverseNavHost(
         ) {
             AppDestination.entries.forEach { destination ->
                 composable(destination.route) {
-                    destinationContent(destination, Modifier.fillMaxSize())
+                    destinationContent(destination, Modifier.fillMaxSize()) { chromeVisible = it }
                 }
             }
         }

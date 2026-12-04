@@ -1,5 +1,10 @@
 package ru.tinyops.android.multiverse.feature.library
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -19,11 +24,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -56,10 +65,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -106,10 +117,16 @@ fun LibraryScreen(
     modifier: Modifier = Modifier,
     callbacks: LibraryCallbacks = LibraryCallbacks(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    onChromeVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     var storageSheetOpen by remember { mutableStateOf(false) }
     var deleteAllVideosOpen by remember { mutableStateOf(false) }
     var actionEntry by remember { mutableStateOf<LibraryEntry?>(null) }
+
+    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
+    val chromeCollapsed = rememberCollapsedChrome(state.layout, state.filter, listState, gridState)
+    LaunchedEffect(chromeCollapsed) { onChromeVisibilityChanged(!chromeCollapsed) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -117,22 +134,30 @@ fun LibraryScreen(
         contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             Column(Modifier.fillMaxWidth().statusBarsPadding()) {
-                header()
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(start = 18.dp, end = 6.dp, top = 8.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.End,
+                AnimatedVisibility(
+                    visible = !chromeCollapsed,
+                    enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                    exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        StoragePillButton(
-                            state = state,
-                            onClick = { storageSheetOpen = true },
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        LayoutToggle(layout = state.layout, onLayout = callbacks.onLayout)
+                    Column(Modifier.fillMaxWidth()) {
+                        header()
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 18.dp, end = 6.dp, top = 8.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                StoragePillButton(
+                                    state = state,
+                                    onClick = { storageSheetOpen = true },
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                LayoutToggle(layout = state.layout, onLayout = callbacks.onLayout)
+                            }
+                        }
                     }
                 }
             }
@@ -151,12 +176,14 @@ fun LibraryScreen(
             } else if (state.layout == LibraryLayout.GRID) {
                 LibraryGrid(
                     state = state,
+                    scrollState = gridState,
                     callbacks = callbacks,
                     onMore = { actionEntry = it },
                 )
             } else {
                 LibraryList(
                     state = state,
+                    scrollState = listState,
                     callbacks = callbacks,
                     onMore = { actionEntry = it },
                 )
@@ -341,15 +368,57 @@ private fun FilterChips(
     }
 }
 
+/**
+ * Tracks whether the top chrome should be collapsed for the current scroll position.
+ *
+ * The chrome collapses while the content moves down and expands when it moves up or reaches the top.
+ */
+@Composable
+private fun rememberCollapsedChrome(
+    layout: LibraryLayout,
+    filter: LibraryFilter,
+    listState: LazyListState,
+    gridState: LazyGridState,
+): Boolean {
+    var collapsed by remember { mutableStateOf(false) }
+    LaunchedEffect(layout, filter) {
+        collapsed = false
+        var previous = scrollPosition(layout, listState, gridState)
+        snapshotFlow { scrollPosition(layout, listState, gridState) }.collect { current ->
+            val delta = current - previous
+            previous = current
+            when {
+                current == 0L -> collapsed = false
+                delta > SCROLL_CHROME_THRESHOLD -> collapsed = true
+                delta < -SCROLL_CHROME_THRESHOLD -> collapsed = false
+            }
+        }
+    }
+    return collapsed
+}
+
+private fun scrollPosition(
+    layout: LibraryLayout,
+    listState: LazyListState,
+    gridState: LazyGridState,
+): Long =
+    if (layout == LibraryLayout.GRID) {
+        gridState.firstVisibleItemIndex * SCROLL_POSITION_SCALE + gridState.firstVisibleItemScrollOffset
+    } else {
+        listState.firstVisibleItemIndex * SCROLL_POSITION_SCALE + listState.firstVisibleItemScrollOffset
+    }
+
 @Composable
 private fun LibraryGrid(
     state: LibraryUiState,
+    scrollState: LazyGridState,
     callbacks: LibraryCallbacks,
     onMore: (LibraryEntry) -> Unit,
 ) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 164.dp),
-        modifier = Modifier.fillMaxSize(),
+        state = scrollState,
+        modifier = Modifier.fillMaxSize().testTag("library_grid"),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -374,11 +443,13 @@ private fun LibraryGrid(
 @Composable
 private fun LibraryList(
     state: LibraryUiState,
+    scrollState: LazyListState,
     callbacks: LibraryCallbacks,
     onMore: (LibraryEntry) -> Unit,
 ) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        state = scrollState,
+        modifier = Modifier.fillMaxSize().testTag("library_list"),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -998,6 +1069,12 @@ private fun Platform.label(): String =
     }
 
 private val Cobalt = Color(0xFF314AF2)
+
+/** Scroll distance in pixels that toggles the collapsed top chrome. */
+private const val SCROLL_CHROME_THRESHOLD = 32L
+
+/** Rough pixel height of one list item, used to compare scroll positions across items. */
+private const val SCROLL_POSITION_SCALE = 100_000L
 
 private val LibraryFilter.labelRes: Int
     get() =

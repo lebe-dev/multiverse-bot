@@ -39,6 +39,7 @@ internal interface LibraryActionsEntryPoint {
 fun LibraryRoute(
     header: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    onChromeVisibilityChanged: (Boolean) -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -175,6 +176,7 @@ fun LibraryRoute(
         callbacks = callbacks,
         snackbarHostState = snackbar,
         header = header,
+        onChromeVisibilityChanged = onChromeVisibilityChanged,
     )
 
     val request = viewerRequest

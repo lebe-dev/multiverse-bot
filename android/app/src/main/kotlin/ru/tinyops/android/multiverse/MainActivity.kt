@@ -140,7 +140,7 @@ private fun MultiverseApp(
         onReselect = { destination ->
             if (destination == AppDestination.SETTINGS) settingsHubResets++
         },
-    ) { destination, modifier ->
+    ) { destination, modifier, onChromeVisible ->
         val header: @Composable () -> Unit = {
             val title = stringResource(destination.labelRes)
             if (darkTheme) {
@@ -169,7 +169,12 @@ private fun MultiverseApp(
                         if (flightScene != null) SpaceDownloadFlights(jobs, flightScene)
                     },
                 )
-            AppDestination.LIBRARY -> LibraryRoute(modifier = modifier, header = header)
+            AppDestination.LIBRARY ->
+                LibraryRoute(
+                    modifier = modifier,
+                    header = header,
+                    onChromeVisibilityChanged = onChromeVisible,
+                )
             AppDestination.WATCHERS -> WatchersRoute(modifier = modifier, header = header)
             AppDestination.SETTINGS ->
                 SettingsRoute(

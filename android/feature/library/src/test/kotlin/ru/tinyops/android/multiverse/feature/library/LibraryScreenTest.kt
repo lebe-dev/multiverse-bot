@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -128,6 +129,23 @@ class LibraryScreenTest {
         compose.onNodeWithContentDescription("List").performClick()
 
         assertEquals(LibraryLayout.LIST, selected)
+    }
+
+    @Test
+    fun `scrolling down collapses the top controls and returning restores them`() {
+        val items = (1..30).map { testMedia("item$it") }
+        setContent(LibraryUiState(items = items, now = testNow))
+
+        compose.onNodeWithTag("library_storage_pill").assertIsDisplayed()
+
+        compose.onNodeWithTag("library_grid").performScrollToIndex(20)
+        compose.waitForIdle()
+        compose.onNodeWithTag("library_storage_pill").assertDoesNotExist()
+        compose.onNodeWithText("Videos").assertIsDisplayed()
+
+        compose.onNodeWithTag("library_grid").performScrollToIndex(0)
+        compose.waitForIdle()
+        compose.onNodeWithTag("library_storage_pill").assertIsDisplayed()
     }
 
     @Test
