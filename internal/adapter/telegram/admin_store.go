@@ -2,6 +2,8 @@ package telegram
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"log/slog"
 	"os"
 	"sync"
@@ -46,11 +48,22 @@ func (s *AdminChatStore) ChatID(username string) int64 {
 func (s *AdminChatStore) load() {
 	data, err := os.ReadFile(s.file)
 	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			s.log.Error("failed to read admin chat IDs", "file", s.file, "error", err)
+		}
 		return
 	}
+
 	s.mu.Lock()
-	_ = json.Unmarshal(data, &s.data)
+	parseErr := json.Unmarshal(data, &s.data)
+	if parseErr != nil {
+		s.data = make(map[string]int64)
+	}
 	s.mu.Unlock()
+
+	if parseErr != nil {
+		s.log.Error("failed to parse admin chat IDs, starting empty", "file", s.file, "error", parseErr)
+	}
 }
 
 func (s *AdminChatStore) save() error {

@@ -72,17 +72,20 @@ func (b *Bot) handleImportFile(c tele.Context, doc *tele.Document) error {
 
 	reader, err := b.bot.File(&doc.File)
 	if err != nil {
+		b.log.Error("failed to fetch import file from telegram", "user_id", c.Sender().ID, "error", err)
 		return c.Send("Не удалось получить файл из Telegram.")
 	}
 	defer func() { _ = reader.Close() }()
 
 	data, err := io.ReadAll(io.LimitReader(reader, maxImportSize))
 	if err != nil {
+		b.log.Error("failed to read import file", "user_id", c.Sender().ID, "error", err)
 		return c.Send("Не удалось прочитать файл.")
 	}
 
 	var exportData usecase.ExportData
 	if err := json.Unmarshal(data, &exportData); err != nil {
+		b.log.Warn("invalid import file", "user_id", c.Sender().ID, "error", err)
 		return c.Send("Файл не является валидным JSON.")
 	}
 

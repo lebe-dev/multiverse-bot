@@ -124,12 +124,21 @@ func (b *Bot) handleWatchSubscribe(c tele.Context, channelInput string) error {
 	}
 
 	if err != nil {
-		b.log.Warn("subscribe failed",
-			"user", c.Sender().Username,
-			"user_id", c.Sender().ID,
-			"channel", channelInput,
-			"error", err,
-		)
+		if isExpectedSubscribeError(err) {
+			b.log.Warn("subscribe failed",
+				"user", c.Sender().Username,
+				"user_id", c.Sender().ID,
+				"channel", channelInput,
+				"error", err,
+			)
+		} else {
+			b.log.Error("subscribe failed",
+				"user", c.Sender().Username,
+				"user_id", c.Sender().ID,
+				"channel", channelInput,
+				"error", err,
+			)
+		}
 		return c.Send(watchSubscribeError(err))
 	}
 	b.log.Info("subscribed",
@@ -149,6 +158,23 @@ func watchListMessage(subs []domain.Subscription) (string, *tele.ReplyMarkup) {
 	}
 	text := fmt.Sprintf("📺 Подписки на YouTube (%d):\n\nНажмите на канал для отписки.\n\nДобавить: `/watch\\-youtube <url>`", len(subs))
 	return text, &tele.ReplyMarkup{InlineKeyboard: rows}
+}
+
+// isExpectedSubscribeError reports the user-input and limit errors that are
+// answered with a plain message and do not need an error report.
+func isExpectedSubscribeError(err error) bool {
+	switch {
+	case errors.Is(err, domain.ErrAlreadySubscribed),
+		errors.Is(err, domain.ErrAlreadySubscribedStory),
+		errors.Is(err, domain.ErrAlreadySubscribedPost),
+		errors.Is(err, domain.ErrMaxSubscriptions),
+		errors.Is(err, domain.ErrMaxChannels),
+		errors.Is(err, domain.ErrChannelNotFound),
+		errors.Is(err, domain.ErrUsernameNotFound):
+		return true
+	default:
+		return false
+	}
 }
 
 func watchSubscribeError(err error) string {

@@ -81,7 +81,7 @@ func (s *WatchService) Subscribe(ctx context.Context, userID int64, channelInput
 	}
 	for _, v := range videos {
 		if err := s.store.MarkVideoSeen(ctx, userID, channelID, v.VideoID); err != nil {
-			s.log.Warn("failed to mark video as seen on subscribe", "video", v.VideoID, "error", err)
+			s.log.Error("failed to mark video as seen on subscribe", "video", v.VideoID, "error", err)
 		}
 	}
 	return nil
@@ -117,7 +117,7 @@ func (s *WatchService) Poll(ctx context.Context) {
 
 	deleted, err := s.store.CleanupExpiredSeen(ctx)
 	if err != nil {
-		s.log.Warn("failed to cleanup expired seen_videos", "error", err)
+		s.log.Error("failed to cleanup expired seen_videos", "error", err)
 	} else if deleted > 0 {
 		s.log.Debug("cleaned up expired seen_videos", "count", deleted)
 	}
@@ -159,7 +159,7 @@ func (s *WatchService) pollChannel(ctx context.Context, channelID string) {
 
 			// Notify first, then mark seen — prefer duplicate notifications over missed ones.
 			if err := s.notifier.NotifyNewVideo(ctx, userID, video); err != nil {
-				s.log.Error("failed to notify user", "user", userID, "video", video.VideoID, "error", err)
+				// The notifier logs the delivery failure with its own context.
 				continue
 			}
 			if err := s.store.MarkVideoSeen(ctx, userID, channelID, video.VideoID); err != nil {

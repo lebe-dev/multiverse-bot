@@ -147,7 +147,7 @@ func (s *TransferService) Import(ctx context.Context, userID int64, data *Export
 				result.YoutubeSkipped++
 				continue
 			}
-			s.log.Warn("failed to import youtube subscription", "channel", sub.ChannelID, "error", err)
+			s.log.Error("failed to import youtube subscription", "channel", sub.ChannelID, "error", err)
 			result.YoutubeFailed++
 			continue
 		}
@@ -162,7 +162,7 @@ func (s *TransferService) Import(ctx context.Context, userID int64, data *Export
 				result.StoriesSkipped++
 				continue
 			}
-			s.log.Warn("failed to import story subscription", "username", sub.Username, "error", err)
+			s.log.Error("failed to import story subscription", "username", sub.Username, "error", err)
 			result.StoriesFailed++
 			continue
 		}
@@ -177,7 +177,7 @@ func (s *TransferService) Import(ctx context.Context, userID int64, data *Export
 				result.PostsSkipped++
 				continue
 			}
-			s.log.Warn("failed to import post subscription", "username", sub.Username, "error", err)
+			s.log.Error("failed to import post subscription", "username", sub.Username, "error", err)
 			result.PostsFailed++
 			continue
 		}
@@ -196,7 +196,7 @@ func (s *TransferService) seedYouTubeFeed(ctx context.Context, userID int64, cha
 	}
 	for _, v := range videos {
 		if err := s.subStore.MarkVideoSeen(ctx, userID, channelID, v.VideoID); err != nil {
-			s.log.Warn("failed to mark video as seen on import", "video", v.VideoID, "error", err)
+			s.log.Error("failed to mark video as seen on import", "video", v.VideoID, "error", err)
 		}
 	}
 }
@@ -212,7 +212,7 @@ func (s *TransferService) seedStories(ctx context.Context, userID int64, usernam
 	}
 	for _, st := range stories {
 		if err := s.storyStore.MarkStorySeen(ctx, userID, username, st.StoryID); err != nil {
-			s.log.Warn("failed to mark story as seen on import", "story", st.StoryID, "error", err)
+			s.log.Error("failed to mark story as seen on import", "story", st.StoryID, "error", err)
 		}
 	}
 }
@@ -228,7 +228,7 @@ func (s *TransferService) seedPosts(ctx context.Context, userID int64, username 
 	}
 	for _, p := range posts {
 		if err := s.postStore.MarkPostSeen(ctx, userID, username, p.PostID); err != nil {
-			s.log.Warn("failed to mark post as seen on import", "post", p.PostID, "error", err)
+			s.log.Error("failed to mark post as seen on import", "post", p.PostID, "error", err)
 		}
 	}
 }

@@ -63,12 +63,21 @@ func (b *Bot) handleStorySubscribe(c tele.Context, input string) error {
 	}
 
 	if err != nil {
-		b.log.Warn("story subscribe failed",
-			"user", c.Sender().Username,
-			"user_id", c.Sender().ID,
-			"input", input,
-			"error", err,
-		)
+		if isExpectedSubscribeError(err) {
+			b.log.Warn("story subscribe failed",
+				"user", c.Sender().Username,
+				"user_id", c.Sender().ID,
+				"input", input,
+				"error", err,
+			)
+		} else {
+			b.log.Error("story subscribe failed",
+				"user", c.Sender().Username,
+				"user_id", c.Sender().ID,
+				"input", input,
+				"error", err,
+			)
+		}
 		return c.Send(storySubscribeError(err))
 	}
 	b.log.Info("story subscribed",

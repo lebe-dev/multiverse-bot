@@ -93,7 +93,7 @@ func (s *PostWatchService) Subscribe(ctx context.Context, userID int64, input st
 	}
 	for _, p := range posts {
 		if err := s.store.MarkPostSeen(ctx, userID, username, p.PostID); err != nil {
-			s.log.Warn("failed to mark post as seen on subscribe", "post", p.PostID, "error", err)
+			s.log.Error("failed to mark post as seen on subscribe", "post", p.PostID, "error", err)
 		}
 	}
 	s.log.Debug("seeded existing posts as seen", "username", username, "count", len(posts))
@@ -141,7 +141,7 @@ func (s *PostWatchService) Poll(ctx context.Context) {
 
 	deleted, err := s.store.CleanupExpiredSeenPosts(ctx)
 	if err != nil {
-		s.log.Warn("failed to cleanup expired seen_posts", "error", err)
+		s.log.Error("failed to cleanup expired seen_posts", "error", err)
 	} else if deleted > 0 {
 		s.log.Debug("cleaned up expired seen_posts", "count", deleted)
 	}
@@ -192,7 +192,7 @@ func (s *PostWatchService) pollUsername(ctx context.Context, username string) {
 
 			// Notify first, then mark seen — prefer duplicate notifications over missed ones.
 			if err := s.notifier.NotifyNewPost(ctx, userID, post); err != nil {
-				s.log.Error("failed to notify user about post", "user_id", userID, "post_id", post.PostID, "error", err)
+				// The notifier logs the delivery failure with its own context.
 				continue
 			}
 			s.log.Debug("post notification sent", "user_id", userID, "username", username, "post_id", post.PostID)

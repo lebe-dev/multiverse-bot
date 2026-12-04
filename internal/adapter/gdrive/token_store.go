@@ -2,6 +2,8 @@ package gdrive
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"log/slog"
 	"os"
 	"sync"
@@ -50,11 +52,22 @@ func (s *TokenStore) Delete(userID int64) {
 func (s *TokenStore) load() {
 	data, err := os.ReadFile(s.file)
 	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			s.log.Error("failed to read drive tokens", "file", s.file, "error", err)
+		}
 		return
 	}
+
 	s.mu.Lock()
-	_ = json.Unmarshal(data, &s.data)
+	parseErr := json.Unmarshal(data, &s.data)
+	if parseErr != nil {
+		s.data = make(map[int64]*oauth2.Token)
+	}
 	s.mu.Unlock()
+
+	if parseErr != nil {
+		s.log.Error("failed to parse drive tokens, starting empty", "file", s.file, "error", parseErr)
+	}
 }
 
 func (s *TokenStore) persist() error {

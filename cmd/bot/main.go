@@ -42,9 +42,14 @@ var (
 )
 
 func main() {
+	// Bootstrap logger for failures that happen before the configured logger is
+	// ready. It keeps early startup errors in the same JSON shape as the rest of
+	// the log, where the default logger would print plain text.
+	bootstrap := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+
 	cfg, err := config.Load()
 	if err != nil {
-		slog.Error("failed to load config", "error", err)
+		bootstrap.Error("failed to load config", "error", err)
 		os.Exit(1)
 	}
 
@@ -56,7 +61,7 @@ func main() {
 		Release:     "multiverse-bot@" + Version,
 	})
 	if err != nil {
-		slog.Error("failed to init sentry", "error", err)
+		bootstrap.Error("failed to init sentry", "error", err)
 		os.Exit(1)
 	}
 	defer flushSentry()
@@ -90,6 +95,8 @@ func main() {
 			for _, dir := range stray {
 				if rmErr := os.RemoveAll(dir); rmErr == nil {
 					log.Info("cleaned stray temp dir", "path", dir)
+				} else {
+					log.Warn("failed to remove stray temp dir", "path", dir, "error", rmErr)
 				}
 			}
 		}
@@ -214,7 +221,7 @@ func main() {
 	if cfg.PluginsConfig != "" {
 		registry, err := plugin.LoadRegistry(cfg.PluginsConfig, log)
 		if err != nil {
-			log.Warn("failed to load plugins", "error", err)
+			log.Error("failed to load plugins", "error", err)
 		} else {
 			bot.SetPlugins(registry)
 			log.Info("plugins loaded", "count", len(registry.AllManifests()))
@@ -289,24 +296,24 @@ func main() {
 
 	g, gCtx := errgroup.WithContext(ctx)
 	g.Go(func() error {
-		defer observability.RecoverAndReport()
+		defer observability.RecoverAndReport(log)
 		return watchSvc.Run(gCtx)
 	})
 	if storyWatchSvc != nil {
 		g.Go(func() error {
-			defer observability.RecoverAndReport()
+			defer observability.RecoverAndReport(log)
 			return storyWatchSvc.Run(gCtx)
 		})
 	}
 	if postWatchSvc != nil {
 		g.Go(func() error {
-			defer observability.RecoverAndReport()
+			defer observability.RecoverAndReport(log)
 			return postWatchSvc.Run(gCtx)
 		})
 	}
 
 	go func() {
-		defer observability.RecoverAndReport()
+		defer observability.RecoverAndReport(log)
 		log.Info("bot started")
 		bot.NotifyAdminsStarted(Version)
 		bot.Start()

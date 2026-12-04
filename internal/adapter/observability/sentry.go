@@ -5,6 +5,9 @@
 package observability
 
 import (
+	"fmt"
+	"log/slog"
+	"runtime/debug"
 	"time"
 
 	"github.com/getsentry/sentry-go"
@@ -42,15 +45,23 @@ func InitSentry(opts SentryOptions) (flush func(), err error) {
 	return func() { sentry.Flush(flushTimeout) }, nil
 }
 
-// RecoverAndReport captures a panic to Sentry and re-panics so the process
-// crashes exactly as it would without Sentry. Use as `defer RecoverAndReport()`
-// at the top of goroutines.
-func RecoverAndReport() {
+// RecoverAndReport logs a panic and reports it through the configured logger,
+// then re-panics so the process crashes exactly as it would without the
+// handler. Error-level records reach Sentry through the slog handler, so the
+// panic is both logged and reported. Use as `defer RecoverAndReport(log)` at
+// the top of goroutines.
+func RecoverAndReport(log *slog.Logger) {
 	r := recover()
 	if r == nil {
 		return
 	}
-	sentry.CurrentHub().Recover(r)
+	err := fmt.Errorf("panic: %v", r)
+	if panicErr, ok := r.(error); ok {
+		err = fmt.Errorf("panic: %w", panicErr)
+	}
+	log.Error("goroutine panicked", "error", err, "stack", string(debug.Stack()))
+	// The process exits right after the re-panic, so buffered events have to be
+	// drained here.
 	sentry.Flush(flushTimeout)
 	panic(r)
 }

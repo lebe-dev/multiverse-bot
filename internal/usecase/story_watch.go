@@ -104,7 +104,7 @@ func (s *StoryWatchService) Subscribe(ctx context.Context, userID int64, input s
 	}
 	for _, st := range stories {
 		if err := s.store.MarkStorySeen(ctx, userID, username, st.StoryID); err != nil {
-			s.log.Warn("failed to mark story as seen on subscribe", "story", st.StoryID, "error", err)
+			s.log.Error("failed to mark story as seen on subscribe", "story", st.StoryID, "error", err)
 		}
 	}
 	s.log.Debug("seeded existing stories as seen", "username", username, "count", len(stories))
@@ -152,7 +152,7 @@ func (s *StoryWatchService) Poll(ctx context.Context) {
 
 	deleted, err := s.store.CleanupExpiredSeenStories(ctx)
 	if err != nil {
-		s.log.Warn("failed to cleanup expired seen_stories", "error", err)
+		s.log.Error("failed to cleanup expired seen_stories", "error", err)
 	} else if deleted > 0 {
 		s.log.Debug("cleaned up expired seen_stories", "count", deleted)
 	}
@@ -198,7 +198,7 @@ func (s *StoryWatchService) pollUsername(ctx context.Context, username string) {
 
 			// Notify first, then mark seen — prefer duplicate notifications over missed ones.
 			if err := s.notifier.NotifyNewStory(ctx, userID, story); err != nil {
-				s.log.Error("failed to notify user about story", "user_id", userID, "story_id", story.StoryID, "error", err)
+				// The notifier logs the delivery failure with its own context.
 				continue
 			}
 			s.log.Debug("story notification sent", "user_id", userID, "username", username, "story_id", story.StoryID)

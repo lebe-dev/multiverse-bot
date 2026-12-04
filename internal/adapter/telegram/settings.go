@@ -2,6 +2,8 @@ package telegram
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"log/slog"
 	"os"
 	"sync"
@@ -77,11 +79,22 @@ func (s *SettingsStore) getOrDefault(userID int64) UserSettings {
 func (s *SettingsStore) load() {
 	data, err := os.ReadFile(s.file)
 	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			s.log.Error("failed to read user settings", "file", s.file, "error", err)
+		}
 		return
 	}
+
 	s.mu.Lock()
-	_ = json.Unmarshal(data, &s.data)
+	parseErr := json.Unmarshal(data, &s.data)
+	if parseErr != nil {
+		s.data = make(map[int64]UserSettings)
+	}
 	s.mu.Unlock()
+
+	if parseErr != nil {
+		s.log.Error("failed to parse user settings, starting empty", "file", s.file, "error", parseErr)
+	}
 }
 
 func (s *SettingsStore) save() error {

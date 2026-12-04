@@ -76,6 +76,7 @@ func (b *Bot) executePlugin(c tele.Context, client domain.PluginClient, pluginNa
 	}
 
 	if resp.Error != "" {
+		b.log.Warn("plugin returned error", "plugin", pluginName, "user", c.Sender().Username, "error", resp.Error)
 		return c.Send(resp.Error)
 	}
 
@@ -116,6 +117,7 @@ func (b *Bot) handlePluginCallback(c tele.Context, pluginName, callbackID string
 	}
 
 	if resp.Error != "" {
+		b.log.Warn("plugin callback returned error", "plugin", pluginName, "user", c.Sender().Username, "error", resp.Error)
 		return c.Send(resp.Error)
 	}
 

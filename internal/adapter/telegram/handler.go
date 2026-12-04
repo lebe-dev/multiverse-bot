@@ -879,7 +879,11 @@ func (b *Bot) callbackDriveConnect(c tele.Context) error {
 		int(time.Until(info.Expiry).Minutes()),
 	)
 	if err := c.Edit(authText, &tele.SendOptions{ParseMode: tele.ModeHTML}); err != nil {
-		_ = c.Send(authText, &tele.SendOptions{ParseMode: tele.ModeHTML})
+		b.log.Warn("failed to edit drive auth message", "user_id", c.Sender().ID, "error", err)
+		if sendErr := c.Send(authText, &tele.SendOptions{ParseMode: tele.ModeHTML}); sendErr != nil {
+			b.log.Error("failed to send drive auth message", "user_id", c.Sender().ID, "error", sendErr)
+			return sendErr
+		}
 	}
 
 	userID := c.Sender().ID
@@ -893,11 +897,15 @@ func (b *Bot) callbackDriveConnect(c tele.Context) error {
 			b.log.Warn("drive auth failed", "user_id", userID, "error", err)
 			kb := &tele.ReplyMarkup{}
 			kb.Inline(kb.Row(kb.Data("🔄 Попробовать снова", "drive_connect")))
-			_, _ = b.bot.Edit(msg, "⏱ Время вышло или доступ отклонён.", kb)
+			if _, sendErr := b.bot.Edit(msg, "⏱ Время вышло или доступ отклонён.", kb); sendErr != nil {
+				b.log.Warn("failed to send drive auth failure message", "user_id", userID, "error", sendErr)
+			}
 			return
 		}
 		b.log.Info("drive connected", "user_id", userID)
-		_, _ = b.bot.Edit(msg, "✅ Google Drive подключён!\n\nТеперь /save будет сохранять видео в ваш личный Drive.", driveDisconnectKeyboard())
+		if _, err := b.bot.Edit(msg, "✅ Google Drive подключён!\n\nТеперь /save будет сохранять видео в ваш личный Drive.", driveDisconnectKeyboard()); err != nil {
+			b.log.Warn("failed to send drive connected message", "user_id", userID, "error", err)
+		}
 	})
 
 	return nil
@@ -1279,12 +1287,14 @@ func (b *Bot) saveCookiesFromFile(c tele.Context, doc *tele.Document, pending pe
 	}
 	reader, err := b.bot.File(&doc.File)
 	if err != nil {
+		b.log.Error("failed to fetch cookie file from telegram", "user_id", c.Sender().ID, "error", err)
 		return c.Send("Не удалось получить файл из Telegram.")
 	}
 	defer func() { _ = reader.Close() }()
 
 	data, err := io.ReadAll(io.LimitReader(reader, maxCookiesSize))
 	if err != nil {
+		b.log.Error("failed to read cookie file", "user_id", c.Sender().ID, "error", err)
 		return c.Send("Не удалось прочитать файл.")
 	}
 
@@ -1367,12 +1377,16 @@ func extractURL(text string) string {
 
 func (b *Bot) deleteMsg(msg *tele.Message) {
 	if msg != nil {
-		_ = b.bot.Delete(msg)
+		if err := b.bot.Delete(msg); err != nil {
+			b.log.Debug("failed to delete status message", "message_id", msg.ID, "error", err)
+		}
 	}
 }
 
 func (b *Bot) editMsg(msg *tele.Message, text string) {
 	if msg != nil {
-		_, _ = b.bot.Edit(msg, text)
+		if _, err := b.bot.Edit(msg, text); err != nil {
+			b.log.Debug("failed to edit status message", "message_id", msg.ID, "error", err)
+		}
 	}
 }
