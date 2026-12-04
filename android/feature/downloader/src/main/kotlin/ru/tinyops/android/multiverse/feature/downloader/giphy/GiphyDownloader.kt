@@ -12,7 +12,6 @@ import ru.tinyops.android.multiverse.core.domain.MediaResult
 import ru.tinyops.android.multiverse.core.domain.MediaType
 import ru.tinyops.android.multiverse.core.domain.Platform
 import java.io.File
-import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.URI
@@ -112,7 +111,7 @@ class GiphyDownloader(
                     file.outputStream().use { output ->
                         response.body.byteStream().copyToLimited(output, MAX_SIZE)
                     }
-                } catch (error: IOException) {
+                } catch (error: Throwable) {
                     file.delete()
                     throw error
                 }
@@ -164,7 +163,7 @@ class GiphyDownloader(
                 Rendition("giphy.gif", ".gif"),
             )
 
-        private fun defaultClient(): OkHttpClient =
+        internal fun defaultClient(): OkHttpClient =
             OkHttpClient.Builder()
                 .followRedirects(false)
                 .connectTimeout(30, TimeUnit.SECONDS)

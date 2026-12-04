@@ -3,11 +3,10 @@
 package ru.tinyops.android.multiverse.core.usecase.watch
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import ru.tinyops.android.multiverse.core.domain.FeedVideo
 import ru.tinyops.android.multiverse.core.domain.SubscriptionStore
 import ru.tinyops.android.multiverse.core.domain.YoutubeSubscription
@@ -34,9 +33,11 @@ class WatchService(
 
     suspend fun subscribe(input: String) {
         val channel = resolver.resolve(input)
-        if (store.subscriptions().size >= limits.maxSubscriptions) throw WatchError.MaxSubscriptions()
         val existing = store.channelIds()
-        if (channel.channelId !in existing && existing.size >= limits.maxChannels) throw WatchError.MaxChannels()
+        if (channel.channelId !in existing) {
+            if (store.subscriptions().size >= limits.maxSubscriptions) throw WatchError.MaxSubscriptions()
+            if (existing.size >= limits.maxChannels) throw WatchError.MaxChannels()
+        }
 
         store.addSubscription(channel.channelId, channel.channelName)
         seed(channel.channelId)
@@ -129,9 +130,7 @@ class WatchService(
 
     private suspend fun fetch(channelId: String): List<FeedVideo>? =
         try {
-            withTimeout(FETCH_TIMEOUT_MS) { fetcher.fetchFeed(channelId) }
-        } catch (timeout: TimeoutCancellationException) {
-            null
+            withTimeoutOrNull(FETCH_TIMEOUT_MS) { fetcher.fetchFeed(channelId) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (ignored: Exception) {

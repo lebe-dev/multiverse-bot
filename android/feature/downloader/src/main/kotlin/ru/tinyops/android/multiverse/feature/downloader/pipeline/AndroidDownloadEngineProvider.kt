@@ -2,6 +2,7 @@ package ru.tinyops.android.multiverse.feature.downloader.pipeline
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import okhttp3.OkHttpClient
 import ru.tinyops.android.multiverse.core.domain.AppSettings
 import ru.tinyops.android.multiverse.core.domain.CookieMaterializer
 import ru.tinyops.android.multiverse.core.domain.Downloader
@@ -20,9 +21,11 @@ import ru.tinyops.android.multiverse.feature.downloader.giphy.GiphyDownloader
 import ru.tinyops.android.multiverse.feature.downloader.lovethreads.LoveThreadsDownloader
 import ru.tinyops.android.multiverse.feature.downloader.reddit.RedditDownloader
 import ru.tinyops.android.multiverse.feature.downloader.savevids.SaveVidsDownloader
+import ru.tinyops.android.multiverse.feature.downloader.savevids.defaultSaveVidsClient
 import ru.tinyops.android.multiverse.feature.downloader.threads.ThreadsDirectDownloader
 import ru.tinyops.android.multiverse.feature.downloader.threadsandroid.ThreadsAndroidDownloader
 import ru.tinyops.android.multiverse.feature.downloader.threadsurl.ThreadsUrl
+import ru.tinyops.android.multiverse.feature.downloader.threadsurl.ThreadsUrlCanonicalizer
 import ru.tinyops.android.multiverse.feature.downloader.ytdlp.YoutubeDlInitializer
 import ru.tinyops.android.multiverse.feature.downloader.ytdlp.YoutubeDlProcessRunner
 import ru.tinyops.android.multiverse.feature.downloader.ytdlp.YtDlpDownloader
@@ -50,6 +53,11 @@ class AndroidDownloadEngineProvider
         }
 
         private val apiEngine: HttpEngine by lazy { HttpEngines.okHttp() }
+        private val giphyClient: OkHttpClient by lazy { GiphyDownloader.defaultClient() }
+        private val redditApiClient: OkHttpClient by lazy { RedditDownloader.defaultApiClient() }
+        private val redditCdnClient: OkHttpClient by lazy { RedditDownloader.defaultCdnClient() }
+        private val saveVidsClient: OkHttpClient by lazy { defaultSaveVidsClient() }
+        private val threadsCanonicalizer: ThreadsUrlCanonicalizer by lazy { ThreadsUrlCanonicalizer() }
 
         override fun detector(settings: AppSettings): PlatformDetector = RegexPlatformDetector(platformGate(settings))
 
@@ -93,26 +101,44 @@ class AndroidDownloadEngineProvider
             ytDlp: JobYtDlpDownloader,
         ): Downloader =
             when (kind) {
-                DownloadBackendKind.LOVETHREADS -> LoveThreadsDownloader(threadsEngine, directory(scratch, "threads"))
+                DownloadBackendKind.LOVETHREADS ->
+                    LoveThreadsDownloader(
+                        engine = threadsEngine,
+                        workDir = directory(scratch, "threads"),
+                        canonicalizer = threadsCanonicalizer,
+                    )
                 DownloadBackendKind.THREADS_ANDROID ->
                     ThreadsAndroidDownloader(
                         cookieMaterializer = cookieMaterializer,
                         engine = apiEngine,
                         workDir = directory(scratch, "threads-android"),
+                        canonicalizer = threadsCanonicalizer,
                     )
                 DownloadBackendKind.THREADS_DIRECT ->
-                    ThreadsDirectDownloader(threadsEngine, directory(scratch, "threads-direct"))
+                    ThreadsDirectDownloader(
+                        engine = threadsEngine,
+                        workDir = directory(scratch, "threads-direct"),
+                        canonicalizer = threadsCanonicalizer,
+                    )
                 DownloadBackendKind.GIPHY ->
-                    GiphyDownloader(tempDirectoryFactory = { directory(scratch, "giphy") })
+                    GiphyDownloader(
+                        client = giphyClient,
+                        tempDirectoryFactory = { directory(scratch, "giphy") },
+                    )
                 DownloadBackendKind.REDDIT ->
                     RedditDownloader(
                         cookieMaterializer = cookieMaterializer,
                         mediaProcessor = mediaProcessor,
                         userAgent = settings.browserUserAgent,
+                        apiClient = redditApiClient,
+                        cdnClient = redditCdnClient,
                         tempDirectoryFactory = { directory(scratch, "reddit") },
                     )
                 DownloadBackendKind.SAVEVIDS ->
-                    SaveVidsDownloader(tempDirectoryFactory = { directory(scratch, "savevids") })
+                    SaveVidsDownloader(
+                        client = saveVidsClient,
+                        tempDirectoryFactory = { directory(scratch, "savevids") },
+                    )
                 DownloadBackendKind.YTDLP -> ytDlp
             }
 

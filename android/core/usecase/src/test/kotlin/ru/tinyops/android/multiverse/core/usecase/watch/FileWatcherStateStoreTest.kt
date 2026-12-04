@@ -74,6 +74,34 @@ class FileWatcherStateStoreTest {
             assertTrue(store.lastChecked.value.isEmpty())
         }
 
+    @Test
+    fun `partially malformed entries do not wipe valid state and null fields stay empty`() =
+        runTest {
+            val file = File(directory, "state.json")
+            file.writeText(
+                """
+                {
+                  "events": [
+                    "not-an-object",
+                    {"id": "yt:1", "kind": "YOUTUBE", "title": null, "subtitle": null, "url": null, "detectedAt": ${now.toEpochMilli()}}
+                  ],
+                  "lastChecked": {
+                    "YOUTUBE": ${now.toEpochMilli()},
+                    "INSTAGRAM_POSTS": "bad"
+                  }
+                }
+                """.trimIndent(),
+            )
+            val store = FileWatcherStateStore(file)
+
+            val loaded = store.events.value.single()
+            assertEquals("yt:1", loaded.id)
+            assertEquals("", loaded.title)
+            assertEquals("", loaded.subtitle)
+            assertEquals("", loaded.url)
+            assertEquals(mapOf(WatcherKind.YOUTUBE to now), store.lastChecked.value)
+        }
+
     private fun event(
         id: String,
         title: String = "Title",

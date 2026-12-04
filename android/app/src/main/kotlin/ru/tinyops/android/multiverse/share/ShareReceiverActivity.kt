@@ -105,11 +105,12 @@ class ShareReceiverActivity : ComponentActivity() {
     @Inject lateinit var errorReporter: ErrorReporter
 
     private val shareScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var sharedText by mutableStateOf("")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val sharedText = intent?.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+        sharedText = intent?.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
         setContent {
             MultiverseTheme {
                 ShareSheetHost(
@@ -127,6 +128,12 @@ class ShareReceiverActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        sharedText = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
     }
 
     override fun onDestroy() {
@@ -250,6 +257,8 @@ private fun ShareSheetHost(
             try {
                 ShareTargets.reportUsage(context)
                 openChooser(context, sharer, outcome.items, settings.current().includeCaptionOnShare)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 errorReporter.reportError("ShareReceiver", "failed to share the downloaded file", error)
                 phase = SharePhase.Ready
@@ -257,15 +266,7 @@ private fun ShareSheetHost(
                 return@launch
             }
             if (removeAfterShare) {
-                try {
-                    outcome.items.forEach { library.delete(it.id) }
-                    jobs.delete(outcome.jobId)
-                    ShareCleanupWork.schedule(context, outcome.items.map { it.id })
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    errorReporter.reportWarning("ShareReceiver", "failed to clean up shared media", error)
-                }
+                cleanupSharedMedia(context, library, jobs, errorReporter, outcome.items.map { it.id }, outcome.jobId)
             }
             onClose()
         }
@@ -276,16 +277,18 @@ private fun ShareSheetHost(
         phase = SharePhase.LoadingFormats
         scope.launch {
             phase =
-                runCatching { service.analyzeFormats(target) }
-                    .map {
-                        SharePhase.Formats(
-                            it.entries.filter {
-                                    entry ->
-                                entry.height > 0
-                            }.sortedByDescending { it.height },
-                        )
-                    }
-                    .getOrElse { SharePhase.FormatsFailed }
+                try {
+                    val summary = service.analyzeFormats(target)
+                    SharePhase.Formats(
+                        summary.entries
+                            .filter { entry -> entry.height > 0 }
+                            .sortedByDescending { it.height },
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    SharePhase.FormatsFailed
+                }
         }
     }
 
@@ -560,5 +563,24 @@ private fun PlatformPill(platform: Platform) {
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
         )
+    }
+}
+
+private suspend fun cleanupSharedMedia(
+    context: Context,
+    library: MediaLibraryStore,
+    jobs: DownloadJobStore,
+    errorReporter: ErrorReporter,
+    itemIds: List<String>,
+    jobId: String,
+) {
+    try {
+        itemIds.forEach { library.delete(it) }
+        jobs.delete(jobId)
+        ShareCleanupWork.schedule(context, itemIds)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        errorReporter.reportWarning("ShareReceiver", "failed to clean up shared media", error)
     }
 }

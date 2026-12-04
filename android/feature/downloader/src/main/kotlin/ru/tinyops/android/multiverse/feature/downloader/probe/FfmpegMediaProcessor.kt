@@ -59,19 +59,43 @@ class ProcessBuilderFfmpegExecutor : FfmpegProcessExecutor {
             try {
                 while (process.isAlive) {
                     if (!currentCoroutineContext().isActive) {
-                        process.destroy()
+                        terminateProcess(process)
                         throw CancellationException("ffmpeg process cancelled")
                     }
                     process.waitFor(POLL_INTERVAL_MILLIS, TimeUnit.MILLISECONDS)
                 }
-                FfmpegResult(exitCode = process.exitValue(), output = logFile.readText())
+                FfmpegResult(exitCode = process.exitValue(), output = readLogCapped(logFile))
             } finally {
-                process.destroy()
+                terminateProcess(process)
             }
         }
 
+    private fun terminateProcess(process: Process) {
+        if (!process.isAlive) return
+        process.destroy()
+        if (!process.waitFor(TERMINATE_GRACE_MILLIS, TimeUnit.MILLISECONDS)) {
+            process.destroyForcibly()
+        }
+    }
+
+    private fun readLogCapped(logFile: File): String {
+        if (!logFile.isFile) return ""
+        return logFile.inputStream().use { input ->
+            val bytes = ByteArray(MAX_LOG_BYTES)
+            var total = 0
+            while (total < bytes.size) {
+                val read = input.read(bytes, total, bytes.size - total)
+                if (read == -1) break
+                total += read
+            }
+            String(bytes, 0, total, Charsets.UTF_8)
+        }
+    }
+
     private companion object {
         const val POLL_INTERVAL_MILLIS = 200L
+        const val TERMINATE_GRACE_MILLIS = 1_000L
+        const val MAX_LOG_BYTES = 256 * 1024
     }
 }
 

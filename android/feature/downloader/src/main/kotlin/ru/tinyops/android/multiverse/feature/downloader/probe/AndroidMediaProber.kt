@@ -76,13 +76,23 @@ class AndroidMediaProber : MediaProber {
                     } else {
                         frame
                     }
-                val written =
-                    runCatching {
-                        FileOutputStream(target).use {
-                            scaled.compress(Bitmap.CompressFormat.JPEG, THUMBNAIL_QUALITY, it)
-                        }
-                    }.getOrDefault(false)
-                if (written) target else null
+                try {
+                    val written =
+                        runCatching {
+                            FileOutputStream(target).use {
+                                scaled.compress(Bitmap.CompressFormat.JPEG, THUMBNAIL_QUALITY, it)
+                            }
+                        }.getOrDefault(false)
+                    if (written) {
+                        target
+                    } else {
+                        target.delete()
+                        null
+                    }
+                } finally {
+                    if (scaled !== frame) scaled.recycle()
+                    frame.recycle()
+                }
             } finally {
                 runCatching { retriever.release() }
             }

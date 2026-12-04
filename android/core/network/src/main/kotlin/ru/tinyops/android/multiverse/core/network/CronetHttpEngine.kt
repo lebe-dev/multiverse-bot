@@ -110,95 +110,133 @@ class CronetHttpEngine(
         target: File,
     ): Long =
         withContext(Dispatchers.IO) {
+            val streamLock = Any()
             var output: OutputStream? = null
-            try {
-                val info =
-                    suspendCancellableCoroutine<UrlResponseInfo> { continuation ->
-                        val buffer = ByteBuffer.allocateDirect(BUFFER_SIZE)
-                        val callback =
-                            object : UrlRequest.Callback() {
-                                override fun onRedirectReceived(
-                                    request: UrlRequest,
-                                    info: UrlResponseInfo,
-                                    newLocationUrl: String,
-                                ) {
-                                    request.followRedirect()
-                                }
+            var aborted = false
 
-                                override fun onResponseStarted(
-                                    request: UrlRequest,
-                                    info: UrlResponseInfo,
-                                ) {
-                                    if (info.httpStatusCode !in 200..299) {
-                                        if (continuation.isActive) {
-                                            continuation.resumeWithException(
-                                                IOException(
-                                                    "unexpected status ${info.httpStatusCode} for ${info.url}",
-                                                ),
-                                            )
-                                        }
+            fun closeAndAbort() {
+                synchronized(streamLock) {
+                    aborted = true
+                    output?.closeQuietly()
+                    output = null
+                }
+            }
+            try {
+                suspendCancellableCoroutine<UrlResponseInfo> { continuation ->
+                    val buffer = ByteBuffer.allocateDirect(BUFFER_SIZE)
+                    val callback =
+                        object : UrlRequest.Callback() {
+                            override fun onRedirectReceived(
+                                request: UrlRequest,
+                                info: UrlResponseInfo,
+                                newLocationUrl: String,
+                            ) {
+                                request.followRedirect()
+                            }
+
+                            override fun onResponseStarted(
+                                request: UrlRequest,
+                                info: UrlResponseInfo,
+                            ) {
+                                if (info.httpStatusCode !in 200..299) {
+                                    if (continuation.isActive) {
+                                        continuation.resumeWithException(
+                                            IOException(
+                                                "unexpected status ${info.httpStatusCode} for ${info.url}",
+                                            ),
+                                        )
+                                    }
+                                    request.cancel()
+                                    return
+                                }
+                                synchronized(streamLock) {
+                                    if (aborted) {
                                         request.cancel()
                                         return
                                     }
                                     target.parentFile?.mkdirs()
                                     output = target.outputStream()
-                                    request.read(buffer)
                                 }
+                                request.read(buffer)
+                            }
 
-                                override fun onReadCompleted(
-                                    request: UrlRequest,
-                                    info: UrlResponseInfo,
-                                    byteBuffer: ByteBuffer,
-                                ) {
-                                    byteBuffer.flip()
-                                    val chunk = ByteArray(byteBuffer.remaining())
-                                    byteBuffer.get(chunk)
-                                    byteBuffer.clear()
-                                    output?.write(chunk)
+                            override fun onReadCompleted(
+                                request: UrlRequest,
+                                info: UrlResponseInfo,
+                                byteBuffer: ByteBuffer,
+                            ) {
+                                byteBuffer.flip()
+                                val chunk = ByteArray(byteBuffer.remaining())
+                                byteBuffer.get(chunk)
+                                byteBuffer.clear()
+                                val shouldContinue =
+                                    synchronized(streamLock) {
+                                        if (aborted) {
+                                            false
+                                        } else {
+                                            output?.write(chunk)
+                                            true
+                                        }
+                                    }
+                                if (shouldContinue) {
                                     request.read(byteBuffer)
-                                }
-
-                                override fun onSucceeded(
-                                    request: UrlRequest,
-                                    info: UrlResponseInfo,
-                                ) {
-                                    if (continuation.isActive) {
-                                        continuation.resume(info)
-                                    }
-                                }
-
-                                override fun onFailed(
-                                    request: UrlRequest,
-                                    info: UrlResponseInfo?,
-                                    error: CronetException,
-                                ) {
-                                    if (continuation.isActive) {
-                                        continuation.resumeWithException(
-                                            IOException("cronet: ${error.message}", error),
-                                        )
-                                    }
-                                }
-
-                                override fun onCanceled(
-                                    request: UrlRequest,
-                                    info: UrlResponseInfo?,
-                                ) {
-                                    continuation.cancel()
+                                } else {
+                                    request.cancel()
                                 }
                             }
-                        val urlRequest = buildRequest(request, callback)
-                        continuation.invokeOnCancellation { urlRequest.cancel() }
-                        urlRequest.start()
+
+                            override fun onSucceeded(
+                                request: UrlRequest,
+                                info: UrlResponseInfo,
+                            ) {
+                                synchronized(streamLock) {
+                                    output?.flush()
+                                    output?.closeQuietly()
+                                    output = null
+                                }
+                                if (continuation.isActive) {
+                                    continuation.resume(info)
+                                }
+                            }
+
+                            override fun onFailed(
+                                request: UrlRequest,
+                                info: UrlResponseInfo?,
+                                error: CronetException,
+                            ) {
+                                closeAndAbort()
+                                if (continuation.isActive) {
+                                    continuation.resumeWithException(
+                                        IOException("cronet: ${error.message}", error),
+                                    )
+                                }
+                            }
+
+                            override fun onCanceled(
+                                request: UrlRequest,
+                                info: UrlResponseInfo?,
+                            ) {
+                                closeAndAbort()
+                                continuation.cancel()
+                            }
+                        }
+                    val urlRequest = buildRequest(request, callback)
+                    continuation.invokeOnCancellation {
+                        closeAndAbort()
+                        urlRequest.cancel()
                     }
-                info.httpStatusCode
-                output?.flush()
+                    urlRequest.start()
+                }
                 target.length()
             } catch (error: Throwable) {
-                output?.closeQuietly()
+                closeAndAbort()
                 target.delete()
                 throw error
             } finally {
-                output?.closeQuietly()
+                synchronized(streamLock) {
+                    output?.closeQuietly()
+                    output = null
+                }
             }
         }
 
@@ -208,8 +246,17 @@ class CronetHttpEngine(
     ): UrlRequest {
         val builder = engine.newUrlRequestBuilder(request.url, callback, executor)
         builder.setHttpMethod(request.method)
-        request.headers.forEach { (name, value) -> builder.addHeader(name, value) }
+        var hasContentType = false
+        request.headers.forEach { (name, value) ->
+            builder.addHeader(name, value)
+            if (name.equals("Content-Type", ignoreCase = true)) {
+                hasContentType = true
+            }
+        }
         request.body?.let { body ->
+            if (!hasContentType) {
+                builder.addHeader("Content-Type", body.contentType)
+            }
             builder.setUploadDataProvider(UploadDataProviders.create(body.toByteArray()), executor)
         }
         return builder.build()

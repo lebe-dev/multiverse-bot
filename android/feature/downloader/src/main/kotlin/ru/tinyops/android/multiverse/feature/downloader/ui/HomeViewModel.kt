@@ -9,6 +9,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -52,6 +53,7 @@ class HomeViewModel
         private val clipboardUrl = MutableStateFlow<String?>(null)
         private val message = MutableStateFlow<String?>(null)
         private val sheet = MutableStateFlow<FormatSheetState?>(null)
+        private var formatJob: Job? = null
 
         private data class LinkDetection(
             val input: String = "",
@@ -60,8 +62,10 @@ class HomeViewModel
         )
 
         private val detectionFlow =
-            url
-                .debounce(DETECT_DEBOUNCE_MS)
+            combine(
+                url.debounce(DETECT_DEBOUNCE_MS),
+                settings.settings,
+            ) { value, _ -> value }
                 .mapLatest { value ->
                     val target = UrlInput.normalize(value)
                     if (target.isBlank() || !UrlInput.looksLikeUrl(target)) {
@@ -148,42 +152,50 @@ class HomeViewModel
         }
 
         fun downloadAudio() {
-            enqueue(url = url.value, mode = DownloadMode.AUDIO, quality = null)
+            val target = UrlInput.normalize(sheet.value?.url ?: url.value)
+            formatJob?.cancel()
+            sheet.value = null
+            enqueue(url = target, mode = DownloadMode.AUDIO, quality = null)
         }
 
         fun inspectFormats() {
             val target = UrlInput.normalize(url.value)
             if (target.isBlank()) return
+            formatJob?.cancel()
             sheet.value = FormatSheetState(url = target, platform = uiState.value.platform, loading = true)
-            viewModelScope.launch {
-                try {
-                    val summary = service.analyzeFormats(target)
-                    sheet.value =
-                        FormatSheetState(
-                            url = target,
-                            platform = uiState.value.platform,
-                            title = summary.title,
-                            durationSeconds = summary.durationSeconds,
-                            entries = summary.resolutions,
-                        )
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    // DownloadService.analyzeFormats already reports reportable errors to Sentry.
-                    errorReporter.reportWarning(TAG, "format analysis failed for $target", error)
-                    sheet.value =
-                        FormatSheetState(
-                            url = target,
-                            platform = uiState.value.platform,
-                            error = context.getString(R.string.home_formats_failed),
-                        )
+            formatJob =
+                viewModelScope.launch {
+                    try {
+                        val summary = service.analyzeFormats(target)
+                        if (sheet.value?.url != target) return@launch
+                        sheet.value =
+                            FormatSheetState(
+                                url = target,
+                                platform = uiState.value.platform,
+                                title = summary.title,
+                                durationSeconds = summary.durationSeconds,
+                                entries = summary.resolutions,
+                            )
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        // DownloadService.analyzeFormats already reports reportable errors to Sentry.
+                        errorReporter.reportWarning(TAG, "format analysis failed for $target", error)
+                        if (sheet.value?.url != target) return@launch
+                        sheet.value =
+                            FormatSheetState(
+                                url = target,
+                                platform = uiState.value.platform,
+                                error = context.getString(R.string.home_formats_failed),
+                            )
+                    }
                 }
-            }
         }
 
         fun downloadFormat(height: Int) {
             val quality = qualityForHeight(height)
             val target = UrlInput.normalize(sheet.value?.url ?: url.value)
+            formatJob?.cancel()
             sheet.value = null
             enqueue(url = target, mode = DownloadMode.VIDEO, quality = quality)
         }
@@ -249,6 +261,7 @@ class HomeViewModel
         }
 
         fun dismissSheet() {
+            formatJob?.cancel()
             sheet.value = null
         }
 

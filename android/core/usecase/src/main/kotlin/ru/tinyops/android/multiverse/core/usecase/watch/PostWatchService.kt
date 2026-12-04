@@ -3,12 +3,11 @@
 package ru.tinyops.android.multiverse.core.usecase.watch
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import ru.tinyops.android.multiverse.core.domain.PostFetcher
 import ru.tinyops.android.multiverse.core.domain.PostItem
 import ru.tinyops.android.multiverse.core.domain.PostSubscription
@@ -37,9 +36,11 @@ class PostWatchService(
 
     suspend fun subscribe(input: String) {
         val username = resolver.resolve(input)
-        if (store.subscriptions().size >= limits.maxSubscriptions) throw WatchError.MaxSubscriptions()
         val existing = store.usernames()
-        if (username !in existing && existing.size >= limits.maxChannels) throw WatchError.MaxChannels()
+        if (username !in existing) {
+            if (store.subscriptions().size >= limits.maxSubscriptions) throw WatchError.MaxSubscriptions()
+            if (existing.size >= limits.maxChannels) throw WatchError.MaxChannels()
+        }
 
         store.addSubscription(username)
         seed(username)
@@ -134,9 +135,7 @@ class PostWatchService(
 
     private suspend fun fetch(username: String): List<PostItem>? =
         try {
-            withTimeout(FETCH_TIMEOUT_MS) { fetcher.fetchPosts(username) }
-        } catch (timeout: TimeoutCancellationException) {
-            null
+            withTimeoutOrNull(FETCH_TIMEOUT_MS) { fetcher.fetchPosts(username) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (ignored: Exception) {

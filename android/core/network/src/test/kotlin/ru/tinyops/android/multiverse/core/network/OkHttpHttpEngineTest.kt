@@ -143,4 +143,50 @@ class OkHttpHttpEngineTest {
 
         assertTrue(engine is OkHttpHttpEngine)
     }
+
+    @Test
+    fun `post text and bytes bodies preserve content type and payload`() =
+        runTest {
+            server.enqueue(MockResponse.Builder().code(200).body("ok").build())
+            engine.execute(
+                HttpRequest(
+                    url = server.url("/json").toString(),
+                    method = "POST",
+                    body = HttpRequestBody.Text("""{"ok":true}""", "application/json"),
+                ),
+            )
+            val textReq = server.takeRequest()
+            assertEquals("""{"ok":true}""", textReq.body?.utf8().orEmpty())
+            assertTrue(textReq.headers["Content-Type"].orEmpty().startsWith("application/json"))
+
+            server.enqueue(MockResponse.Builder().code(200).body("ok").build())
+            engine.execute(
+                HttpRequest(
+                    url = server.url("/bin").toString(),
+                    method = "POST",
+                    body = HttpRequestBody.Bytes(byteArrayOf(1, 2, 3), "application/octet-stream"),
+                ),
+            )
+            val bytesReq = server.takeRequest()
+            assertEquals(3, bytesReq.body?.size)
+            assertTrue(bytesReq.headers["Content-Type"].orEmpty().startsWith("application/octet-stream"))
+        }
+
+    @Test
+    fun `redirect returns final url`() =
+        runTest {
+            val destination = server.url("/final").toString()
+            server.enqueue(
+                MockResponse.Builder()
+                    .code(302)
+                    .addHeader("Location", destination)
+                    .build(),
+            )
+            server.enqueue(MockResponse.Builder().code(200).body("done").build())
+
+            val response = engine.execute(HttpRequest(server.url("/start").toString()))
+
+            assertEquals(200, response.statusCode)
+            assertEquals(destination, response.finalUrl)
+        }
 }

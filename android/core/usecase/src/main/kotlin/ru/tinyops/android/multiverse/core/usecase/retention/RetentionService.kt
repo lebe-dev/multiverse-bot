@@ -123,17 +123,16 @@ class RetentionService(
     }
 
     /** Removes database rows whose backing file disappeared outside the app. */
-    suspend fun reconcileMissingFiles(): Int {
-        val items = withContext(ioDispatcher) { library.all() }
-        val missing = items.filterNot { files.exists(it.filePath) }
-        missing.forEach { media ->
-            withContext(ioDispatcher) {
+    suspend fun reconcileMissingFiles(): Int =
+        withContext(ioDispatcher) {
+            val missing = library.all().filterNot { files.exists(it.filePath) }
+            missing.forEach { media ->
+                files.deleteFiles(listOfNotNull(media.thumbPath))
                 files.deleteItemDirectory(media.id)
                 library.delete(media.id)
             }
+            missing.size
         }
-        return missing.size
-    }
 
     /** Startup sweep: stale scratch directories and rows without files. */
     suspend fun startupSweep(now: Instant = clock.instant()): StartupSweepReport =

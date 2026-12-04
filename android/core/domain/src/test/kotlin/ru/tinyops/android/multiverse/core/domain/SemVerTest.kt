@@ -33,6 +33,11 @@ class SemVerTest {
         assertNull(SemVer.parseOrNull("0.17"))
         assertNull(SemVer.parseOrNull(""))
         assertNull(SemVer.parseOrNull("a.b.c"))
+        assertNull(SemVer.parseOrNull("-1.0.0"))
+        assertNull(SemVer.parseOrNull("vV1.2.3"))
+        assertNull(SemVer.parseOrNull("1.2.3-"))
+        assertNull(SemVer.parseOrNull("1.2.3-..."))
+        assertNull(SemVer.parseOrNull("1.2.3-beta..1"))
         assertFailsWith<IllegalArgumentException> { SemVer.parse("1.2") }
     }
 
@@ -44,11 +49,13 @@ class SemVerTest {
 
     @Test
     fun `version code orders prerelease stages below stable`() {
+        val dev = SemVer.parse("0.17.0-dev.1").versionCode
         val alpha = SemVer.parse("0.17.0-alpha.1").versionCode
         val beta = SemVer.parse("0.17.0-beta.1").versionCode
         val rc = SemVer.parse("0.17.0-rc.1").versionCode
         val stable = SemVer.parse("0.17.0").versionCode
 
+        assertTrue(dev < alpha)
         assertTrue(alpha < beta)
         assertTrue(beta < rc)
         assertTrue(rc < stable)
@@ -63,7 +70,7 @@ class SemVerTest {
     @Test
     fun `version code increases with core version`() {
         assertTrue(SemVer.parse("0.16.0").versionCode < SemVer.parse("0.17.0-beta.1").versionCode)
-        assertTrue(SemVer.parse("0.17.0").versionCode < SemVer.parse("0.17.0").versionCode + 1)
+        assertTrue(SemVer.parse("0.17.0").versionCode < SemVer.parse("0.17.1").versionCode)
         assertTrue(SemVer.parse("0.17.9").versionCode < SemVer.parse("0.18.0").versionCode)
         assertTrue(SemVer.parse("0.99.99").versionCode < SemVer.parse("1.0.0").versionCode)
     }

@@ -8,7 +8,6 @@ import ru.tinyops.android.multiverse.core.domain.CookieMaterializer
 import ru.tinyops.android.multiverse.core.domain.DownloadError
 import ru.tinyops.android.multiverse.core.domain.Platform
 import java.io.File
-import java.io.IOException
 import java.io.InputStream
 import java.net.URI
 
@@ -92,7 +91,7 @@ internal class RedditClient(
                         ?: throw DownloadError.DownloadFailed("reddit: invalid redirect location")
             }
         }
-        RedditUrl.postId(runCatching { URI(current) }.getOrNull() ?: return current)?.let { return it }
+        runCatching { URI(current) }.getOrNull()?.let { RedditUrl.postId(it) }?.let { return it }
         throw DownloadError.DownloadFailed("reddit: exceeded redirect limit")
     }
 
@@ -139,7 +138,7 @@ internal class RedditClient(
                     filePath.outputStream().use { output ->
                         response.body.byteStream().copyToLimited(output, MAX_MEDIA_SIZE)
                     }
-                } catch (error: IOException) {
+                } catch (error: Throwable) {
                     filePath.delete()
                     throw error
                 }
@@ -216,16 +215,18 @@ internal class RedditClient(
     }
 
     private fun InputStream.readLimited(limit: Int): ByteArray {
-        val buffer = ByteArray(limit)
-        var read = 0
-        while (read < limit) {
-            val count = read(buffer, read, limit - read)
+        val output = java.io.ByteArrayOutputStream()
+        val chunk = ByteArray(DEFAULT_BUFFER_SIZE)
+        var remaining = limit
+        while (remaining > 0) {
+            val count = read(chunk, 0, minOf(chunk.size, remaining))
             if (count < 0) {
                 break
             }
-            read += count
+            output.write(chunk, 0, count)
+            remaining -= count
         }
-        return buffer.copyOf(read)
+        return output.toByteArray()
     }
 
     private fun InputStream.copyToLimited(

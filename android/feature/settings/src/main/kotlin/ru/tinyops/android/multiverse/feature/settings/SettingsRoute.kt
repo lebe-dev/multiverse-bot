@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -17,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -29,7 +31,9 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.feature.settings.backup.BackupDocumentManager
 import ru.tinyops.android.multiverse.feature.settings.backup.BackupImportSummaryDialog
@@ -37,6 +41,7 @@ import ru.tinyops.android.multiverse.feature.updater.install.AndroidUpdateInstal
 import ru.tinyops.android.multiverse.feature.updater.ui.UpdateAvailableSheet
 import ru.tinyops.android.multiverse.feature.updater.ui.UpdaterPhase
 import ru.tinyops.android.multiverse.feature.updater.ui.UpdaterViewModel
+import java.io.ByteArrayOutputStream
 import java.time.Instant
 
 @EntryPoint
@@ -73,20 +78,22 @@ fun SettingsRoute(
     val createDocument = remember(backup) { backup.createDocumentContract }
     val openDocument = remember(backup) { backup.openDocumentContract }
 
-    var pendingCookiePlatform by remember { mutableStateOf<Platform?>(null) }
+    var pendingCookiePlatformKey by rememberSaveable { mutableStateOf<String?>(null) }
     val cookiePicker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            val platform = pendingCookiePlatform
-            pendingCookiePlatform = null
+            val platform = pendingCookiePlatformKey?.let(Platform::fromKey)?.takeIf { it != Platform.UNKNOWN }
+            pendingCookiePlatformKey = null
             if (uri != null && platform != null) {
-                val bytes =
-                    runCatching {
-                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    }.getOrNull()
-                if (bytes != null) {
-                    viewModel.saveCookies(platform, bytes)
-                } else {
-                    viewModel.reportCookieImportFailure()
+                scope.launch {
+                    val bytes =
+                        withContext(Dispatchers.IO) {
+                            readCappedBytes(context, uri, MAX_COOKIE_FILE_BYTES)
+                        }
+                    if (bytes != null) {
+                        viewModel.saveCookies(platform, bytes)
+                    } else {
+                        viewModel.reportCookieImportFailure()
+                    }
                 }
             }
         }
@@ -107,16 +114,18 @@ fun SettingsRoute(
         }
     }
 
-    LaunchedEffect(updaterState.phase) {
+    LaunchedEffect(updaterState.phase, updaterState.update) {
         when (updaterState.phase) {
             UpdaterPhase.UP_TO_DATE -> {
                 snackbar.showSnackbar(context.getString(R.string.settings_up_to_date))
                 updater.dismiss()
             }
             UpdaterPhase.FAILED -> {
-                val error = updaterState.message ?: context.getString(R.string.settings_unknown)
-                snackbar.showSnackbar(context.getString(R.string.settings_check_failed, error))
-                updater.dismiss()
+                if (updaterState.update == null) {
+                    val error = updaterState.message ?: context.getString(R.string.settings_unknown)
+                    snackbar.showSnackbar(context.getString(R.string.settings_check_failed, error))
+                    updater.dismiss()
+                }
             }
             else -> Unit
         }
@@ -183,7 +192,7 @@ fun SettingsRoute(
                 onCleanExpired = viewModel::cleanExpiredNow,
                 onClearUnpinned = viewModel::clearAllUnpinned,
                 onCookieImport = { platform ->
-                    pendingCookiePlatform = platform
+                    pendingCookiePlatformKey = platform.key
                     cookiePicker.launch(arrayOf("text/plain", "application/octet-stream"))
                 },
                 onCookiePaste = { platform, text -> viewModel.saveCookies(platform, text.toByteArray()) },
@@ -278,3 +287,26 @@ private fun shareLog(
         )
     }
 }
+
+private const val MAX_COOKIE_FILE_BYTES = 2 * 1024 * 1024
+
+private fun readCappedBytes(
+    context: Context,
+    uri: Uri,
+    maxBytes: Int,
+): ByteArray? =
+    runCatching {
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            var total = 0
+            while (true) {
+                val read = input.read(buffer)
+                if (read == -1) break
+                total += read
+                if (total > maxBytes) return@use null
+                output.write(buffer, 0, read)
+            }
+            output.toByteArray()
+        }
+    }.getOrNull()

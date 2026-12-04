@@ -121,5 +121,5 @@ internal object SaveVidsPicker {
 internal fun defaultSaveVidsClient(): OkHttpClient =
     OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
-        .callTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
         .build()

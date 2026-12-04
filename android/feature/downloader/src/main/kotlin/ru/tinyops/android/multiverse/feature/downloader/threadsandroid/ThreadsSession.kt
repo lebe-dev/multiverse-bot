@@ -66,7 +66,7 @@ internal class ThreadsSessionLoader(
         }
         val decoded =
             try {
-                URLDecoder.decode(raw, Charsets.UTF_8.name())
+                URLDecoder.decode(raw.replace("+", "%2B"), Charsets.UTF_8.name())
             } catch (error: IllegalArgumentException) {
                 failSession("sessionid cookie is not URL-encoded: ${error.message}", error)
             }

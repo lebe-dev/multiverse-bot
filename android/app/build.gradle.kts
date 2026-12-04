@@ -94,10 +94,10 @@ fun versionCodeOf(version: String): Int {
     val rank = number.coerceIn(0, 99)
     val stageRank =
         when (stage.lowercase()) {
-            "alpha", "a" -> rank
-            "beta", "b" -> 100 + rank
-            "rc" -> 200 + rank
-            else -> 300 + rank
+            "alpha", "a" -> 100 + rank
+            "beta", "b" -> 200 + rank
+            "rc" -> 300 + rank
+            else -> rank
         }
     return major * 10_000_000 + minor * 100_000 + patch * 1_000 + stageRank
 }

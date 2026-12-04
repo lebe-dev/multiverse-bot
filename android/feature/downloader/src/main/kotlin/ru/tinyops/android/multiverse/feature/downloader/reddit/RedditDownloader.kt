@@ -125,13 +125,16 @@ class RedditDownloader(
             }
 
         if (audioFile != null) {
-            val muxed = attempt { mediaProcessor.mux(videoFile.path, audioFile.path, output.path) }
-            if (muxed == null) {
-                throw DownloadError.DownloadFailed("reddit: mux video and audio failed")
+            try {
+                val muxed = attempt { mediaProcessor.mux(videoFile.path, audioFile.path, output.path) }
+                if (muxed == null) {
+                    throw DownloadError.DownloadFailed("reddit: mux video and audio failed")
+                }
+                return output.path
+            } finally {
+                videoFile.delete()
+                audioFile.delete()
             }
-            videoFile.delete()
-            audioFile.delete()
-            return output.path
         }
 
         if (!videoFile.renameTo(output)) {
@@ -198,14 +201,14 @@ class RedditDownloader(
 
         val DEFAULT_API_HOSTS: List<String> = listOf("https://www.reddit.com", "https://old.reddit.com")
 
-        private fun defaultApiClient(): OkHttpClient =
+        internal fun defaultApiClient(): OkHttpClient =
             OkHttpClient.Builder()
                 .followRedirects(false)
                 .connectTimeout(30, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)
                 .build()
 
-        private fun defaultCdnClient(): OkHttpClient =
+        internal fun defaultCdnClient(): OkHttpClient =
             OkHttpClient.Builder()
                 .connectTimeout(30, TimeUnit.SECONDS)
                 .callTimeout(10, TimeUnit.MINUTES)

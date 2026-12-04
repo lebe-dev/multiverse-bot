@@ -3,9 +3,10 @@ package ru.tinyops.android.multiverse.feature.watchers.instagram
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import ru.tinyops.android.multiverse.core.domain.PostItem
 import ru.tinyops.android.multiverse.core.domain.StoryItem
 import java.time.Instant
@@ -56,11 +57,11 @@ internal object InstagramJson {
 
     fun parseReelsMedia(json: String): List<ReelsItem> {
         val media = root(json)["reels_media"] as? JsonArray ?: return emptyList()
-        val items = media.firstOrNull()?.jsonObject?.get("items") as? JsonArray ?: return emptyList()
+        val items = (media.firstOrNull() as? JsonObject)?.get("items") as? JsonArray ?: return emptyList()
         return items.mapNotNull { element ->
-            val item = element.jsonObject
+            val item = element as? JsonObject ?: return@mapNotNull null
             val id = item.string("id") ?: return@mapNotNull null
-            val pk = item["pk"]?.jsonPrimitive?.content.orEmpty()
+            val pk = (item["pk"] as? JsonPrimitive)?.contentOrNull.orEmpty()
             val reshare = item.obj("story_reshares")?.obj("reshared_story")
             ReelsItem(
                 id = id,
@@ -90,13 +91,13 @@ internal object InstagramJson {
     private fun root(json: String): JsonObject = Json.parseToJsonElement(json).jsonObject
 
     private fun JsonObject.string(name: String): String? =
-        this[name]?.jsonPrimitive?.content?.takeIf { it.isNotEmpty() }
+        (this[name] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotEmpty() }
 
     private fun JsonObject.timestamp(): Instant {
-        val seconds = this["timestamp"]?.jsonPrimitive?.doubleOrNull ?: return Instant.EPOCH
+        val seconds = (this["timestamp"] as? JsonPrimitive)?.doubleOrNull ?: return Instant.EPOCH
         if (seconds <= 0) return Instant.EPOCH
         return Instant.ofEpochSecond(seconds.toLong())
     }
 
-    private fun JsonObject.obj(name: String): JsonObject? = this[name]?.jsonObject
+    private fun JsonObject.obj(name: String): JsonObject? = this[name] as? JsonObject
 }

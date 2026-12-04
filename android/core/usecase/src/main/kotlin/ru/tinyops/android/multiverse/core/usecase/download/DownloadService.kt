@@ -138,9 +138,10 @@ class DownloadService(
                     updatedAt = clock.instant(),
                 )
             jobs.save(completed)
-            retention.enforceQuota()
+            runCatchingQuota()
             return DownloadOutcome(jobId = request.jobId, title = result.title, items = saved)
         } catch (cancelled: CancellationException) {
+            active[request.jobId]?.cancel?.invoke()
             withContext(NonCancellable) {
                 jobs.save(job.copy(status = DownloadStatus.CANCELLED, updatedAt = clock.instant()))
                 storage.clearScratch(request.jobId)
@@ -184,6 +185,9 @@ class DownloadService(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (error: DownloadError) {
+                if (error.isExpected) throw error
+                // Fall through to the fan-out, which retries yt-dlp and the other backends.
             } catch (ignored: Exception) {
                 // Fall through to the fan-out, which retries yt-dlp and the other backends.
             }
@@ -208,9 +212,11 @@ class DownloadService(
                 } else {
                     val source = File(item.filePath)
                     val silent = File(scratch, "muted-$index-${source.name}")
-                    processor.removeAudio(source.absolutePath, silent.absolutePath)
-                    silent.copyTo(source, overwrite = true)
-                    silent.delete()
+                    val output = File(processor.removeAudio(source.absolutePath, silent.absolutePath))
+                    if (output.absolutePath != source.absolutePath) {
+                        output.copyTo(source, overwrite = true)
+                        output.delete()
+                    }
                     item.copy(size = source.length())
                 }
             }
@@ -299,6 +305,16 @@ class DownloadService(
             ),
         )
         report(error)
+    }
+
+    private suspend fun runCatchingQuota() {
+        try {
+            retention.enforceQuota()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            report(error)
+        }
     }
 
     private fun report(error: Throwable) {

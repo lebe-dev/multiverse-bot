@@ -182,7 +182,7 @@ class DownloadNotifications
                 } ?: return null
             return PendingIntent.getActivity(
                 context,
-                0,
+                if (openLibrary) REQUEST_OPEN_LIBRARY else REQUEST_OPEN_APP,
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
@@ -214,5 +214,7 @@ class DownloadNotifications
             private const val PROGRESS_BASE = 10_000
             private const val RESULT_OFFSET = 5_000
             private const val NOTIFICATION_MASK = 0x0FFF
+            private const val REQUEST_OPEN_APP = 0
+            private const val REQUEST_OPEN_LIBRARY = 1
         }
     }

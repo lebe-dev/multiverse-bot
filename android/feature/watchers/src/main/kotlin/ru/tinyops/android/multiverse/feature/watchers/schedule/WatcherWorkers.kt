@@ -77,9 +77,9 @@ class InstagramPostWatchWorker
         }
     }
 
-private const val MAX_SILENT_RETRIES = 2
+private const val MAX_ATTEMPTS = 3
 
-private suspend fun runPoll(
+internal suspend fun runPoll(
     tag: String,
     runAttemptCount: Int,
     errorReporter: ErrorReporter,
@@ -91,10 +91,11 @@ private suspend fun runPoll(
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (error: Exception) {
-        if (runAttemptCount >= MAX_SILENT_RETRIES) {
+        if (runAttemptCount >= MAX_ATTEMPTS - 1) {
             errorReporter.reportError(tag, "watcher poll failed (attempt ${runAttemptCount + 1})", error)
+            Result.failure()
         } else {
             errorReporter.reportWarning(tag, "watcher poll failed, retrying", error)
+            Result.retry()
         }
-        Result.retry()
     }

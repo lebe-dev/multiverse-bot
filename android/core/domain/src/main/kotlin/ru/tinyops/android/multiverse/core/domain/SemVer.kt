@@ -53,7 +53,7 @@ data class SemVer(
         val stage = prerelease.firstOrNull() ?: return STABLE_RANK
         val number = prereleaseNumber().coerceIn(0, 99)
         return when (stage.lowercase()) {
-            "alpha", "a" -> number
+            "alpha", "a" -> ALPHA_BASE + number
             "beta", "b" -> BETA_BASE + number
             "rc" -> RC_BASE + number
             else -> OTHER_BASE + number
@@ -69,18 +69,26 @@ data class SemVer(
         private const val MAJOR_FACTOR = 10_000_000
         private const val MINOR_FACTOR = 100_000
         private const val PATCH_FACTOR = 1_000
-        private const val BETA_BASE = 100
-        private const val RC_BASE = 200
-        private const val OTHER_BASE = 300
+        private const val OTHER_BASE = 0
+        private const val ALPHA_BASE = 100
+        private const val BETA_BASE = 200
+        private const val RC_BASE = 300
         private const val STABLE_RANK = 999
 
         /** Parses a version with an optional leading `v` and optional build metadata. */
         fun parseOrNull(value: String): SemVer? {
-            val normalized = value.trim().removePrefix("v").removePrefix("V")
+            val trimmed = value.trim()
+            val normalized =
+                if (trimmed.startsWith('v') || trimmed.startsWith('V')) {
+                    trimmed.drop(1)
+                } else {
+                    trimmed
+                }
             if (normalized.isEmpty()) {
                 return null
             }
             val withoutBuild = normalized.substringBefore('+')
+            val hasPrerelease = withoutBuild.contains('-')
             val core = withoutBuild.substringBefore('-')
             val prereleasePart = withoutBuild.substringAfter('-', missingDelimiterValue = "")
             val parts = core.split('.')
@@ -92,10 +100,14 @@ data class SemVer(
                 return null
             }
             val prerelease =
-                if (prereleasePart.isEmpty()) {
+                if (!hasPrerelease) {
                     emptyList()
                 } else {
-                    prereleasePart.split('.').filter { it.isNotEmpty() }
+                    val segments = prereleasePart.split('.')
+                    if (segments.any { it.isEmpty() }) {
+                        return null
+                    }
+                    segments
                 }
             return SemVer(numbers[0], numbers[1], numbers[2], prerelease)
         }

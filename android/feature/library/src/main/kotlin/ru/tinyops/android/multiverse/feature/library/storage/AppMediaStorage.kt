@@ -83,18 +83,25 @@ class AppMediaStorage
             jobId: String,
             items: List<StagedItem>,
         ): List<CommittedItem> {
-            val committed =
-                items.map { item ->
-                    val target = libraryDirectory(item.itemId).apply { mkdirs() }
-                    item.extraFiles.forEach { moveInto(it, target) }
-                    CommittedItem(
-                        itemId = item.itemId,
-                        mediaFile = moveInto(item.mediaFile, target),
-                        thumbFile = item.thumbFile?.let { moveInto(it, target) },
-                    )
-                }
-            clearScratch(jobId)
-            return committed
+            val createdDirs = mutableListOf<File>()
+            try {
+                val committed =
+                    items.map { item ->
+                        val target = libraryDirectory(item.itemId).apply { mkdirs() }
+                        createdDirs += target
+                        item.extraFiles.forEach { moveInto(it, target) }
+                        CommittedItem(
+                            itemId = item.itemId,
+                            mediaFile = moveInto(item.mediaFile, target),
+                            thumbFile = item.thumbFile?.let { moveInto(it, target) },
+                        )
+                    }
+                clearScratch(jobId)
+                return committed
+            } catch (error: Throwable) {
+                createdDirs.forEach { it.deleteRecursively() }
+                throw error
+            }
         }
 
         private fun moveInto(

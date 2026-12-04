@@ -55,10 +55,13 @@ class YoutubeChannelResolver(
             YoutubeChannelInput.Parsed.Unknown -> throw WatchError.ChannelNotFound()
         }
 
+    @Suppress("ThrowsCount")
     private suspend fun validateAndName(channelId: String): ResolvedChannel {
         val videos =
             try {
                 fetcher.fetchFeed(channelId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: WatchError.ChannelNotFound) {
                 throw error
             } catch (error: Exception) {

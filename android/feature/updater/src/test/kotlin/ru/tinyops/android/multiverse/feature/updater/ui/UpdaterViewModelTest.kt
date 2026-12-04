@@ -83,6 +83,29 @@ class UpdaterViewModelTest {
         }
 
     @Test
+    fun `manual check catches unexpected exceptions without crashing`() =
+        runTest(dispatcher) {
+            val viewModel =
+                UpdaterViewModel(
+                    checker = UpdateCheck { throw IllegalStateException("storage failed") },
+                    downloader = UpdateArtifactDownloader { flow {} },
+                    installer =
+                        object : UpdateInstaller {
+                            override fun canInstallPackages(): Boolean = true
+
+                            override fun manageUnknownSourcesIntent(): Intent = Intent()
+
+                            override fun install(apk: File) = Unit
+                        },
+                )
+
+            viewModel.checkForUpdates()
+
+            assertEquals(UpdaterPhase.FAILED, viewModel.state.value.phase)
+            assertEquals("storage failed", viewModel.state.value.message)
+        }
+
+    @Test
     fun `download verifies the apk and asks for the install permission`() =
         runTest(dispatcher) {
             val update = updateOf("0.17.0")

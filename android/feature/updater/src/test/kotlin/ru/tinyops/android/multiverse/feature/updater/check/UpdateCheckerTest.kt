@@ -45,7 +45,7 @@ class UpdateCheckerTest {
             val update = (result as UpdateCheckResult.Available).update
             assertEquals(SemVer.parse("0.17.0"), update.version)
             assertEquals("multiverse-android-0.17.0-arm64-v8a.apk", update.apk.name)
-            assertEquals("stable;\"feed-1\"", metadata.current().etag)
+            assertNull(metadata.current().etag)
             assertEquals(clock.instant(), metadata.current().lastCheckedAt)
             assertEquals(clock.instant(), result.checkedAt)
         }
@@ -78,15 +78,32 @@ class UpdateCheckerTest {
         }
 
     @Test
-    fun `reports up to date when no release is newer`() =
+    fun `reports up to date when no release is newer and caches etag`() =
         runTest {
             val server = startServer()
             server.enqueue(feedResponse())
-            val checker = checker(server, FakeUpdaterMetadataRepository(), installedVersion = "0.17.0")
+            val metadata = FakeUpdaterMetadataRepository()
+            val checker = checker(server, metadata, installedVersion = "0.17.0")
 
             val result = checker.check()
 
             assertTrue(result is UpdateCheckResult.UpToDate)
+            assertEquals("stable;\"feed-1\"", metadata.current().etag)
+        }
+
+    @Test
+    fun `repeat check after an available update does not send etag`() =
+        runTest {
+            val server = startServer()
+            server.enqueue(feedResponse())
+            server.enqueue(feedResponse())
+            val metadata = FakeUpdaterMetadataRepository()
+            val checker = checker(server, metadata, installedVersion = "0.16.0")
+
+            assertTrue(checker.check() is UpdateCheckResult.Available)
+            assertTrue(checker.check() is UpdateCheckResult.Available)
+            assertNull(server.takeRequest().headers["If-None-Match"])
+            assertNull(server.takeRequest().headers["If-None-Match"])
         }
 
     @Test
@@ -112,7 +129,7 @@ class UpdateCheckerTest {
             server.enqueue(feedResponse())
             val metadata = FakeUpdaterMetadataRepository(UpdaterMetadata(etag = "stable;\"feed-1\""))
             val settings = FakeSettingsRepository(AppSettings(betaChannelEnabled = true))
-            val checker = checker(server, metadata, settings)
+            val checker = checker(server, metadata, settings, installedVersion = "0.18.0")
 
             checker.check()
 

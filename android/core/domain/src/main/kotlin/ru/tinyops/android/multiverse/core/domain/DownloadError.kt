@@ -40,7 +40,7 @@ sealed class DownloadError(
         cause: Throwable? = null,
     ) : DownloadError(message, cause)
 
-    /** True for errors that describe an expected state and must not be reported. */
+    /** True for definitive content outcomes ([ContentUnavailable] and [NoMedia]). */
     val isExpected: Boolean
         get() = this is ContentUnavailable || this is NoMedia
 }

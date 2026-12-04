@@ -84,15 +84,21 @@ class YoutubeDlInitializer(private val context: Context) {
     /** Current yt-dlp version, read from the runtime itself. */
     suspend fun getVersion(): String {
         ensureReady()
-        return runCatching {
-            withContext(Dispatchers.IO) {
-                val response =
-                    YoutubeDL.getInstance().execute(
-                        YoutubeDLRequest(emptyList()).addCommands(listOf("--version")),
-                    )
-                response.out.lineSequence().firstOrNull { it.isNotBlank() }?.trim()
+        val live =
+            try {
+                withContext(Dispatchers.IO) {
+                    val response =
+                        YoutubeDL.getInstance().execute(
+                            YoutubeDLRequest(emptyList()).addCommands(listOf("--version")),
+                        )
+                    response.out.lineSequence().firstOrNull { it.isNotBlank() }?.trim()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
             }
-        }.getOrNull()
+        return live
             ?: YoutubeDL.getInstance().version(context)?.takeIf { it.isNotBlank() }
             ?: UNKNOWN_VERSION
     }

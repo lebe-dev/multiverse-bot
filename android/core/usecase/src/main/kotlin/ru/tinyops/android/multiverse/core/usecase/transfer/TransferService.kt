@@ -3,8 +3,9 @@
 package ru.tinyops.android.multiverse.core.usecase.transfer
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
@@ -82,6 +83,7 @@ class TransferService(
         var youtubeSkipped = 0
         var youtubeFailed = 0
         for (sub in data.youtubeSubscriptions) {
+            currentCoroutineContext().ensureActive()
             try {
                 subscriptions.addSubscription(sub.channelId, sub.channelName)
                 youtubeAdded++
@@ -99,6 +101,7 @@ class TransferService(
         var storiesSkipped = 0
         var storiesFailed = 0
         for (sub in data.instagramStorySubscriptions) {
+            currentCoroutineContext().ensureActive()
             try {
                 stories.addSubscription(sub.username)
                 storiesAdded++
@@ -116,6 +119,7 @@ class TransferService(
         var postsSkipped = 0
         var postsFailed = 0
         for (sub in data.instagramPostSubscriptions) {
+            currentCoroutineContext().ensureActive()
             try {
                 posts.addSubscription(sub.username)
                 postsAdded++
@@ -169,9 +173,7 @@ class TransferService(
     private suspend fun seedStories(username: String) {
         val items =
             try {
-                withTimeout(INSTAGRAM_TIMEOUT_MS) { storyFetcher.fetchStoryIds(username) }
-            } catch (timeout: TimeoutCancellationException) {
-                return
+                withTimeoutOrNull(INSTAGRAM_TIMEOUT_MS) { storyFetcher.fetchStoryIds(username) } ?: return
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (ignored: Exception) {
@@ -191,9 +193,7 @@ class TransferService(
     private suspend fun seedPosts(username: String) {
         val items =
             try {
-                withTimeout(INSTAGRAM_TIMEOUT_MS) { postFetcher.fetchPosts(username) }
-            } catch (timeout: TimeoutCancellationException) {
-                return
+                withTimeoutOrNull(INSTAGRAM_TIMEOUT_MS) { postFetcher.fetchPosts(username) } ?: return
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (ignored: Exception) {
@@ -212,9 +212,7 @@ class TransferService(
 
     private suspend fun fetchYoutube(channelId: String): List<FeedVideo>? =
         try {
-            withTimeout(YOUTUBE_TIMEOUT_MS) { youtubeFeed.fetchFeed(channelId) }
-        } catch (timeout: TimeoutCancellationException) {
-            null
+            withTimeoutOrNull(YOUTUBE_TIMEOUT_MS) { youtubeFeed.fetchFeed(channelId) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (ignored: Exception) {

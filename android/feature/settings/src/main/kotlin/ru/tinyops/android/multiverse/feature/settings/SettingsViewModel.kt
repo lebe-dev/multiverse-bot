@@ -236,6 +236,7 @@ class SettingsViewModel
                     val result = backup.importFrom(uri)
                     extras.update { it.copy(importResult = result) }
                     refreshCookies()
+                    watcherScheduler.syncCurrent()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {

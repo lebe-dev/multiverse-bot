@@ -1,17 +1,20 @@
 package ru.tinyops.android.multiverse.core.usecase.watch
 
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -28,6 +31,7 @@ import java.time.Instant
 class FileWatcherStateStore(
     private val file: File,
     private val maxEvents: Int = DEFAULT_MAX_EVENTS,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : WatcherStateStore {
     private val mutex = Mutex()
     private val snapshot = read()
@@ -61,7 +65,7 @@ class FileWatcherStateStore(
             persist(emptyList(), mutableLastChecked.value)
         }
 
-    private fun persist(
+    private suspend fun persist(
         events: List<WatcherEvent>,
         lastChecked: Map<WatcherKind, Instant>,
     ) {
@@ -85,13 +89,18 @@ class FileWatcherStateStore(
                     lastChecked.forEach { (kind, at) -> put(kind.name, at.toEpochMilli()) }
                 }
             }
-        runCatching {
-            file.parentFile?.mkdirs()
-            val temp = File(file.parentFile, "${file.name}.tmp")
-            temp.writeText(document.toString())
-            if (!temp.renameTo(file)) {
-                file.writeText(temp.readText())
-                temp.delete()
+        withContext(ioDispatcher) {
+            runCatching {
+                file.parentFile?.mkdirs()
+                val temp = File(file.parentFile, "${file.name}.tmp")
+                try {
+                    temp.writeText(document.toString())
+                    if (!temp.renameTo(file)) {
+                        file.writeText(temp.readText())
+                    }
+                } finally {
+                    if (temp.exists()) temp.delete()
+                }
             }
         }
     }
@@ -100,18 +109,16 @@ class FileWatcherStateStore(
         val text = runCatching { file.takeIf { it.isFile }?.readText() }.getOrNull()
         if (text.isNullOrBlank()) return Snapshot()
         return runCatching {
-            val root = Json.parseToJsonElement(text).jsonObject
+            val root = Json.parseToJsonElement(text) as? JsonObject ?: return@runCatching Snapshot()
             val events =
-                root[EVENTS_KEY]
-                    ?.jsonArray
-                    ?.mapNotNull { element -> element.jsonObject.toEvent() }
+                (root[EVENTS_KEY] as? JsonArray)
+                    ?.mapNotNull { element -> (element as? JsonObject)?.toEvent() }
                     .orEmpty()
             val lastChecked =
-                root[LAST_CHECKED_KEY]
-                    ?.jsonObject
+                (root[LAST_CHECKED_KEY] as? JsonObject)
                     ?.mapNotNull { (key, value) ->
                         val kind = WatcherKind.entries.firstOrNull { it.name == key } ?: return@mapNotNull null
-                        val millis = value.jsonPrimitive.longOrNull ?: return@mapNotNull null
+                        val millis = (value as? JsonPrimitive)?.longOrNull ?: return@mapNotNull null
                         kind to Instant.ofEpochMilli(millis)
                     }?.toMap()
                     .orEmpty()
@@ -120,15 +127,16 @@ class FileWatcherStateStore(
     }
 
     private fun JsonObject.toEvent(): WatcherEvent? {
-        val id = this[ID_KEY]?.jsonPrimitive?.content ?: return null
-        val kind = WatcherKind.entries.firstOrNull { it.name == this[KIND_KEY]?.jsonPrimitive?.content } ?: return null
-        val detectedAt = this[DETECTED_AT_KEY]?.jsonPrimitive?.longOrNull ?: return null
+        val id = (this[ID_KEY] as? JsonPrimitive)?.contentOrNull ?: return null
+        val kindName = (this[KIND_KEY] as? JsonPrimitive)?.contentOrNull
+        val kind = WatcherKind.entries.firstOrNull { it.name == kindName } ?: return null
+        val detectedAt = (this[DETECTED_AT_KEY] as? JsonPrimitive)?.longOrNull ?: return null
         return WatcherEvent(
             id = id,
             kind = kind,
-            title = this[TITLE_KEY]?.jsonPrimitive?.content.orEmpty(),
-            subtitle = this[SUBTITLE_KEY]?.jsonPrimitive?.content.orEmpty(),
-            url = this[URL_KEY]?.jsonPrimitive?.content.orEmpty(),
+            title = (this[TITLE_KEY] as? JsonPrimitive)?.contentOrNull.orEmpty(),
+            subtitle = (this[SUBTITLE_KEY] as? JsonPrimitive)?.contentOrNull.orEmpty(),
+            url = (this[URL_KEY] as? JsonPrimitive)?.contentOrNull.orEmpty(),
             detectedAt = Instant.ofEpochMilli(detectedAt),
         )
     }

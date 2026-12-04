@@ -5,14 +5,16 @@ import java.net.URLEncoder
 
 /** Request body of a write request. */
 sealed interface HttpRequestBody {
+    val contentType: String
+
     data class Text(
         val text: String,
-        val contentType: String = "text/plain; charset=utf-8",
+        override val contentType: String = "text/plain; charset=utf-8",
     ) : HttpRequestBody
 
     data class Bytes(
         val bytes: ByteArray,
-        val contentType: String = "application/octet-stream",
+        override val contentType: String = "application/octet-stream",
     ) : HttpRequestBody
 
     /** URL-encoded form sent as application/x-www-form-urlencoded. */
@@ -25,7 +27,7 @@ sealed interface HttpRequestBody {
                     "${encode(name)}=${encode(value)}"
                 }
 
-        val contentType: String
+        override val contentType: String
             get() = "application/x-www-form-urlencoded; charset=UTF-8"
     }
 }

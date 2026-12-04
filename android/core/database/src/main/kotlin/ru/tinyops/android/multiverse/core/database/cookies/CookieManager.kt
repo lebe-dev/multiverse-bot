@@ -70,10 +70,11 @@ class CookieManager
         override suspend fun lastUpdated(platform: Platform): Instant? =
             dao.get(platform.key)?.let { Instant.ofEpochMilli(it.updatedAt) }
 
-        override suspend fun materialize(platform: Platform): File? {
-            val data = get(platform) ?: return null
-            return fileMutex.withLock { writeCookieFile(platform, data) }
-        }
+        override suspend fun materialize(platform: Platform): File? =
+            fileMutex.withLock {
+                val data = get(platform) ?: return@withLock null
+                writeCookieFile(platform, data)
+            }
 
         override suspend fun clear() {
             fileMutex.withLock {

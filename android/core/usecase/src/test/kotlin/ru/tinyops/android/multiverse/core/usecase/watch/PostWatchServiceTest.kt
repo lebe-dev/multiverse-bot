@@ -40,10 +40,12 @@ class PostWatchServiceTest {
     @Test
     fun `subscription limit is enforced`() =
         runTest {
-            val service = service(limits = WatchLimits(maxSubscriptions = 1))
-            service.subscribe("natgeo")
+            val first = service(limits = WatchLimits(maxSubscriptions = 1), username = "natgeo")
+            first.subscribe("natgeo")
 
-            assertFailsWith<WatchError.MaxSubscriptions> { service.subscribe("nasa") }
+            assertFailsWith<WatchError.MaxSubscriptions> {
+                service(limits = WatchLimits(maxSubscriptions = 1), username = "nasa").subscribe("nasa")
+            }
         }
 
     @Test
@@ -164,6 +166,7 @@ class PostWatchServiceTest {
         posts: List<PostItem> = emptyList(),
         limits: WatchLimits = WatchLimits(),
         resolverError: Throwable? = null,
+        username: String = "natgeo",
     ): PostWatchService {
         val fetcher =
             object : PostFetcher {
@@ -172,7 +175,7 @@ class PostWatchServiceTest {
         return PostWatchService(
             store,
             fetcher,
-            FixedStoryResolver("natgeo", resolverError),
+            FixedStoryResolver(username, resolverError),
             notifier,
             limits,
             FixedClock.clock,

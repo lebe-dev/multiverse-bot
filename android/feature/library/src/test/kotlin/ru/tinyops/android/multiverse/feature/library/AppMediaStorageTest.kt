@@ -102,4 +102,27 @@ class AppMediaStorageTest {
         assertTrue(fresh.exists())
         storage.clearScratch("fresh-job")
     }
+
+    @Test
+    fun `partial commit failure rolls back already moved item directories`() {
+        val scratch = storage.scratchDirectory("job-rollback")
+        val first = File(scratch, "first.mp4").apply { writeText("first") }
+        val missing = File(scratch, "missing.mp4")
+
+        val error =
+            runCatching {
+                storage.commitItems(
+                    "job-rollback",
+                    listOf(
+                        StagedItem(itemId = "item-1", mediaFile = first),
+                        StagedItem(itemId = "item-2", mediaFile = missing),
+                    ),
+                )
+            }.exceptionOrNull()
+
+        assertTrue(error is IllegalArgumentException)
+        assertFalse(storage.libraryDirectory("item-1").exists())
+        assertFalse(storage.libraryDirectory("item-2").exists())
+        storage.clearScratch("job-rollback")
+    }
 }

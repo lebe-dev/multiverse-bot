@@ -93,6 +93,9 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.Player
@@ -153,17 +156,16 @@ fun MediaViewer(
         }
     }
 
-    val view = LocalView.current
-    DisposableEffect(view) {
-        val previous = view.keepScreenOn
-        view.keepScreenOn = true
-        onDispose { view.keepScreenOn = previous }
-    }
-
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        val view = LocalView.current
+        DisposableEffect(view) {
+            val previous = view.keepScreenOn
+            view.keepScreenOn = true
+            onDispose { view.keepScreenOn = previous }
+        }
         ImmersiveMode(enabled = fullscreen)
         ViewerOrientation(fullscreen = fullscreen)
         Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
@@ -423,7 +425,7 @@ private fun MediaPage(
                                 detectTapGestures { onToggleChrome() }
                             },
                 )
-            MediaType.AUDIO -> AudioPage(media = media, onToggleChrome = onToggleChrome)
+            MediaType.AUDIO -> AudioPage(media = media, active = active, onToggleChrome = onToggleChrome)
             MediaType.VIDEO ->
                 VideoPlayer(
                     media = media,
@@ -435,7 +437,7 @@ private fun MediaPage(
                     onVerticalDrag = onVerticalDrag,
                     onVerticalDragEnd = onVerticalDragEnd,
                 )
-            MediaType.ANIMATION -> AnimationPlayer(media = media, onToggleChrome = onToggleChrome)
+            MediaType.ANIMATION -> AnimationPlayer(media = media, active = active, onToggleChrome = onToggleChrome)
         }
     }
 }
@@ -452,7 +454,7 @@ private fun VideoPlayer(
     onVerticalDragEnd: (Float) -> Unit,
 ) {
     val context = LocalContext.current
-    val player = rememberPlayer(context = context, media = media)
+    val player = rememberPlayer(context = context, media = media, active = active)
     var isPlaying by remember(player) { mutableStateOf(player.isPlaying) }
     var positionMs by remember(player) { mutableLongStateOf(0L) }
     var durationMs by remember(player) { mutableLongStateOf(0L) }
@@ -929,10 +931,11 @@ private fun SeekIndicator(preview: SeekPreview?) {
 @Composable
 private fun AnimationPlayer(
     media: DownloadedMedia,
+    active: Boolean,
     onToggleChrome: () -> Unit,
 ) {
     val context = LocalContext.current
-    val player = rememberPlayer(context = context, media = media)
+    val player = rememberPlayer(context = context, media = media, active = active)
     Box(modifier = Modifier.fillMaxSize()) {
         PlayerSurface(player = player, useController = false)
         Box(
@@ -949,10 +952,11 @@ private fun AnimationPlayer(
 @Composable
 private fun AudioPage(
     media: DownloadedMedia,
+    active: Boolean,
     onToggleChrome: () -> Unit,
 ) {
     val context = LocalContext.current
-    val player = rememberPlayer(context = context, media = media)
+    val player = rememberPlayer(context = context, media = media, active = active)
     Column(
         modifier =
             Modifier
@@ -993,7 +997,10 @@ private fun AudioPage(
 private fun rememberPlayer(
     context: Context,
     media: DownloadedMedia,
+    active: Boolean,
 ): ExoPlayer {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val currentActive by rememberUpdatedState(active)
     val player =
         remember(media.filePath) {
             ExoPlayer.Builder(context).build().apply {
@@ -1007,10 +1014,36 @@ private fun rememberPlayer(
                         .setSelectTextByDefault(false)
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                         .build()
-                playWhenReady = true
+                playWhenReady = active
                 prepare()
             }
         }
+    LaunchedEffect(player, active) {
+        player.playWhenReady = active
+    }
+    DisposableEffect(player, lifecycleOwner) {
+        var resumeOnStart = false
+        val observer =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> {
+                        if (player.playWhenReady) {
+                            resumeOnStart = true
+                            player.playWhenReady = false
+                        }
+                    }
+                    Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> {
+                        if (resumeOnStart && currentActive) {
+                            resumeOnStart = false
+                            player.playWhenReady = true
+                        }
+                    }
+                    else -> Unit
+                }
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     DisposableEffect(player) { onDispose { player.release() } }
     return player
 }

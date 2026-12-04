@@ -18,8 +18,11 @@ import ru.tinyops.android.multiverse.feature.updater.ReleaseAsset
 import ru.tinyops.android.multiverse.feature.updater.UpdateError
 import ru.tinyops.android.multiverse.feature.updater.di.UpdaterCacheDir
 import ru.tinyops.android.multiverse.feature.updater.di.UpdaterHttpClient
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.security.MessageDigest
 import javax.inject.Inject
 
@@ -95,28 +98,33 @@ class HttpUpdateDownloader(
         target: File,
     ) {
         val total = body.contentLength().takeIf { it > 0 } ?: asset.sizeBytes.takeIf { it > 0 }
-        var downloaded = 0L
-        val input = body.byteStream()
-        val output = target.outputStream()
-        try {
-            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-            while (true) {
-                if (!currentCoroutineContext().isActive) {
-                    throw CancellationException("update download cancelled")
+        val downloaded =
+            body.byteStream().use { input ->
+                target.outputStream().use { output ->
+                    copyStream(input, output, total)
                 }
-                val read = input.read(buffer)
-                if (read == -1) {
-                    break
-                }
-                output.write(buffer, 0, read)
-                downloaded += read
-                emit(DownloadStatus.Progress(downloaded, total))
             }
-        } finally {
-            input.close()
-            output.close()
-        }
         emit(DownloadStatus.Progress(downloaded, total))
+    }
+
+    private suspend fun FlowCollector<DownloadStatus>.copyStream(
+        input: InputStream,
+        output: OutputStream,
+        total: Long?,
+    ): Long {
+        var downloaded = 0L
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        while (true) {
+            if (!currentCoroutineContext().isActive) {
+                throw CancellationException("update download cancelled")
+            }
+            val read = input.read(buffer)
+            if (read == -1) break
+            output.write(buffer, 0, read)
+            downloaded += read
+            emit(DownloadStatus.Progress(downloaded, total))
+        }
+        return downloaded
     }
 
     private fun fetchText(asset: ReleaseAsset): String {
@@ -126,8 +134,27 @@ class HttpUpdateDownloader(
             if (body.contentLength() > MAX_CHECKSUMS_BYTES) {
                 throw UpdateError.InvalidResponse("checksum file is too large")
             }
-            body.string()
+            body.byteStream().use { readCappedUtf8(it, MAX_CHECKSUMS_BYTES) }
         }
+    }
+
+    private fun readCappedUtf8(
+        input: InputStream,
+        maxBytes: Long,
+    ): String {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var total = 0L
+        while (true) {
+            val read = input.read(buffer)
+            if (read == -1) break
+            total += read
+            if (total > maxBytes) {
+                throw UpdateError.InvalidResponse("checksum file is too large")
+            }
+            output.write(buffer, 0, read)
+        }
+        return output.toString(Charsets.UTF_8.name())
     }
 
     private fun Response.bodyOrThrow(asset: ReleaseAsset): ResponseBody {

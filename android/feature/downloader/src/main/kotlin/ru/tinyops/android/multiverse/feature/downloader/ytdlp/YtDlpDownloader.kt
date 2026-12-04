@@ -1,5 +1,6 @@
 package ru.tinyops.android.multiverse.feature.downloader.ytdlp
 
+import kotlinx.coroutines.CancellationException
 import ru.tinyops.android.multiverse.core.domain.CookieMaterializer
 import ru.tinyops.android.multiverse.core.domain.DownloadError
 import ru.tinyops.android.multiverse.core.domain.Downloader
@@ -167,7 +168,14 @@ class YtDlpDownloader(
 
     private suspend fun cookieOptions(platform: Platform): List<YtDlpOption> {
         val materializer = cookieMaterializer ?: return emptyList()
-        val cookieFile = runCatching { materializer.materialize(platform) }.getOrNull() ?: return emptyList()
+        val cookieFile =
+            try {
+                materializer.materialize(platform)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            } ?: return emptyList()
         return listOf(YtDlpOption("--cookies", cookieFile.absolutePath))
     }
 
@@ -226,7 +234,7 @@ class YtDlpDownloader(
             setOf(Platform.YOUTUBE, Platform.INSTAGRAM, Platform.TWITTER, Platform.REDDIT)
 
         val MEDIA_EXTENSIONS =
-            setOf("mp4", "mkv", "webm", "m4a", "mp3", "opus", "aac", "flv", "mov", "3gp", "ts")
+            setOf("mp4", "m4v", "mkv", "webm", "m4a", "mp3", "opus", "aac", "ogg", "flv", "mov", "3gp", "ts")
 
         val SUBTITLE_EXTENSIONS = setOf("vtt", "srt", "ass", "ssa")
 

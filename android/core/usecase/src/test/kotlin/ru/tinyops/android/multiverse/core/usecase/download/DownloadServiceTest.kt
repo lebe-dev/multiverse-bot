@@ -1,9 +1,11 @@
 package ru.tinyops.android.multiverse.core.usecase.download
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -189,6 +191,43 @@ class DownloadServiceTest {
             assertEquals(1, fixture.quality.formatCalls)
         }
 
+    @Test
+    fun `expected error on quality path does not fall through to composite`() =
+        runTest {
+            val fixture = fixture(qualityError = DownloadError.ContentUnavailable("private"))
+
+            val error = expectError(fixture, DownloadRequest(url = YOUTUBE_URL))
+
+            assertTrue(error is DownloadError.ContentUnavailable)
+            assertEquals(0, fixture.composite.calls)
+            assertTrue(fixture.reporter.errors.isEmpty())
+        }
+
+    @Test
+    fun `coroutine cancellation invokes backend cancel and marks job cancelled`() =
+        runTest {
+            val fixture = fixture(qualityError = CancellationException("cancelled"))
+
+            val error = expectError(fixture, DownloadRequest(url = YOUTUBE_URL, jobId = "job-cancel"))
+
+            assertTrue(error is CancellationException)
+            assertEquals(1, fixture.cancelCalls.size)
+            assertEquals(DownloadStatus.CANCELLED, fixture.jobs.all().single().status)
+            assertTrue(fixture.reporter.errors.isEmpty())
+            assertFalse(fixture.service.cancel("job-cancel"))
+        }
+
+    @Test
+    fun `best quality uses downloadBest`() =
+        runTest {
+            val fixture = fixture(settings = AppSettings(defaultQuality = Quality.BEST))
+
+            fixture.service.download(DownloadRequest(url = YOUTUBE_URL))
+
+            assertEquals(1, fixture.quality.bestCalls)
+            assertEquals(0, fixture.composite.calls)
+        }
+
     private suspend fun expectError(
         fixture: Fixture,
         request: DownloadRequest,
@@ -198,6 +237,7 @@ class DownloadServiceTest {
         settings: AppSettings = AppSettings(),
         platform: Platform = Platform.YOUTUBE,
         compositeError: Throwable? = null,
+        qualityError: Throwable? = null,
         withQuality: Boolean = true,
     ): Fixture {
         val storage = FakeStorage(File(temp.toFile(), "work"))
@@ -205,6 +245,7 @@ class DownloadServiceTest {
         val jobs = FakeJobs()
         val reporter = FakeReporter()
         val processor = FakeMediaProcessor()
+        val cancelCalls = mutableListOf<String>()
         val settingsRepository = FakeSettings(settings)
         val fileStore =
             object : LibraryFileStore {
@@ -218,7 +259,7 @@ class DownloadServiceTest {
             }
         val retention = RetentionService(library, settingsRepository, fileStore, clock)
         val composite = FakeDownloader(mediaFile("clip.mp4"), platform, compositeError)
-        val quality = FakeQualityDownloader(mediaFile("audio.m4a"), platform)
+        val quality = FakeQualityDownloader(mediaFile("audio.m4a"), platform, qualityError)
         val engines =
             object : DownloadEngineProvider {
                 override fun detector(settings: AppSettings): PlatformDetector =
@@ -235,7 +276,10 @@ class DownloadServiceTest {
                     DownloadBackends(
                         downloader = composite,
                         qualityDownloader = quality.takeIf { withQuality },
-                        cancel = { true },
+                        cancel = {
+                            cancelCalls += processId
+                            true
+                        },
                     )
             }
         val service =
@@ -252,7 +296,7 @@ class DownloadServiceTest {
                 reporter = reporter,
                 clock = clock,
             )
-        return Fixture(service, storage, library, jobs, reporter, composite, quality, processor)
+        return Fixture(service, storage, library, jobs, reporter, composite, quality, processor, cancelCalls)
     }
 
     private fun mediaFile(name: String): File = File(temp.toFile(), name).apply { writeBytes(ByteArray(32)) }
@@ -266,6 +310,7 @@ class DownloadServiceTest {
         val composite: FakeDownloader,
         val quality: FakeQualityDownloader,
         val processor: FakeMediaProcessor,
+        val cancelCalls: MutableList<String>,
     )
 }
 
@@ -448,8 +493,10 @@ private class FakeDownloader(
 private class FakeQualityDownloader(
     private val file: File,
     private val platform: Platform,
+    private val error: Throwable? = null,
 ) : QualityCapableDownloader {
     var requestedQuality: Quality? = null
+    var bestCalls = 0
     var audioCalls = 0
     var formatCalls = 0
 
@@ -462,10 +509,15 @@ private class FakeQualityDownloader(
         quality: Quality,
     ): MediaResult {
         requestedQuality = quality
+        error?.let { throw it }
         return result(url, MediaType.VIDEO)
     }
 
-    override suspend fun downloadBest(url: String): MediaResult = downloadQuality(url, Quality.BEST)
+    override suspend fun downloadBest(url: String): MediaResult {
+        bestCalls++
+        error?.let { throw it }
+        return downloadQuality(url, Quality.BEST)
+    }
 
     override suspend fun downloadAudio(url: String): MediaResult {
         audioCalls++

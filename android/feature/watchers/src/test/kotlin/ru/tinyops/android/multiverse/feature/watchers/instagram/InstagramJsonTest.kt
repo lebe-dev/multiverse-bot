@@ -93,6 +93,28 @@ class InstagramJsonTest {
     }
 
     @Test
+    fun `reels media handles explicit json null fields without crashing`() {
+        val items =
+            InstagramJson.parseReelsMedia(
+                """{"reels_media":[{"items":[{"id":"1","pk":null,"story_reshares":null}]}]}""",
+            )
+
+        assertEquals(1, items.size)
+        assertEquals("", items[0].pk)
+        assertTrue(items[0].reshareUsername == null)
+        assertTrue(items[0].reshareStoryId == null)
+
+        val post =
+            InstagramJson.parsePostPlaylist(
+                """{"entries":[{"id":"p1","title":null,"url":null,"timestamp":null}]}""",
+                "user",
+            ).single()
+        assertEquals("", post.title)
+        assertEquals("https://www.instagram.com/p/p1/", post.url)
+        assertEquals(Instant.EPOCH, post.timestamp)
+    }
+
+    @Test
     fun `story ids match by id, pk, or prefix`() {
         val item = ReelsItem("123_456", "123", null, null)
 

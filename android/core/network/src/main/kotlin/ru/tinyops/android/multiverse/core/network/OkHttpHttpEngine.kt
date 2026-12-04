@@ -1,6 +1,7 @@
 package ru.tinyops.android.multiverse.core.network
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
@@ -18,13 +19,19 @@ class OkHttpHttpEngine(
 ) : HttpEngine {
     override suspend fun execute(request: HttpRequest): HttpResponse =
         withContext(Dispatchers.IO) {
-            client.newCall(toOkHttpRequest(request)).execute().use { response ->
-                HttpResponse(
-                    statusCode = response.code,
-                    body = response.body.bytes(),
-                    finalUrl = response.request.url.toString(),
-                    headers = response.headers.toMap(),
-                )
+            val call = client.newCall(toOkHttpRequest(request))
+            val cancelHandle = coroutineContext[Job]?.invokeOnCompletion { if (it != null) call.cancel() }
+            try {
+                call.execute().use { response ->
+                    HttpResponse(
+                        statusCode = response.code,
+                        body = response.body.bytes(),
+                        finalUrl = response.request.url.toString(),
+                        headers = response.headers.toMap(),
+                    )
+                }
+            } finally {
+                cancelHandle?.dispose()
             }
         }
 
@@ -33,15 +40,26 @@ class OkHttpHttpEngine(
         target: File,
     ): Long =
         withContext(Dispatchers.IO) {
-            client.newCall(toOkHttpRequest(request)).execute().use { response ->
-                if (!response.isSuccessful) {
-                    throw IOException("unexpected status ${response.code} for ${request.url}")
+            val call = client.newCall(toOkHttpRequest(request))
+            val cancelHandle = coroutineContext[Job]?.invokeOnCompletion { if (it != null) call.cancel() }
+            try {
+                call.execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw IOException("unexpected status ${response.code} for ${request.url}")
+                    }
+                    target.parentFile?.mkdirs()
+                    try {
+                        response.body.byteStream().use { input ->
+                            target.outputStream().use { output -> input.copyTo(output) }
+                        }
+                    } catch (error: Throwable) {
+                        target.delete()
+                        throw error
+                    }
+                    target.length()
                 }
-                target.parentFile?.mkdirs()
-                response.body.byteStream().use { input ->
-                    target.outputStream().use { output -> input.copyTo(output) }
-                }
-                target.length()
+            } finally {
+                cancelHandle?.dispose()
             }
         }
 

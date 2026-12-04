@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
                             gitHash = BuildConfig.GIT_HASH,
                             darkTheme = darkTheme,
                             launchRequest = launchRequest,
-                            onLaunchHandled = { launchRequest.value = null },
+                            onLaunchHandled = ::clearLaunchRequest,
                         )
                     }
                 }
@@ -91,6 +91,13 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         launchRequest.value = readLaunchRequest(intent)
+    }
+
+    private fun clearLaunchRequest() {
+        launchRequest.value = null
+        intent?.removeExtra(AndroidUpdateNotifier.EXTRA_OPEN_UPDATER)
+        intent?.removeExtra(WatcherNotifications.EXTRA_OPEN_WATCHERS)
+        intent?.removeExtra(DownloadNotifications.EXTRA_OPEN_LIBRARY)
     }
 
     private fun readLaunchRequest(intent: Intent?): LaunchRequest? =

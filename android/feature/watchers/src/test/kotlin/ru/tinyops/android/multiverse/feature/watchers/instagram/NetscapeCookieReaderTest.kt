@@ -43,6 +43,23 @@ class NetscapeCookieReaderTest {
     }
 
     @Test
+    fun `reads httpOnly cookies and rejects lookalike domains`() {
+        val file = temporaryFolder.newFile("httponly.txt")
+        file.writeText(
+            """
+            # Netscape HTTP Cookie File
+            #HttpOnly_.instagram.com	TRUE	/	TRUE	0	sessionid	secret_session
+            notinstagram.com	TRUE	/	TRUE	0	sessionid	spoofed
+            sub.instagram.com	TRUE	/	TRUE	0	csrftoken	tok123
+            """.trimIndent(),
+        )
+
+        val cookies = NetscapeCookieReader.read(file, "instagram.com")
+
+        assertEquals(mapOf("sessionid" to "secret_session", "csrftoken" to "tok123"), cookies)
+    }
+
+    @Test
     fun `builds the cookie header`() {
         val header = NetscapeCookieReader.header(linkedMapOf("sessionid" to "abc", "csrftoken" to "def"))
 

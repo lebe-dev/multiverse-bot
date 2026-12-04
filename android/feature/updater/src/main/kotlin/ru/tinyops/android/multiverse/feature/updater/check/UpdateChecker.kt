@@ -64,7 +64,6 @@ class UpdateChecker(
                 metadata.update(cached.etag, now)
                 return UpdateCheckResult.UpToDate(now)
             }
-            metadata.update(FeedEtag.encode(channel, feed.etag), now)
             val update =
                 ReleaseSelector.select(
                     releases = feed.releases,
@@ -72,7 +71,15 @@ class UpdateChecker(
                     deviceAbis = device.supportedAbis,
                     includePrereleases = settings.betaChannelEnabled,
                 )
-            if (update != null) UpdateCheckResult.Available(update, now) else UpdateCheckResult.UpToDate(now)
+            if (update != null) {
+                // Do not cache the ETag while an update is pending; otherwise a 304 on a
+                // follow-up check (such as tapping the update notification) would report UpToDate.
+                metadata.update(null, now)
+                UpdateCheckResult.Available(update, now)
+            } else {
+                metadata.update(FeedEtag.encode(channel, feed.etag), now)
+                UpdateCheckResult.UpToDate(now)
+            }
         } catch (error: UpdateError) {
             UpdateCheckResult.Failed(error, clock.instant())
         }

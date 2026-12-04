@@ -32,35 +32,37 @@ class InstagramStoryFetcher(
     ): StoryMedia {
         val directory = File(workDirectory, "story-$storyId-${UUID.randomUUID()}")
         directory.mkdirs()
-        val template = File(directory, "%(id)s.%(ext)s").absolutePath
-        val arguments =
-            mutableListOf(
-                "--match-filter",
-                "id=$storyId",
-                "--no-warnings",
-                "-o",
-                template,
-            )
-        addCookieArgument(arguments)
-        val result = runner.execute(YtDlpRequest(url = storiesUrl(username), rawArguments = arguments))
-        if (!result.isSuccess) {
-            directory.deleteRecursively()
-            throw IOException("yt-dlp download story $storyId failed")
-        }
+        try {
+            val template = File(directory, "%(id)s.%(ext)s").absolutePath
+            val arguments =
+                mutableListOf(
+                    "--match-filter",
+                    "id=$storyId",
+                    "--no-warnings",
+                    "-o",
+                    template,
+                )
+            addCookieArgument(arguments)
+            val result = runner.execute(YtDlpRequest(url = storiesUrl(username), rawArguments = arguments))
+            if (!result.isSuccess) {
+                throw IOException("yt-dlp download story $storyId failed")
+            }
 
-        val files = directory.listFiles()?.sortedBy { it.name }.orEmpty()
-        val file = InstagramMediaFiles.findFileById(files, storyId)
-        if (file == null) {
+            val files = directory.listFiles()?.sortedBy { it.name }.orEmpty()
+            val file =
+                InstagramMediaFiles.findFileById(files, storyId)
+                    ?: throw IOException("no files downloaded for story $storyId")
+            return StoryMedia(
+                storyId = storyId,
+                username = username,
+                filePath = file.absolutePath,
+                type = InstagramMediaFiles.detectMediaType(file.name),
+                size = file.length(),
+            )
+        } catch (error: Throwable) {
             directory.deleteRecursively()
-            throw IOException("no files downloaded for story $storyId")
+            throw error
         }
-        return StoryMedia(
-            storyId = storyId,
-            username = username,
-            filePath = file.absolutePath,
-            type = InstagramMediaFiles.detectMediaType(file.name),
-            size = file.length(),
-        )
     }
 
     private suspend fun addCookieArgument(arguments: MutableList<String>) {

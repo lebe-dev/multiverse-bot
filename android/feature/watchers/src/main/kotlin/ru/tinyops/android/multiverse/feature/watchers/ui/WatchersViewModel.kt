@@ -123,6 +123,7 @@ class WatchersViewModel
                         WatcherKind.INSTAGRAM_STORIES -> stories.poll()
                         WatcherKind.INSTAGRAM_POSTS -> posts.poll()
                     }
+                    stateStore.markChecked(kind, Instant.now())
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
@@ -135,6 +136,7 @@ class WatchersViewModel
         }
 
         fun subscribe(input: String) {
+            if (adding.value) return
             val kind = uiState.value.selectedKind
             if (input.isBlank()) {
                 message.value = WatcherMessage.INVALID_INPUT

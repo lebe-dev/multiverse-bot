@@ -11,10 +11,12 @@ import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -85,8 +87,10 @@ class DownloadWorker
                     Result.failure()
                 } finally {
                     watcher.cancel()
-                    publisher.close()
-                    notifications.dismiss(jobId)
+                    withContext(NonCancellable) {
+                        publisher.close()
+                        notifications.dismiss(jobId)
+                    }
                 }
             }
         }
@@ -119,12 +123,14 @@ class DownloadWorker
             private val lock = Any()
             private var lastStage: DownloadStage? = null
             private var lastPercent = -1
+            private var closed = false
 
             fun publish(
                 stage: DownloadStage,
                 percent: Int,
             ) {
                 synchronized(lock) {
+                    if (closed) return
                     if (stage == lastStage && percent - lastPercent < PROGRESS_STEP) return
                     lastStage = stage
                     lastPercent = percent
@@ -140,11 +146,17 @@ class DownloadWorker
                         errorReporter.reportWarning(TAG, "failed to update progress for $jobId", error)
                     }
                 }
-                scope.launch { notifications.progress(jobId, label, stage, percent, cancelIntent) }
+                scope.launch {
+                    val active = synchronized(lock) { !closed }
+                    if (active) {
+                        notifications.progress(jobId, label, stage, percent, cancelIntent)
+                    }
+                }
             }
 
-            fun close() {
-                scope.cancel()
+            suspend fun close() {
+                synchronized(lock) { closed = true }
+                scope.coroutineContext[Job]?.cancelAndJoin()
             }
         }
 

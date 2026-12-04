@@ -3,6 +3,7 @@ package ru.tinyops.android.multiverse.feature.updater.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,7 +44,19 @@ class UpdaterViewModel
             }
             viewModelScope.launch {
                 mutableState.update { it.copy(phase = UpdaterPhase.CHECKING, message = null) }
-                when (val result = checker.check()) {
+                val result =
+                    try {
+                        checker.check()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        errorReporter.reportError("UpdaterViewModel", "update check failed", error)
+                        mutableState.update {
+                            it.copy(phase = UpdaterPhase.FAILED, update = null, message = error.message)
+                        }
+                        return@launch
+                    }
+                when (result) {
                     is UpdateCheckResult.Available ->
                         mutableState.update {
                             it.copy(phase = UpdaterPhase.UPDATE_AVAILABLE, update = result.update)

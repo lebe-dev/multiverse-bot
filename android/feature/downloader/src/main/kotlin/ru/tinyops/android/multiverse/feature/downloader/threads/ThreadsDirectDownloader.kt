@@ -57,18 +57,27 @@ class ThreadsDirectDownloader(
         }
 
     private suspend fun extractPost(postUrl: String): ThreadsPostMedia {
-        var mainError: DownloadError? = null
-        try {
-            return fetchPostMedia(postUrl)
-        } catch (error: Throwable) {
-            mainError = error.toDownloadError("threads: fetch page")
-        }
+        val mainError =
+            try {
+                return fetchPostMedia(postUrl)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                error.toDownloadError("threads: fetch page")
+            }
 
-        val embed = runCatching { ThreadsPostMedia(ThreadsSsrParser.parseEmbed(fetchPage(embedUrl(postUrl)))) }
-        return embed.getOrElse { embedError ->
-            throw mainError ?: embedError.toDownloadError("threads: fetch embed")
-        }
+        return fetchEmbedMedia(postUrl) ?: throw mainError
     }
+
+    @Suppress("SwallowedException")
+    private suspend fun fetchEmbedMedia(postUrl: String): ThreadsPostMedia? =
+        try {
+            ThreadsPostMedia(ThreadsSsrParser.parseEmbed(fetchPage(embedUrl(postUrl))))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (ignored: Throwable) {
+            null
+        }
 
     private suspend fun fetchPostMedia(postUrl: String): ThreadsPostMedia =
         ThreadsSsrParser.parsePost(fetchPage(pageUrl(postUrl)), ThreadsUrl.shortcode(postUrl))

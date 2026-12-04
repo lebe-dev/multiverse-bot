@@ -1,6 +1,9 @@
 package ru.tinyops.android.multiverse.core.usecase.watch
 
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -49,10 +52,44 @@ class WatchServiceTest {
     @Test
     fun `subscription limit is enforced`() =
         runTest {
+            val first = service(limits = WatchLimits(maxSubscriptions = 1), channelId = "UC123")
+            first.subscribe("UC123")
+
+            assertFailsWith<WatchError.MaxSubscriptions> {
+                service(limits = WatchLimits(maxSubscriptions = 1), channelId = "UC456").subscribe("UC456")
+            }
+        }
+
+    @Test
+    fun `duplicate subscribe at limit throws already subscribed`() =
+        runTest {
             val service = service(limits = WatchLimits(maxSubscriptions = 1))
             service.subscribe("UC123")
 
-            assertFailsWith<WatchError.MaxSubscriptions> { service.subscribe("UC456") }
+            assertFailsWith<AlreadySubscribedException> { service.subscribe("UC123") }
+        }
+
+    @Test
+    fun `outer timeout cancellation propagates out of poll`() =
+        runTest {
+            store.addSubscription("UC123", "Channel")
+            val slowFetcher =
+                YoutubeFeedFetcher {
+                    delay(5_000)
+                    emptyList()
+                }
+            val service =
+                WatchService(
+                    store = store,
+                    fetcher = slowFetcher,
+                    resolver = YoutubeChannelResolver { ResolvedChannel("UC123", "Channel") },
+                    notifier = notifier,
+                    clock = FixedClock.clock,
+                )
+
+            assertFailsWith<TimeoutCancellationException> {
+                withTimeout(50) { service.poll() }
+            }
         }
 
     @Test
