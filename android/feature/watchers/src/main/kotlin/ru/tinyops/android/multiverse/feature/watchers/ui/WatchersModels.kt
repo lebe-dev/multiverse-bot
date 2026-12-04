@@ -47,9 +47,9 @@ data class WatchersCallbacks(
     val onOpen: (WatcherEvent) -> Unit = {},
 )
 
-/** Tabs shown for the current Instagram toggle. */
-fun visibleWatcherKinds(instagramEnabled: Boolean): List<WatcherKind> =
-    if (instagramEnabled) {
+/** Tabs shown for the current Instagram watchers toggle. */
+fun visibleWatcherKinds(instagramWatchersEnabled: Boolean): List<WatcherKind> =
+    if (instagramWatchersEnabled) {
         listOf(WatcherKind.YOUTUBE, WatcherKind.INSTAGRAM_STORIES, WatcherKind.INSTAGRAM_POSTS)
     } else {
         listOf(WatcherKind.YOUTUBE)

@@ -76,7 +76,7 @@ class TransferService(
         if (data.version != CURRENT_EXPORT_VERSION) throw UnsupportedExportVersionException(data.version)
 
         val settingsApplied = data.settings?.let { applySettings(it) } ?: false
-        val instagramEnabled = settings.current().instagramFeaturesEnabled
+        val instagramWatchersEnabled = settings.current().instagramWatchersEnabled
 
         var youtubeAdded = 0
         var youtubeSkipped = 0
@@ -102,7 +102,7 @@ class TransferService(
             try {
                 stories.addSubscription(sub.username)
                 storiesAdded++
-                if (instagramEnabled) seedStories(sub.username)
+                if (instagramWatchersEnabled) seedStories(sub.username)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (duplicate: AlreadySubscribedException) {
@@ -119,7 +119,7 @@ class TransferService(
             try {
                 posts.addSubscription(sub.username)
                 postsAdded++
-                if (instagramEnabled) seedPosts(sub.username)
+                if (instagramWatchersEnabled) seedPosts(sub.username)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (duplicate: AlreadySubscribedException) {

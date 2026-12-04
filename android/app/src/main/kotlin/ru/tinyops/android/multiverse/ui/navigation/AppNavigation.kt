@@ -1,5 +1,7 @@
 package ru.tinyops.android.multiverse.ui.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -99,6 +101,10 @@ fun MultiverseNavHost(
                 Modifier
                     .padding(innerPadding)
                     .consumeWindowInsets(innerPadding),
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None },
         ) {
             AppDestination.entries.forEach { destination ->
                 composable(destination.route) {

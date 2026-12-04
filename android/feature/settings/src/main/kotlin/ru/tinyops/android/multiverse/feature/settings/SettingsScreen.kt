@@ -1,7 +1,6 @@
 package ru.tinyops.android.multiverse.feature.settings
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -102,6 +101,8 @@ fun SettingsScreen(
     var userAgentDialog by remember { mutableStateOf(false) }
     var pasteCookiePlatform by remember { mutableStateOf<Platform?>(null) }
     var cacheQuotaDialog by remember { mutableStateOf(false) }
+    var confirmClearUnpinned by remember { mutableStateOf(false) }
+    var confirmInstagramWatchers by remember { mutableStateOf(false) }
     var intervalEditor by remember { mutableStateOf<IntervalEditor?>(null) }
 
     BackHandler(enabled = activeSubpage != null) {
@@ -149,12 +150,8 @@ fun SettingsScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { contentPadding ->
-        AnimatedContent(
-            targetState = activeSubpage,
-            modifier = Modifier.fillMaxSize().padding(contentPadding),
-            label = "settings_subpage",
-        ) { subpage ->
-            when (subpage) {
+        Box(Modifier.fillMaxSize().padding(contentPadding)) {
+            when (activeSubpage) {
                 null ->
                     SettingsHub(
                         state = state,
@@ -170,6 +167,7 @@ fun SettingsScreen(
                         onEditCobalt = { cobaltDialog = true },
                         onEditUserAgent = { userAgentDialog = true },
                         onPasteCookie = { pasteCookiePlatform = it },
+                        onEnableInstagramWatchers = { confirmInstagramWatchers = true },
                     )
                 SettingsSubpage.STORAGE ->
                     StorageSubpage(
@@ -180,6 +178,7 @@ fun SettingsScreen(
                         },
                         onEditCacheQuota = { cacheQuotaDialog = true },
                         onEditInterval = { intervalEditor = it },
+                        onRequestClearUnpinned = { confirmClearUnpinned = true },
                     )
                 SettingsSubpage.SYSTEM ->
                     SystemSubpage(
@@ -215,6 +214,48 @@ fun SettingsScreen(
                         pendingRetention = null
                     },
                 ) { Text(stringResource(R.string.settings_retention_new_only)) }
+            },
+        )
+    }
+
+    if (confirmInstagramWatchers) {
+        AlertDialog(
+            onDismissRequest = { confirmInstagramWatchers = false },
+            title = { Text(stringResource(R.string.settings_instagram_watchers_warning_title)) },
+            text = { Text(stringResource(R.string.settings_instagram_watchers_warning_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        callbacks.onInstagramWatchers(true)
+                        confirmInstagramWatchers = false
+                    },
+                ) { Text(stringResource(R.string.settings_instagram_watchers_warning_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmInstagramWatchers = false }) {
+                    Text(stringResource(R.string.settings_cancel))
+                }
+            },
+        )
+    }
+
+    if (confirmClearUnpinned) {
+        AlertDialog(
+            onDismissRequest = { confirmClearUnpinned = false },
+            title = { Text(stringResource(R.string.settings_clear_unpinned_dialog_title)) },
+            text = { Text(stringResource(R.string.settings_clear_unpinned_dialog_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        callbacks.onClearUnpinned()
+                        confirmClearUnpinned = false
+                    },
+                ) { Text(stringResource(R.string.settings_clear_unpinned_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearUnpinned = false }) {
+                    Text(stringResource(R.string.settings_cancel))
+                }
             },
         )
     }
@@ -447,6 +488,7 @@ private fun EnginesSubpage(
     onEditCobalt: () -> Unit,
     onEditUserAgent: () -> Unit,
     onPasteCookie: (Platform) -> Unit,
+    onEnableInstagramWatchers: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag(SettingsTestTags.LIST),
@@ -484,11 +526,26 @@ private fun EnginesSubpage(
                         },
                         {
                             SwitchRow(
-                                title = stringResource(R.string.settings_instagram_features),
-                                subtitle = stringResource(R.string.settings_instagram_features_summary),
-                                checked = state.settings.instagramFeaturesEnabled,
-                                tag = SettingsTestTags.INSTAGRAM,
-                                onChange = callbacks.onInstagramFeatures,
+                                title = stringResource(R.string.settings_instagram_downloads),
+                                subtitle = stringResource(R.string.settings_instagram_downloads_summary),
+                                checked = state.settings.instagramDownloadsEnabled,
+                                tag = SettingsTestTags.INSTAGRAM_DOWNLOADS,
+                                onChange = callbacks.onInstagramDownloads,
+                            )
+                        },
+                        {
+                            SwitchRow(
+                                title = stringResource(R.string.settings_instagram_watchers),
+                                subtitle = stringResource(R.string.settings_instagram_watchers_summary),
+                                checked = state.settings.instagramWatchersEnabled,
+                                tag = SettingsTestTags.INSTAGRAM_WATCHERS,
+                                onChange = { enabled ->
+                                    if (enabled) {
+                                        onEnableInstagramWatchers()
+                                    } else {
+                                        callbacks.onInstagramWatchers(false)
+                                    }
+                                },
                             )
                         },
                         {
@@ -537,6 +594,7 @@ private fun StorageSubpage(
     onRequestRetention: (Long) -> Unit,
     onEditCacheQuota: () -> Unit,
     onEditInterval: (IntervalEditor) -> Unit,
+    onRequestClearUnpinned: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag(SettingsTestTags.LIST),
@@ -577,7 +635,7 @@ private fun StorageSubpage(
                                 TextButton(onClick = callbacks.onCleanExpired) {
                                     Text(stringResource(R.string.settings_clean_expired))
                                 }
-                                TextButton(onClick = callbacks.onClearUnpinned) {
+                                TextButton(onClick = onRequestClearUnpinned) {
                                     Text(stringResource(R.string.settings_clear_unpinned))
                                 }
                             }
@@ -607,7 +665,7 @@ private fun StorageSubpage(
                             onAction = { onEditInterval(IntervalEditor.YOUTUBE) },
                         )
                     }
-                    if (state.settings.instagramFeaturesEnabled) {
+                    if (state.settings.instagramWatchersEnabled) {
                         add {
                             ValueRow(
                                 title = stringResource(R.string.settings_stories_interval),
@@ -1179,6 +1237,7 @@ private fun retentionLabel(days: Long): String =
         7L -> stringResource(R.string.settings_retention_7)
         14L -> stringResource(R.string.settings_retention_14)
         30L -> stringResource(R.string.settings_retention_30)
+        90L -> stringResource(R.string.settings_retention_90)
         else -> "${days}d"
     }
 

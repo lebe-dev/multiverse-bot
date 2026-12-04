@@ -7,6 +7,7 @@
     <string name="watchers_add_field">Channel or profile</string>
     <string name="watchers_add_hint_youtube">Channel URL, @handle, or UC id</string>
     <string name="watchers_add_hint_instagram">Username or profile URL</string>
+    <string name="watchers_instagram_warning">Automated checks can make Instagram flag or block your account. Keep the default intervals.</string>
     <string name="watchers_cancel">Cancel</string>
     <string name="watchers_subscriptions">Subscriptions</string>
     <string name="watchers_recent">Recent</string>

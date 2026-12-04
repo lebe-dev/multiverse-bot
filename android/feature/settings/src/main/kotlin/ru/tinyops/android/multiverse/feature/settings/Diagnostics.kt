@@ -46,7 +46,10 @@ fun buildDiagnosticsLog(
         appendLine("Engines: youtube=${settings.youtubeEngine.value}, threads=${settings.threadsEngine.value}")
         appendLine("Cobalt API: ${settings.cobaltApiUrl}")
         appendLine("Browser User-Agent: ${settings.browserUserAgent}")
-        appendLine("Instagram features: ${onOff(settings.instagramFeaturesEnabled)}")
+        appendLine(
+            "Instagram: downloads=${onOff(settings.instagramDownloadsEnabled)}, " +
+                "watchers=${onOff(settings.instagramWatchersEnabled)}",
+        )
         appendLine(
             "Watchers: auto download=${onOff(settings.watchAutoDownload)}, " +
                 "youtube=${settings.watchYoutubeIntervalMinutes}m, " +

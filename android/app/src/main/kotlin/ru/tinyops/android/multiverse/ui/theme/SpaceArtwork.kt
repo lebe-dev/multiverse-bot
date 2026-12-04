@@ -1,5 +1,11 @@
 package ru.tinyops.android.multiverse.ui.theme
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +19,7 @@ import androidx.compose.foundation.progressSemantics
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -34,7 +41,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.tinyops.android.multiverse.R
+import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.random.Random
 
 private val Cobalt = Color(0xFF314AF2)
@@ -52,6 +61,18 @@ internal enum class SpacePlanet(val body: Color, val mark: Color) {
 
 @Composable
 internal fun SpaceStarfield() {
+    val twinkle = rememberInfiniteTransition(label = "starfield_twinkle")
+    val phase by
+        twinkle.animateFloat(
+            initialValue = 0f,
+            targetValue = (2 * PI).toFloat(),
+            animationSpec =
+                infiniteRepeatable(
+                    animation = tween(durationMillis = 6000, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart,
+                ),
+            label = "starfield_phase",
+        )
     Canvas(Modifier.fillMaxSize()) {
         val tile = 128.dp.toPx()
         val random = Random(74)
@@ -61,8 +82,11 @@ internal fun SpaceStarfield() {
             repeat(columns) { column ->
                 repeat(3) {
                     val point = Offset((column + random.nextFloat()) * tile, (row + random.nextFloat()) * tile)
+                    val starPhase = random.nextFloat() * (2 * PI).toFloat()
                     val radius = if (it == 0) 0.9.dp.toPx() else 0.55.dp.toPx()
-                    drawCircle(Starlight, radius = radius, center = point, alpha = if (it == 0) 0.54f else 0.35f)
+                    val baseAlpha = if (it == 0) 0.54f else 0.35f
+                    val blink = 0.25f + 0.75f * (0.5f + 0.5f * sin(phase + starPhase))
+                    drawCircle(Starlight, radius = radius, center = point, alpha = baseAlpha * blink)
                 }
             }
         }

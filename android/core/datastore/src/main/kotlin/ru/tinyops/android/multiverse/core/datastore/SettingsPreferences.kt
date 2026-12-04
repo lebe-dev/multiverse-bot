@@ -21,7 +21,9 @@ internal object SettingsKeys {
     val threadsEngine = stringPreferencesKey("threads_engine")
     val cobaltApiUrl = stringPreferencesKey("cobalt_api_url")
     val browserUserAgent = stringPreferencesKey("browser_user_agent")
-    val instagramFeaturesEnabled = booleanPreferencesKey("instagram_features_enabled")
+    val instagramDownloadsEnabled = booleanPreferencesKey("instagram_downloads_enabled")
+    val instagramWatchersEnabled = booleanPreferencesKey("instagram_watchers_enabled")
+    val legacyInstagramFeaturesEnabled = booleanPreferencesKey("instagram_features_enabled")
     val watchAutoDownload = booleanPreferencesKey("watch_auto_download")
     val watchYoutubeIntervalMinutes = longPreferencesKey("watch_youtube_interval_minutes")
     val watchInstagramStoriesIntervalHours = longPreferencesKey("watch_instagram_stories_interval_hours")
@@ -45,8 +47,14 @@ internal fun Preferences.toAppSettings(): AppSettings {
         threadsEngine = ThreadsEngine.fromValue(this[SettingsKeys.threadsEngine] ?: defaults.threadsEngine.value),
         cobaltApiUrl = this[SettingsKeys.cobaltApiUrl] ?: defaults.cobaltApiUrl,
         browserUserAgent = this[SettingsKeys.browserUserAgent] ?: defaults.browserUserAgent,
-        instagramFeaturesEnabled =
-            this[SettingsKeys.instagramFeaturesEnabled] ?: defaults.instagramFeaturesEnabled,
+        instagramDownloadsEnabled =
+            this[SettingsKeys.instagramDownloadsEnabled]
+                ?: this[SettingsKeys.legacyInstagramFeaturesEnabled]
+                ?: defaults.instagramDownloadsEnabled,
+        instagramWatchersEnabled =
+            this[SettingsKeys.instagramWatchersEnabled]
+                ?: this[SettingsKeys.legacyInstagramFeaturesEnabled]
+                ?: defaults.instagramWatchersEnabled,
         watchAutoDownload = this[SettingsKeys.watchAutoDownload] ?: defaults.watchAutoDownload,
         watchYoutubeIntervalMinutes =
             this[SettingsKeys.watchYoutubeIntervalMinutes] ?: defaults.watchYoutubeIntervalMinutes,
@@ -74,7 +82,9 @@ internal fun MutablePreferences.writeAppSettings(settings: AppSettings) {
     this[SettingsKeys.threadsEngine] = settings.threadsEngine.value
     this[SettingsKeys.cobaltApiUrl] = settings.cobaltApiUrl
     this[SettingsKeys.browserUserAgent] = settings.browserUserAgent
-    this[SettingsKeys.instagramFeaturesEnabled] = settings.instagramFeaturesEnabled
+    this[SettingsKeys.instagramDownloadsEnabled] = settings.instagramDownloadsEnabled
+    this[SettingsKeys.instagramWatchersEnabled] = settings.instagramWatchersEnabled
+    remove(SettingsKeys.legacyInstagramFeaturesEnabled)
     this[SettingsKeys.watchAutoDownload] = settings.watchAutoDownload
     this[SettingsKeys.watchYoutubeIntervalMinutes] = settings.watchYoutubeIntervalMinutes
     this[SettingsKeys.watchInstagramStoriesIntervalHours] = settings.watchInstagramStoriesIntervalHours

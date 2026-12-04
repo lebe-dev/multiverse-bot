@@ -548,15 +548,24 @@ private fun AddSubscriptionDialog(
         onDismissRequest = { if (!adding) onDismiss() },
         title = { Text(stringResource(R.string.watchers_add_title, kindLabel(kind))) },
         text = {
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                singleLine = true,
-                enabled = !adding,
-                label = { Text(stringResource(R.string.watchers_add_field)) },
-                placeholder = { Text(hint) },
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    singleLine = true,
+                    enabled = !adding,
+                    label = { Text(stringResource(R.string.watchers_add_field)) },
+                    placeholder = { Text(hint) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (kind != WatcherKind.YOUTUBE) {
+                    Text(
+                        text = stringResource(R.string.watchers_instagram_warning),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
         },
         confirmButton = {
             TextButton(

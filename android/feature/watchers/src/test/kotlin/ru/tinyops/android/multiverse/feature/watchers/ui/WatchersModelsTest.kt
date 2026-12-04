@@ -13,14 +13,14 @@ import java.time.Instant
 class WatchersModelsTest {
     @Test
     fun `instagram tabs are hidden while the feature is off`() {
-        assertEquals(listOf(WatcherKind.YOUTUBE), visibleWatcherKinds(instagramEnabled = false))
+        assertEquals(listOf(WatcherKind.YOUTUBE), visibleWatcherKinds(instagramWatchersEnabled = false))
     }
 
     @Test
     fun `all tabs are visible when instagram is enabled`() {
         assertEquals(
             listOf(WatcherKind.YOUTUBE, WatcherKind.INSTAGRAM_STORIES, WatcherKind.INSTAGRAM_POSTS),
-            visibleWatcherKinds(instagramEnabled = true),
+            visibleWatcherKinds(instagramWatchersEnabled = true),
         )
     }
 

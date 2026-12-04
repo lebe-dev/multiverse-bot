@@ -18,7 +18,7 @@ class WatcherSchedulePlannerTest {
         val disabled = WatcherSchedulePlanner.specs(AppSettings())
         assertEquals(listOf(WatcherSchedulePlanner.YOUTUBE_WORK_NAME), disabled.map { it.name })
 
-        val enabled = WatcherSchedulePlanner.specs(AppSettings(instagramFeaturesEnabled = true))
+        val enabled = WatcherSchedulePlanner.specs(AppSettings(instagramWatchersEnabled = true))
         assertEquals(
             listOf(
                 WatcherSchedulePlanner.YOUTUBE_WORK_NAME,
@@ -31,7 +31,7 @@ class WatcherSchedulePlannerTest {
 
     @Test
     fun `default intervals are fifteen minutes and twenty four hours`() {
-        val specs = WatcherSchedulePlanner.specs(AppSettings(instagramFeaturesEnabled = true))
+        val specs = WatcherSchedulePlanner.specs(AppSettings(instagramWatchersEnabled = true))
 
         assertEquals(Duration.ofMinutes(15), specs[0].interval)
         assertEquals(Duration.ofHours(24), specs[1].interval)
@@ -44,7 +44,7 @@ class WatcherSchedulePlannerTest {
     fun `wifi only maps to unmetered schedules`() {
         val specs =
             WatcherSchedulePlanner.specs(
-                AppSettings(instagramFeaturesEnabled = true, wifiOnlyBackground = true),
+                AppSettings(instagramWatchersEnabled = true, wifiOnlyBackground = true),
             )
 
         assertTrue(specs.all { it.unmeteredOnly })
@@ -55,7 +55,7 @@ class WatcherSchedulePlannerTest {
         val specs =
             WatcherSchedulePlanner.specs(
                 AppSettings(
-                    instagramFeaturesEnabled = true,
+                    instagramWatchersEnabled = true,
                     watchYoutubeIntervalMinutes = 1,
                     watchInstagramStoriesIntervalHours = 0,
                     watchInstagramPostsIntervalHours = 0,
@@ -99,7 +99,7 @@ class WatcherSchedulerTest {
     @Test
     fun `enabling instagram registers every schedule`() =
         runTest {
-            val settings = FakeSettings(AppSettings(instagramFeaturesEnabled = true))
+            val settings = FakeSettings(AppSettings(instagramWatchersEnabled = true))
             val backend = RecordingBackend()
             val scheduler = WatcherScheduler(settings, backend)
 
@@ -112,12 +112,12 @@ class WatcherSchedulerTest {
     @Test
     fun `turning instagram off on the next sync cancels its workers`() =
         runTest {
-            val settings = FakeSettings(AppSettings(instagramFeaturesEnabled = true))
+            val settings = FakeSettings(AppSettings(instagramWatchersEnabled = true))
             val backend = RecordingBackend()
             val scheduler = WatcherScheduler(settings, backend)
             scheduler.syncCurrent()
 
-            settings.state.value = AppSettings(instagramFeaturesEnabled = false)
+            settings.state.value = AppSettings(instagramWatchersEnabled = false)
             scheduler.syncCurrent()
 
             assertTrue(backend.cancelled.contains(WatcherSchedulePlanner.STORIES_WORK_NAME))

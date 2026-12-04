@@ -31,8 +31,13 @@
     <string name="settings_edit">Edit</string>
     <string name="settings_save">Save</string>
     <string name="settings_cancel">Cancel</string>
-    <string name="settings_instagram_features">Instagram features</string>
-    <string name="settings_instagram_features_summary">Enable Instagram downloads, watchers, and cookies</string>
+    <string name="settings_instagram_downloads">Instagram downloads</string>
+    <string name="settings_instagram_downloads_summary">Download links from Instagram</string>
+    <string name="settings_instagram_watchers">Instagram watchers</string>
+    <string name="settings_instagram_watchers_summary">Monitor stories and posts for new content</string>
+    <string name="settings_instagram_watchers_warning_title">Enable Instagram watchers?</string>
+    <string name="settings_instagram_watchers_warning_body">Frequent automated checks can make Instagram flag or block your account. Keep the default intervals and use cookies from an account you can risk.</string>
+    <string name="settings_instagram_watchers_warning_confirm">Enable</string>
 
     <string name="settings_section_watchers">Watchers</string>
     <string name="settings_watch_auto_download">Auto-download new items</string>
@@ -53,6 +58,7 @@
     <string name="settings_retention_7">7d</string>
     <string name="settings_retention_14">14d</string>
     <string name="settings_retention_30">30d</string>
+    <string name="settings_retention_90">90d</string>
     <string name="settings_retention_dialog_title">Apply the new retention period?</string>
     <string name="settings_retention_dialog_body">Existing unpinned downloads can be updated to the new period.</string>
     <string name="settings_retention_apply_existing">Update existing</string>
@@ -61,6 +67,9 @@
     <string name="settings_cache_usage">%1$s of %2$s used</string>
     <string name="settings_clean_expired">Clean expired now</string>
     <string name="settings_clear_unpinned">Clear all unpinned</string>
+    <string name="settings_clear_unpinned_dialog_title">Delete all unpinned items?</string>
+    <string name="settings_clear_unpinned_dialog_body">Every downloaded item without a pin will be removed. This cannot be undone.</string>
+    <string name="settings_clear_unpinned_confirm">Delete</string>
     <string name="settings_cleaned">Removed %1$d expired items</string>
     <string name="settings_cleared">Removed %1$d items</string>
     <string name="settings_retention_updated">Retention updated, %1$d items recalculated</string>

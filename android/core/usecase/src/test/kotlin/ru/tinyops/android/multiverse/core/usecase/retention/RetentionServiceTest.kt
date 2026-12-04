@@ -25,7 +25,7 @@ class RetentionServiceTest {
         runTest {
             val service = service()
 
-            assertEquals(now.plusSeconds(7 * 86_400), service.expiryFor(now))
+            assertEquals(now.plusSeconds(30 * 86_400), service.expiryFor(now))
         }
 
     @Test
@@ -121,8 +121,8 @@ class RetentionServiceTest {
     @Test
     fun `recalculate expiry only changes unpinned items`() =
         runTest {
-            val pinned = media("pinned", expiresAt = now.plusSeconds(7 * 86_400), pinned = true)
-            val store = FakeLibraryStore(media("free", expiresAt = now.plusSeconds(7 * 86_400)), pinned)
+            val pinned = media("pinned", expiresAt = now.plusSeconds(30 * 86_400), pinned = true)
+            val store = FakeLibraryStore(media("free", expiresAt = now.plusSeconds(30 * 86_400)), pinned)
             val service = service(store = store)
 
             assertEquals(1, service.recalculateExpiryForUnpinned(3))
@@ -186,7 +186,7 @@ class RetentionServiceTest {
         runTest {
             val service = service()
 
-            assertEquals(now.plusSeconds(7 * 86_400), service.defaultExpiry())
+            assertEquals(now.plusSeconds(30 * 86_400), service.defaultExpiry())
         }
 
     private fun service(
@@ -204,7 +204,7 @@ class RetentionServiceTest {
 
     private fun media(
         id: String,
-        expiresAt: Instant? = now.plusSeconds(7 * 86_400),
+        expiresAt: Instant? = now.plusSeconds(30 * 86_400),
         pinned: Boolean = false,
         size: Long = 10,
     ): DownloadedMedia =

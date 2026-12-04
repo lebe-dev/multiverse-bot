@@ -54,10 +54,11 @@ enum class Retention(val days: Long) {
     DAYS_7(7),
     DAYS_14(14),
     DAYS_30(30),
+    DAYS_90(90),
     ;
 
     companion object {
-        val default: Retention = DAYS_7
+        val default: Retention = DAYS_30
 
         fun fromDays(days: Long): Retention = entries.firstOrNull { it.days == days } ?: default
     }
@@ -73,7 +74,8 @@ data class AppSettings(
     val threadsEngine: ThreadsEngine = ThreadsEngine.DEFAULT,
     val cobaltApiUrl: String = DEFAULT_COBALT_API_URL,
     val browserUserAgent: String = DEFAULT_BROWSER_USER_AGENT,
-    val instagramFeaturesEnabled: Boolean = false,
+    val instagramDownloadsEnabled: Boolean = true,
+    val instagramWatchersEnabled: Boolean = false,
     val watchAutoDownload: Boolean = false,
     val watchYoutubeIntervalMinutes: Long = 15,
     val watchInstagramStoriesIntervalHours: Long = 24,

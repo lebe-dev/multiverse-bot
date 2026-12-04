@@ -14,7 +14,7 @@ class DiagnosticsTest {
             SettingsUiState(
                 settings =
                     AppSettings(
-                        instagramFeaturesEnabled = true,
+                        instagramDownloadsEnabled = true,
                         sentryEnabled = true,
                     ),
                 cookies =

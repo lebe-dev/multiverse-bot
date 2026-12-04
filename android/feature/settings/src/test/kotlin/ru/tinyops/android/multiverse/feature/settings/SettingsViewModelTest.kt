@@ -59,11 +59,11 @@ class SettingsViewModelTest {
             advanceUntilIdle()
 
             viewModel.setPlayerMode(PlayerMode.SYSTEM_CHOOSER)
-            viewModel.setInstagramFeatures(true)
+            viewModel.setInstagramWatchers(true)
             advanceUntilIdle()
 
             assertEquals(PlayerMode.SYSTEM_CHOOSER, viewModel.uiState.value.settings.playerMode)
-            assertTrue(viewModel.uiState.value.settings.instagramFeaturesEnabled)
+            assertTrue(viewModel.uiState.value.settings.instagramWatchersEnabled)
             assertTrue(backend.syncedCount >= 1)
         }
 

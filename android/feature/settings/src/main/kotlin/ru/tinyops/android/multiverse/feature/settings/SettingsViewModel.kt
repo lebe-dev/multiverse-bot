@@ -110,8 +110,10 @@ class SettingsViewModel
 
         fun setBrowserUserAgent(value: String) = mutate { it.copy(browserUserAgent = value.trim()) }
 
-        fun setInstagramFeatures(value: Boolean) =
-            mutate(resyncWatchers = true) { it.copy(instagramFeaturesEnabled = value) }
+        fun setInstagramDownloads(value: Boolean) = mutate { it.copy(instagramDownloadsEnabled = value) }
+
+        fun setInstagramWatchers(value: Boolean) =
+            mutate(resyncWatchers = true) { it.copy(instagramWatchersEnabled = value) }
 
         fun setWatchAutoDownload(value: Boolean) = mutate { it.copy(watchAutoDownload = value) }
 

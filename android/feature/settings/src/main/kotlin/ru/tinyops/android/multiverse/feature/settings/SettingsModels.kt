@@ -65,7 +65,9 @@ data class SettingsUiState(
     val visibleCookies: List<CookiePlatformStatus>
         get() =
             cookies.filter { status ->
-                status.platform != Platform.INSTAGRAM || settings.instagramFeaturesEnabled
+                status.platform != Platform.INSTAGRAM ||
+                    settings.instagramDownloadsEnabled ||
+                    settings.instagramWatchersEnabled
             }
 }
 
@@ -79,7 +81,8 @@ data class SettingsCallbacks(
     val onThreadsEngine: (ThreadsEngine) -> Unit = {},
     val onCobaltUrl: (String) -> Unit = {},
     val onBrowserUserAgent: (String) -> Unit = {},
-    val onInstagramFeatures: (Boolean) -> Unit = {},
+    val onInstagramDownloads: (Boolean) -> Unit = {},
+    val onInstagramWatchers: (Boolean) -> Unit = {},
     val onWatchAutoDownload: (Boolean) -> Unit = {},
     val onYoutubeInterval: (Long) -> Unit = {},
     val onStoriesInterval: (Long) -> Unit = {},
@@ -106,7 +109,8 @@ data class SettingsCallbacks(
 /** Stable semantics tags used by the Compose tests. */
 object SettingsTestTags {
     const val LIST: String = "settings_list"
-    const val INSTAGRAM: String = "settings_toggle_instagram"
+    const val INSTAGRAM_DOWNLOADS: String = "settings_toggle_instagram_downloads"
+    const val INSTAGRAM_WATCHERS: String = "settings_toggle_instagram_watchers"
     const val AUTO_UPDATE: String = "settings_toggle_auto_update"
     const val BETA_CHANNEL: String = "settings_toggle_beta_channel"
     const val WATCH_AUTO_DOWNLOAD: String = "settings_toggle_watch_auto_download"
@@ -136,7 +140,7 @@ val cookiePlatforms: List<Platform> =
 fun defaultCookieStatuses(): List<CookiePlatformStatus> = cookiePlatforms.map { CookiePlatformStatus(it, null) }
 
 /** Retention preset labels in display order. */
-val retentionDays: List<Long> = listOf(1, 3, 7, 14, 30)
+val retentionDays: List<Long> = listOf(1, 3, 7, 14, 30, 90)
 
 /** Cache quota presets in bytes. */
 val cacheQuotaBytes: List<Long> = listOf(1L, 2L, 4L, 8L).map { it * 1024 * 1024 * 1024 }

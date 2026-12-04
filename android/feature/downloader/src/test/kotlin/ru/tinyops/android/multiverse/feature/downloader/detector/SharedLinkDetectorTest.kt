@@ -39,7 +39,7 @@ class SharedLinkDetectorTest {
     @Test
     fun `instagram links are ignored while the setting is off`() =
         runTest {
-            val detector = SharedLinkDetector(FakeSettings(AppSettings(instagramFeaturesEnabled = false)))
+            val detector = SharedLinkDetector(FakeSettings(AppSettings(instagramDownloadsEnabled = false)))
 
             assertNull(detector.firstSupportedUrl("https://www.instagram.com/reel/abc/"))
             assertEquals(Platform.UNKNOWN, detector.detect("https://www.instagram.com/reel/abc/"))
@@ -48,7 +48,7 @@ class SharedLinkDetectorTest {
     @Test
     fun `instagram links are accepted when the setting is on`() =
         runTest {
-            val detector = SharedLinkDetector(FakeSettings(AppSettings(instagramFeaturesEnabled = true)))
+            val detector = SharedLinkDetector(FakeSettings(AppSettings(instagramDownloadsEnabled = true)))
 
             assertEquals(
                 "https://www.instagram.com/reel/abc/",

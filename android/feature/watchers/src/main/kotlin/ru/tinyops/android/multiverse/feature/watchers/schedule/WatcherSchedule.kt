@@ -32,7 +32,7 @@ object WatcherSchedulePlanner {
                     unmeteredOnly = settings.wifiOnlyBackground,
                 ),
             )
-        if (settings.instagramFeaturesEnabled) {
+        if (settings.instagramWatchersEnabled) {
             specs +=
                 WatcherScheduleSpec(
                     kind = WatcherKind.INSTAGRAM_STORIES,

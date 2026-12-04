@@ -59,7 +59,7 @@ class DownloadServiceTest {
             assertEquals("job-1", media.groupId)
             assertEquals(YOUTUBE_URL, media.sourceUrl)
             assertEquals(Platform.YOUTUBE, media.platform)
-            assertEquals(startedAt.plus(7, ChronoUnit.DAYS), media.expiresAt)
+            assertEquals(startedAt.plus(30, ChronoUnit.DAYS), media.expiresAt)
             assertEquals(MediaType.VIDEO, media.mediaType)
             assertEquals(1280, media.width)
             assertTrue(media.filePath.startsWith(fixture.storage.libraryRoot.absolutePath))

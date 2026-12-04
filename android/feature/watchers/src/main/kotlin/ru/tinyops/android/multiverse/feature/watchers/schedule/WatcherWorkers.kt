@@ -48,7 +48,7 @@ class InstagramStoryWatchWorker
         private val errorReporter: ErrorReporter,
     ) : CoroutineWorker(context, params) {
         override suspend fun doWork(): Result {
-            if (!settings.current().instagramFeaturesEnabled) return Result.success()
+            if (!settings.current().instagramWatchersEnabled) return Result.success()
             return runPoll("InstagramStoryWatchWorker", runAttemptCount, errorReporter) {
                 service.poll()
                 state.markChecked(WatcherKind.INSTAGRAM_STORIES, Instant.now())
@@ -69,7 +69,7 @@ class InstagramPostWatchWorker
         private val errorReporter: ErrorReporter,
     ) : CoroutineWorker(context, params) {
         override suspend fun doWork(): Result {
-            if (!settings.current().instagramFeaturesEnabled) return Result.success()
+            if (!settings.current().instagramWatchersEnabled) return Result.success()
             return runPoll("InstagramPostWatchWorker", runAttemptCount, errorReporter) {
                 service.poll()
                 state.markChecked(WatcherKind.INSTAGRAM_POSTS, Instant.now())

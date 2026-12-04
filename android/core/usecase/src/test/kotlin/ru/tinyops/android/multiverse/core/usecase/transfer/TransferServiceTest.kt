@@ -116,7 +116,7 @@ class TransferServiceTest {
             feed.items = listOf(FeedVideo("v1", "UC123", "Test", "Video", "", Instant.EPOCH))
             storySource.items = listOf(StoryItem("s1", "natgeo", Instant.EPOCH))
             postSource.items = listOf(PostItem("p1", "nasa", "Post", "", Instant.EPOCH))
-            settings.update(AppSettings(instagramFeaturesEnabled = true))
+            settings.update(AppSettings(instagramWatchersEnabled = true))
 
             val data = importOf(youtube = listOf("UC123"), story = "natgeo", post = "nasa")
 
@@ -242,7 +242,7 @@ class TransferServiceTest {
     @Test
     fun `import seeds instagram when enabled`() =
         runTest {
-            settings.update(AppSettings(instagramFeaturesEnabled = true))
+            settings.update(AppSettings(instagramWatchersEnabled = true))
 
             service().importData(importOf(story = "natgeo", post = "nasa"))
 
@@ -253,7 +253,7 @@ class TransferServiceTest {
     @Test
     fun `import tolerates failing seeds`() =
         runTest {
-            settings.update(AppSettings(instagramFeaturesEnabled = true))
+            settings.update(AppSettings(instagramWatchersEnabled = true))
             val failingFeed = FakeYoutubeFeed(error = IllegalStateException("network"))
             val failingStories = FakeStorySource(error = IllegalStateException("network"))
             val failingPosts = FakePostSource(error = IllegalStateException("network"))
@@ -281,7 +281,7 @@ class TransferServiceTest {
     @Test
     fun `import restores a go formatted document`() =
         runTest {
-            settings.update(AppSettings(instagramFeaturesEnabled = true))
+            settings.update(AppSettings(instagramWatchersEnabled = true))
 
             val result = service().importJson(GOLDEN_PAYLOAD)
 

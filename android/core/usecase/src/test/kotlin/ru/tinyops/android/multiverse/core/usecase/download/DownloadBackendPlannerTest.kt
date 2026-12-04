@@ -65,8 +65,8 @@ class DownloadBackendPlannerTest {
 
     @Test
     fun `instagram stays disabled until the setting is enabled`() {
-        val disabled = platformGate(AppSettings(instagramFeaturesEnabled = false))
-        val enabled = platformGate(AppSettings(instagramFeaturesEnabled = true))
+        val disabled = platformGate(AppSettings(instagramDownloadsEnabled = false))
+        val enabled = platformGate(AppSettings(instagramDownloadsEnabled = true))
 
         assertFalse(disabled(Platform.INSTAGRAM))
         assertTrue(enabled(Platform.INSTAGRAM))

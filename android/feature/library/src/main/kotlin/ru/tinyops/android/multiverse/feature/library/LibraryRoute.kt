@@ -57,6 +57,7 @@ fun LibraryRoute(
     val scope = rememberCoroutineScope()
 
     var viewerRequest by remember { mutableStateOf<ViewerRequest?>(null) }
+    var pendingDelete by remember { mutableStateOf<DownloadedMedia?>(null) }
     var pendingPermissionMedia by remember { mutableStateOf<DownloadedMedia?>(null) }
     var exportAfterPermission by remember { mutableStateOf<DownloadedMedia?>(null) }
 
@@ -165,7 +166,7 @@ fun LibraryRoute(
             onShare = ::share,
             onSaveToGallery = { media -> scope.launch { saveToGallery(media) } },
             onTogglePin = viewModel::togglePinned,
-            onDelete = viewModel::deleteNow,
+            onDelete = { pendingDelete = it },
             onOpenOriginal = ::openOriginal,
             onCleanExpired = viewModel::cleanExpired,
         )
@@ -191,6 +192,18 @@ fun LibraryRoute(
                 onDismiss = { viewerRequest = null },
             )
         }
+    }
+
+    val deleteRequest = pendingDelete
+    if (deleteRequest != null) {
+        DeleteMediaDialog(
+            media = deleteRequest,
+            onConfirm = {
+                viewModel.deleteNow(deleteRequest)
+                pendingDelete = null
+            },
+            onDismiss = { pendingDelete = null },
+        )
     }
 }
 

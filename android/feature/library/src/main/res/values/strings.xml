@@ -34,6 +34,9 @@
     <string name="library_export_permission">Storage permission is required to save on this Android version</string>
     <string name="library_cleaned">Removed %1$d items</string>
     <string name="library_nothing_to_clean">Nothing to clean</string>
+    <string name="library_delete_title">Delete this item?</string>
+    <string name="library_delete_body">%1$s will be removed from your library. This cannot be undone.</string>
+    <string name="library_cancel">Cancel</string>
     <string name="library_deleted">Item deleted</string>
     <string name="library_pinned">Pinned</string>
     <string name="library_unpinned">Unpinned</string>

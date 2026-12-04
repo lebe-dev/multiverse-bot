@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -84,6 +85,25 @@ class LibraryScreenTest {
         compose.onNodeWithText("Clean expired").performClick()
 
         assertEquals(true, cleaned)
+    }
+
+    @Test
+    fun `delete dialog requires confirmation`() {
+        var confirmed = false
+        compose.setContent {
+            MaterialTheme {
+                DeleteMediaDialog(
+                    media = testMedia("a"),
+                    onConfirm = { confirmed = true },
+                    onDismiss = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Delete this item?").assertIsDisplayed()
+        compose.onNodeWithText("Delete now").performClick()
+
+        assertTrue(confirmed)
     }
 
     @Test

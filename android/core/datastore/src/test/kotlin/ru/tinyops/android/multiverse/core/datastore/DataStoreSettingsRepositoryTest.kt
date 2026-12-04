@@ -69,12 +69,13 @@ class DataStoreSettingsRepositoryTest {
             assertEquals(ThreadsEngine.DEFAULT, settings.threadsEngine)
             assertEquals("https://api.cobalt.tools", settings.cobaltApiUrl)
             assertEquals(AppSettings.DEFAULT_BROWSER_USER_AGENT, settings.browserUserAgent)
-            assertFalse(settings.instagramFeaturesEnabled)
+            assertTrue(settings.instagramDownloadsEnabled)
+            assertFalse(settings.instagramWatchersEnabled)
             assertFalse(settings.watchAutoDownload)
             assertEquals(15, settings.watchYoutubeIntervalMinutes)
             assertEquals(24, settings.watchInstagramStoriesIntervalHours)
             assertEquals(24, settings.watchInstagramPostsIntervalHours)
-            assertEquals(7, settings.retentionDays)
+            assertEquals(30, settings.retentionDays)
             assertEquals(2L * 1024 * 1024 * 1024, settings.maxCacheBytes)
             assertFalse(settings.autoUpdateEnabled)
             assertFalse(settings.betaChannelEnabled)
@@ -95,7 +96,8 @@ class DataStoreSettingsRepositoryTest {
                     threadsEngine = ThreadsEngine.ANDROID,
                     cobaltApiUrl = "https://cobalt.example",
                     browserUserAgent = "test-agent",
-                    instagramFeaturesEnabled = true,
+                    instagramDownloadsEnabled = true,
+                    instagramWatchersEnabled = true,
                     watchAutoDownload = true,
                     watchYoutubeIntervalMinutes = 30,
                     watchInstagramStoriesIntervalHours = 6,

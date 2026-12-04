@@ -44,8 +44,10 @@ class SettingsScreenTest {
         goBack()
 
         openHub(SettingsTestTags.HUB_ENGINES)
-        scrollTo(SettingsTestTags.INSTAGRAM)
-        compose.onNodeWithTag(SettingsTestTags.INSTAGRAM).assertIsOff()
+        scrollTo(SettingsTestTags.INSTAGRAM_DOWNLOADS)
+        compose.onNodeWithTag(SettingsTestTags.INSTAGRAM_DOWNLOADS).assertIsOn()
+        scrollTo(SettingsTestTags.INSTAGRAM_WATCHERS)
+        compose.onNodeWithTag(SettingsTestTags.INSTAGRAM_WATCHERS).assertIsOff()
         goBack()
 
         openHub(SettingsTestTags.HUB_STORAGE)
@@ -72,8 +74,8 @@ class SettingsScreenTest {
         goBack()
 
         openHub(SettingsTestTags.HUB_STORAGE)
-        scrollTo(SettingsTestTags.retention(7))
-        compose.onNodeWithTag(SettingsTestTags.retention(7)).assertIsSelected()
+        scrollTo(SettingsTestTags.retention(30))
+        compose.onNodeWithTag(SettingsTestTags.retention(30)).assertIsSelected()
     }
 
     @Test
@@ -110,8 +112,17 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `instagram cookie row is hidden while the toggle is off`() {
-        setContent()
+    fun `instagram cookie row is hidden while downloads and watchers are off`() {
+        setContent(
+            state =
+                SettingsUiState(
+                    settings =
+                        SettingsUiState().settings.copy(
+                            instagramDownloadsEnabled = false,
+                            instagramWatchersEnabled = false,
+                        ),
+                ),
+        )
 
         openHub(SettingsTestTags.HUB_ENGINES)
         scrollTo(SettingsTestTags.cookie(Platform.YOUTUBE))
@@ -120,10 +131,8 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `instagram cookie row appears when the toggle is on`() {
-        setContent(
-            state = SettingsUiState(settings = SettingsUiState().settings.copy(instagramFeaturesEnabled = true)),
-        )
+    fun `instagram cookie row appears when downloads are enabled`() {
+        setContent()
 
         openHub(SettingsTestTags.HUB_ENGINES)
         scrollTo(SettingsTestTags.cookie(Platform.INSTAGRAM))
@@ -137,21 +146,38 @@ class SettingsScreenTest {
         setContent(
             callbacks =
                 SettingsCallbacks(
-                    onInstagramFeatures = { changes += "instagram=$it" },
+                    onInstagramDownloads = { changes += "instagramDownloads=$it" },
                     onWatchAutoDownload = { changes += "autoDownload=$it" },
                 ),
         )
 
         openHub(SettingsTestTags.HUB_ENGINES)
-        scrollTo(SettingsTestTags.INSTAGRAM)
-        compose.onNodeWithTag(SettingsTestTags.INSTAGRAM).performClick()
+        scrollTo(SettingsTestTags.INSTAGRAM_DOWNLOADS)
+        compose.onNodeWithTag(SettingsTestTags.INSTAGRAM_DOWNLOADS).performClick()
         goBack()
 
         openHub(SettingsTestTags.HUB_STORAGE)
         scrollTo(SettingsTestTags.WATCH_AUTO_DOWNLOAD)
         compose.onNodeWithTag(SettingsTestTags.WATCH_AUTO_DOWNLOAD).performClick()
 
-        assertEquals(listOf("instagram=true", "autoDownload=true"), changes)
+        assertEquals(listOf("instagramDownloads=false", "autoDownload=true"), changes)
+    }
+
+    @Test
+    fun `enabling instagram watchers asks for confirmation first`() {
+        val changes = mutableListOf<Boolean>()
+        setContent(callbacks = SettingsCallbacks(onInstagramWatchers = { changes += it }))
+
+        openHub(SettingsTestTags.HUB_ENGINES)
+        scrollTo(SettingsTestTags.INSTAGRAM_WATCHERS)
+        compose.onNodeWithTag(SettingsTestTags.INSTAGRAM_WATCHERS).performClick()
+
+        compose.onNodeWithText("Enable Instagram watchers?").assertIsDisplayed()
+        assertEquals(emptyList<Boolean>(), changes)
+
+        compose.onNodeWithText("Enable").performClick()
+
+        assertEquals(listOf(true), changes)
     }
 
     @Test

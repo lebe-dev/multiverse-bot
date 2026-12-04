@@ -103,5 +103,5 @@ interface DownloadEngineProvider {
 /** Platform availability for the current settings. */
 fun platformGate(settings: AppSettings): (Platform) -> Boolean =
     { platform ->
-        platform != Platform.INSTAGRAM || settings.instagramFeaturesEnabled
+        platform != Platform.INSTAGRAM || settings.instagramDownloadsEnabled
     }

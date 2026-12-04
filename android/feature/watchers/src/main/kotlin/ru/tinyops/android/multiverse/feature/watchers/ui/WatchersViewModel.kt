@@ -72,7 +72,7 @@ class WatchersViewModel
                     Flags(refreshing, adding, message)
                 },
             ) { base, events, requested, flags ->
-                val kinds = visibleWatcherKinds(base.settings.instagramFeaturesEnabled)
+                val kinds = visibleWatcherKinds(base.settings.instagramWatchersEnabled)
                 val kind = requested?.takeIf { it in kinds } ?: kinds.first()
                 WatchersUiState(
                     visibleKinds = kinds,
