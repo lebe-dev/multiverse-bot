@@ -37,6 +37,7 @@
     <string name="library_viewer_captions_off">Disable subtitles</string>
     <string name="library_viewer_caption_language">Subtitle language</string>
     <string name="library_viewer_caption_off">Off</string>
+    <string name="library_viewer_seek_seconds">%1$d s</string>
     <string name="library_exported">Saved to Gallery</string>
     <string name="library_export_failed">Could not save to Gallery</string>
     <string name="library_cleaned">Removed %1$d items</string>

@@ -2,14 +2,9 @@
 
 package ru.tinyops.android.multiverse.feature.library
 
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
-import android.media.AudioManager
 import android.net.Uri
 import android.util.TypedValue
-import android.view.View
-import android.view.Window
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -24,7 +19,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,13 +29,13 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Language
@@ -64,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -85,8 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.C
@@ -106,7 +100,6 @@ import ru.tinyops.android.multiverse.core.domain.MediaType
 import java.io.File
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import android.graphics.Color as AndroidColor
 import androidx.media3.common.MediaItem as ExoMediaItem
@@ -122,6 +115,8 @@ fun MediaViewer(
     if (items.isEmpty()) return
     val pagerState = rememberPagerState(initialPage = initialIndex.coerceIn(items.indices), pageCount = { items.size })
     val current = items[pagerState.currentPage.coerceIn(items.indices)]
+    val captionControls = remember { CaptionControls() }
+    var fullscreen by remember { mutableStateOf(false) }
 
     var chromeVisible by remember { mutableStateOf(true) }
     var interactionAt by remember { mutableLongStateOf(0L) }
@@ -151,7 +146,7 @@ fun MediaViewer(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        HideSystemBars()
+        ImmersiveMode(enabled = fullscreen)
         Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
             HorizontalPager(
                 state = pagerState,
@@ -160,9 +155,16 @@ fun MediaViewer(
             ) { page ->
                 MediaPage(
                     media = items[page],
+                    active = page == pagerState.currentPage,
                     chromeVisible = chromeVisible,
+                    captionControls = captionControls,
                     onToggleChrome = toggleChrome,
                     onInteraction = showChrome,
+                    onSwipeUp = {
+                        fullscreen = true
+                        showChrome()
+                    },
+                    onSwipeDown = onDismiss,
                 )
             }
             AnimatedVisibility(
@@ -171,7 +173,12 @@ fun MediaViewer(
                 enter = fadeIn() + slideInVertically(initialOffsetY = { -it }),
                 exit = fadeOut() + slideOutVertically(targetOffsetY = { -it }),
             ) {
-                ViewerTopBar(current = current, onDismiss = onDismiss, callbacks = callbacks)
+                ViewerTopBar(
+                    current = current,
+                    captionControls = captionControls,
+                    onDismiss = onDismiss,
+                    callbacks = callbacks,
+                )
             }
             if (current.mediaType == MediaType.VIDEO || current.mediaType == MediaType.AUDIO) {
                 AnimatedVisibility(
@@ -200,46 +207,26 @@ fun MediaViewer(
 
 /** Hides the system bars while the viewer is open and restores them on exit. */
 @Composable
-private fun HideSystemBars() {
+private fun ImmersiveMode(enabled: Boolean) {
     val view = LocalView.current
-    DisposableEffect(view) {
-        val window = view.dialogWindow() ?: view.activityWindow()
-        val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
-        val previousBehavior = controller?.systemBarsBehavior
-        if (controller != null) {
-            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.systemBars())
+    DisposableEffect(view, enabled) {
+        val controller = ViewCompat.getWindowInsetsController(view)
+        if (enabled) {
+            controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
         }
         onDispose {
-            if (controller != null) {
-                controller.show(WindowInsetsCompat.Type.systemBars())
-                previousBehavior?.let { controller.systemBarsBehavior = it }
-            }
+            if (enabled) controller?.show(WindowInsetsCompat.Type.systemBars())
         }
     }
-}
-
-private fun View.dialogWindow(): Window? {
-    var current: View? = this
-    while (current != null) {
-        (current as? DialogWindowProvider)?.let { return it.window }
-        current = current.parent as? View
-    }
-    return null
-}
-
-private fun View.activityWindow(): Window? {
-    var current: Context? = context
-    while (current is ContextWrapper) {
-        if (current is Activity) return current.window
-        current = current.baseContext
-    }
-    return null
 }
 
 @Composable
 private fun ViewerTopBar(
     current: DownloadedMedia,
+    captionControls: CaptionControls,
     onDismiss: () -> Unit,
     callbacks: LibraryCallbacks,
     modifier: Modifier = Modifier,
@@ -281,12 +268,26 @@ private fun ViewerTopBar(
                     tint = Color.White,
                 )
             }
-            IconButton(onClick = { callbacks.onSaveToGallery(current) }) {
-                Icon(
-                    Icons.Rounded.Download,
-                    contentDescription = stringResource(R.string.library_action_save_gallery),
-                    tint = Color.White,
-                )
+            val captionsAvailable =
+                current.mediaType == MediaType.VIDEO &&
+                    captionControls.mediaId == current.id &&
+                    captionControls.hasTracks
+            if (captionsAvailable) {
+                val captionsEnabled = captionControls.enabled
+                IconButton(onClick = { captionControls.toggle?.invoke() }) {
+                    Icon(
+                        if (captionsEnabled) Icons.Rounded.Subtitles else Icons.Rounded.SubtitlesOff,
+                        contentDescription =
+                            stringResource(
+                                if (captionsEnabled) {
+                                    R.string.library_viewer_captions_off
+                                } else {
+                                    R.string.library_viewer_captions_on
+                                },
+                            ),
+                        tint = if (captionsEnabled) MaterialTheme.colorScheme.primary else Color.White,
+                    )
+                }
             }
             PinButton(current = current, onClick = { callbacks.onTogglePin(current) })
             IconButton(onClick = { callbacks.onOpenOriginal(current) }) {
@@ -330,9 +331,13 @@ private fun PinButton(
 @Composable
 private fun MediaPage(
     media: DownloadedMedia,
+    active: Boolean,
     chromeVisible: Boolean,
+    captionControls: CaptionControls,
     onToggleChrome: () -> Unit,
     onInteraction: () -> Unit,
+    onSwipeUp: () -> Unit,
+    onSwipeDown: () -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when (media.mediaType) {
@@ -352,9 +357,13 @@ private fun MediaPage(
             MediaType.VIDEO ->
                 VideoPlayer(
                     media = media,
+                    active = active,
                     chromeVisible = chromeVisible,
+                    captionControls = captionControls,
                     onToggleChrome = onToggleChrome,
                     onInteraction = onInteraction,
+                    onSwipeUp = onSwipeUp,
+                    onSwipeDown = onSwipeDown,
                 )
             MediaType.ANIMATION -> AnimationPlayer(media = media, onToggleChrome = onToggleChrome)
         }
@@ -364,9 +373,13 @@ private fun MediaPage(
 @Composable
 private fun VideoPlayer(
     media: DownloadedMedia,
+    active: Boolean,
     chromeVisible: Boolean,
+    captionControls: CaptionControls,
     onToggleChrome: () -> Unit,
     onInteraction: () -> Unit,
+    onSwipeUp: () -> Unit,
+    onSwipeDown: () -> Unit,
 ) {
     val context = LocalContext.current
     val player = rememberPlayer(context = context, media = media)
@@ -378,9 +391,10 @@ private fun VideoPlayer(
     var captionsMenuOpen by remember(player) { mutableStateOf(false) }
     var scrubbing by remember(player) { mutableStateOf(false) }
     var scrubPositionMs by remember(player) { mutableLongStateOf(0L) }
-    var volumeOverlay by remember(player) { mutableStateOf<Float?>(null) }
     var seekOverlay by remember(player) { mutableStateOf<SeekPreview?>(null) }
     var muted by remember(player) { mutableStateOf(false) }
+    var doubleTapForward by remember(player) { mutableStateOf<Boolean?>(null) }
+    var doubleTapToken by remember(player) { mutableLongStateOf(0L) }
 
     DisposableEffect(player) {
         val listener =
@@ -428,6 +442,34 @@ private fun VideoPlayer(
         onInteraction()
     }
 
+    SideEffect {
+        if (active) {
+            captionControls.mediaId = media.id
+            captionControls.hasTracks = captionTracks.isNotEmpty()
+            captionControls.enabled = captionsEnabled
+            captionControls.toggle = {
+                selectCaption(if (captionsEnabled) null else captionTracks.firstOrNull())
+            }
+        }
+    }
+
+    DisposableEffect(player, active) {
+        onDispose {
+            if (active && captionControls.mediaId == media.id) {
+                captionControls.mediaId = null
+                captionControls.hasTracks = false
+                captionControls.toggle = null
+            }
+        }
+    }
+
+    LaunchedEffect(doubleTapToken) {
+        if (doubleTapToken > 0L) {
+            delay(DOUBLE_TAP_INDICATOR_MS)
+            doubleTapForward = null
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         PlayerSurface(player = player, useController = false)
         PlayerGestures(
@@ -440,12 +482,18 @@ private fun VideoPlayer(
                 player.seekTo(target)
                 positionMs = target
             },
-            onVolumePreview = { volume ->
-                volumeOverlay = volume
-                if (volume != null && volume > 0f && muted) {
-                    muted = false
-                    player.volume = 1f
+            onSwipeUp = onSwipeUp,
+            onSwipeDown = onSwipeDown,
+            onDoubleTapSeek = { forward ->
+                if (durationMs > 0L) {
+                    val delta = if (forward) DOUBLE_TAP_SEEK_MS else -DOUBLE_TAP_SEEK_MS
+                    val target = (player.currentPosition + delta).coerceIn(0L, durationMs)
+                    player.seekTo(target)
+                    positionMs = target
+                    doubleTapForward = forward
+                    doubleTapToken += 1
                 }
+                onInteraction()
             },
         )
         AnimatedVisibility(
@@ -499,7 +547,7 @@ private fun VideoPlayer(
                         .navigationBarsPadding(),
             )
         }
-        VolumeOverlay(volume = volumeOverlay)
+        DoubleTapSeekIndicator(forward = doubleTapForward)
         SeekIndicator(preview = seekOverlay)
     }
 }
@@ -541,14 +589,17 @@ private fun PlayerGestures(
     onInteraction: () -> Unit,
     onSeekPreview: (SeekPreview?) -> Unit,
     onSeekFinished: (Long) -> Unit,
-    onVolumePreview: (Float?) -> Unit,
+    onSwipeUp: () -> Unit,
+    onSwipeDown: () -> Unit,
+    onDoubleTapSeek: (Boolean) -> Unit,
 ) {
-    val context = LocalContext.current
     val latestToggle by rememberUpdatedState(onToggleChrome)
     val latestInteraction by rememberUpdatedState(onInteraction)
     val latestSeekPreview by rememberUpdatedState(onSeekPreview)
     val latestSeekFinished by rememberUpdatedState(onSeekFinished)
-    val latestVolumePreview by rememberUpdatedState(onVolumePreview)
+    val latestSwipeUp by rememberUpdatedState(onSwipeUp)
+    val latestSwipeDown by rememberUpdatedState(onSwipeDown)
+    val latestDoubleTapSeek by rememberUpdatedState(onDoubleTapSeek)
     val latestDuration by rememberUpdatedState(durationMs)
 
     Box(
@@ -556,14 +607,17 @@ private fun PlayerGestures(
             Modifier
                 .fillMaxSize()
                 .pointerInput(player) {
-                    val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                    detectTapGestures(
+                        onTap = { latestToggle() },
+                        onDoubleTap = { offset -> latestDoubleTapSeek(offset.x >= size.width / 2f) },
+                    )
+                }
+                .pointerInput(player) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var total = Offset.Zero
                         var mode: GestureMode? = null
                         var startPosition = 0L
-                        var startVolume = 0
-                        var maxVolume = 1
                         var targetPosition = 0L
                         var pressed = true
                         while (pressed) {
@@ -571,17 +625,11 @@ private fun PlayerGestures(
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             total += change.positionChange()
                             if (mode == null && total.getDistance() > viewConfiguration.touchSlop) {
-                                mode = if (abs(total.x) >= abs(total.y)) GestureMode.SEEK else GestureMode.VOLUME
+                                mode = if (abs(total.x) >= abs(total.y)) GestureMode.SEEK else GestureMode.SWIPE
                                 latestInteraction()
-                                when (mode) {
-                                    GestureMode.SEEK -> {
-                                        startPosition = player.currentPosition.coerceAtLeast(0)
-                                        targetPosition = startPosition
-                                    }
-                                    GestureMode.VOLUME -> {
-                                        startVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-                                        maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                                    }
+                                if (mode == GestureMode.SEEK) {
+                                    startPosition = player.currentPosition.coerceAtLeast(0)
+                                    targetPosition = startPosition
                                 }
                             }
                             when (mode) {
@@ -593,29 +641,21 @@ private fun PlayerGestures(
                                     latestSeekPreview(SeekPreview(targetPosition, jump))
                                     change.consume()
                                 }
-                                GestureMode.VOLUME -> {
-                                    val height = size.height.coerceAtLeast(1)
-                                    val fraction =
-                                        (
-                                            startVolume.toFloat() / maxVolume.toFloat() -
-                                                total.y / height
-                                        ).coerceIn(0f, 1f)
-                                    val level = (fraction * maxVolume).roundToInt()
-                                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, level, 0)
-                                    latestVolumePreview(if (maxVolume == 0) 0f else level.toFloat() / maxVolume)
-                                    change.consume()
-                                }
+                                GestureMode.SWIPE -> change.consume()
                                 null -> Unit
                             }
                             pressed = change.pressed
                         }
-                        if (mode == null) {
-                            latestToggle()
-                        } else {
-                            if (mode == GestureMode.SEEK) latestSeekFinished(targetPosition)
-                            latestSeekPreview(null)
-                            latestVolumePreview(null)
-                            latestInteraction()
+                        when (mode) {
+                            GestureMode.SEEK -> {
+                                latestSeekFinished(targetPosition)
+                                latestSeekPreview(null)
+                                latestInteraction()
+                            }
+                            GestureMode.SWIPE -> {
+                                if (total.y < 0f) latestSwipeUp() else latestSwipeDown()
+                            }
+                            null -> Unit
                         }
                     }
                 },
@@ -741,48 +781,30 @@ private fun PlayerControls(
 }
 
 @Composable
-private fun VolumeOverlay(volume: Float?) {
-    if (volume == null) return
-    Box(modifier = Modifier.fillMaxSize().padding(end = 24.dp), contentAlignment = Alignment.CenterEnd) {
+private fun DoubleTapSeekIndicator(forward: Boolean?) {
+    if (forward == null) return
+    Box(modifier = Modifier.fillMaxSize()) {
         Surface(
-            shape = RoundedCornerShape(20.dp),
+            modifier =
+                Modifier
+                    .align(if (forward) Alignment.CenterEnd else Alignment.CenterStart)
+                    .padding(horizontal = 24.dp),
+            shape = CircleShape,
             color = Color.Black.copy(alpha = 0.7f),
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
             ) {
                 Icon(
-                    if (volume <= 0f) {
-                        Icons.AutoMirrored.Rounded.VolumeOff
-                    } else {
-                        Icons.AutoMirrored.Rounded.VolumeUp
-                    },
+                    if (forward) Icons.Rounded.FastForward else Icons.Rounded.FastRewind,
                     contentDescription = null,
                     tint = Color.White,
                 )
-                Spacer(modifier = Modifier.height(10.dp))
-                Box(
-                    modifier =
-                        Modifier
-                            .width(6.dp)
-                            .height(140.dp)
-                            .background(Color.White.copy(alpha = 0.25f), RoundedCornerShape(3.dp)),
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .fillMaxHeight(volume.coerceIn(0f, 1f))
-                                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(3.dp)),
-                    )
-                }
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "${(volume.coerceIn(0f, 1f) * 100).roundToInt()}%",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = stringResource(R.string.library_viewer_seek_seconds, DOUBLE_TAP_SEEK_MS / 1000),
+                    style = MaterialTheme.typography.labelMedium,
                     color = Color.White,
                 )
             }
@@ -981,14 +1003,23 @@ private data class SeekPreview(
     val deltaMs: Long,
 )
 
+private class CaptionControls {
+    var mediaId by mutableStateOf<String?>(null)
+    var hasTracks by mutableStateOf(false)
+    var enabled by mutableStateOf(false)
+    var toggle: (() -> Unit)? = null
+}
+
 private enum class GestureMode {
     SEEK,
-    VOLUME,
+    SWIPE,
 }
 
 private const val CHROME_TIMEOUT_MS = 3_000L
 private const val PROGRESS_INTERVAL_MS = 400L
 private const val SEEK_RANGE_MS = 120_000L
+private const val DOUBLE_TAP_SEEK_MS = 10_000L
+private const val DOUBLE_TAP_INDICATOR_MS = 700L
 private const val SUBTITLE_TEXT_SIZE_SP = 18f
 private val PIN_BUTTON_SIZE = 32.dp
 private val PIN_ICON_SIZE = 18.dp
