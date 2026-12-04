@@ -1,6 +1,7 @@
 package ru.tinyops.android.multiverse.feature.settings
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -28,6 +29,30 @@ import ru.tinyops.android.multiverse.core.domain.Quality
 class SettingsScreenTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun `reset key returns from a subpage to the hub`() {
+        val resetKey = mutableStateOf(0)
+        compose.setContent {
+            MaterialTheme {
+                SettingsScreen(
+                    state = SettingsUiState(),
+                    header = {},
+                    appVersion = "0.16.0",
+                    gitHash = "9eb9afb",
+                    resetHubKey = resetKey.value,
+                )
+            }
+        }
+
+        openHub(SettingsTestTags.HUB_ENGINES)
+        compose.onNodeWithTag(SettingsTestTags.SUBPAGE_BACK).assertIsDisplayed()
+
+        compose.runOnIdle { resetKey.value++ }
+
+        compose.onNodeWithTag(SettingsTestTags.SUBPAGE_BACK).assertDoesNotExist()
+        compose.onNodeWithTag(SettingsTestTags.HUB_ENGINES).assertIsDisplayed()
+    }
 
     @Test
     fun `clean install shows the default toggle states across hub and subpages`() {

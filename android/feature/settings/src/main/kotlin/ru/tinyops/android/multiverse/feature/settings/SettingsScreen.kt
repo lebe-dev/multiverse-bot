@@ -47,6 +47,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -94,6 +95,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     callbacks: SettingsCallbacks = SettingsCallbacks(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    resetHubKey: Int = 0,
 ) {
     var activeSubpage by rememberSaveable { mutableStateOf<SettingsSubpage?>(null) }
     var pendingRetention by remember { mutableStateOf<Long?>(null) }
@@ -103,6 +105,19 @@ fun SettingsScreen(
     var confirmClearUnpinned by remember { mutableStateOf(false) }
     var confirmInstagramWatchers by remember { mutableStateOf(false) }
     var intervalEditor by remember { mutableStateOf<IntervalEditor?>(null) }
+
+    LaunchedEffect(resetHubKey) {
+        if (resetHubKey > 0) {
+            activeSubpage = null
+            pendingRetention = null
+            userAgentDialog = false
+            pasteCookiePlatform = null
+            cacheQuotaDialog = false
+            confirmClearUnpinned = false
+            confirmInstagramWatchers = false
+            intervalEditor = null
+        }
+    }
 
     BackHandler(enabled = activeSubpage != null) {
         activeSubpage = null

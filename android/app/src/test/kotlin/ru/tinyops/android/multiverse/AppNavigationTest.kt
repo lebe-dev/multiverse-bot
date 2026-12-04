@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.navigation.compose.rememberNavController
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,5 +48,29 @@ class AppNavigationTest {
             compose.onNodeWithTag("nav_${destination.route}").performClick()
             compose.onNodeWithTag("content_${destination.route}").assertIsDisplayed()
         }
+    }
+
+    @Test
+    fun `tapping the selected destination reports a reselect`() {
+        val reselects = mutableListOf<AppDestination>()
+        compose.setContent {
+            MaterialTheme {
+                val navController = rememberNavController()
+                MultiverseNavHost(
+                    navController = navController,
+                    onReselect = { reselects += it },
+                ) { destination, modifier ->
+                    Text(
+                        text = destination.route,
+                        modifier = modifier.testTag("content_${destination.route}"),
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithTag("nav_${AppDestination.SETTINGS.route}").performClick()
+        compose.onNodeWithTag("nav_${AppDestination.SETTINGS.route}").performClick()
+
+        assertEquals(listOf(AppDestination.SETTINGS), reselects)
     }
 }

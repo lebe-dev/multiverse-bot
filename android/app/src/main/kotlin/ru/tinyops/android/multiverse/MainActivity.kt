@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -101,6 +102,7 @@ private fun MultiverseApp(
     val navController = rememberNavController()
     val flightScene = rememberSpaceFlightScene()
     var openUpdater by rememberSaveable { mutableStateOf(false) }
+    var settingsHubResets by remember { mutableStateOf(0) }
     val request by launchRequest.collectAsStateWithLifecycle()
 
     LaunchedEffect(request) {
@@ -115,7 +117,12 @@ private fun MultiverseApp(
         }
     }
 
-    MultiverseNavHost(navController = navController) { destination, modifier ->
+    MultiverseNavHost(
+        navController = navController,
+        onReselect = { destination ->
+            if (destination == AppDestination.SETTINGS) settingsHubResets++
+        },
+    ) { destination, modifier ->
         val header: @Composable () -> Unit = {
             SpaceScreenHeader(stringResource(destination.labelRes), destination.spacePlanet())
         }
@@ -136,6 +143,7 @@ private fun MultiverseApp(
                     modifier = modifier,
                     openUpdater = openUpdater,
                     onUpdaterOpened = { openUpdater = false },
+                    resetHubKey = settingsHubResets,
                     header = header,
                 )
         }

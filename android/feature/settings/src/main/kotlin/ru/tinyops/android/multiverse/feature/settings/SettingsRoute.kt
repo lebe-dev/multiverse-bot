@@ -54,6 +54,7 @@ fun SettingsRoute(
     modifier: Modifier = Modifier,
     openUpdater: Boolean = false,
     onUpdaterOpened: () -> Unit = {},
+    resetHubKey: Int = 0,
     viewModel: SettingsViewModel = hiltViewModel(),
     updater: UpdaterViewModel = hiltViewModel(),
 ) {
@@ -157,6 +158,7 @@ fun SettingsRoute(
         appVersion = appVersion,
         gitHash = gitHash,
         modifier = modifier,
+        resetHubKey = resetHubKey,
         snackbarHostState = snackbar,
         header = header,
         callbacks =

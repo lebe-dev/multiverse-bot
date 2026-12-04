@@ -76,6 +76,7 @@ enum class AppDestination(
 fun MultiverseNavHost(
     navController: NavHostController,
     modifier: Modifier = Modifier,
+    onReselect: (AppDestination) -> Unit = {},
     content: @Composable (AppDestination, Modifier) -> Unit,
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -90,7 +91,7 @@ fun MultiverseNavHost(
         bottomBar = {
             FloatingNavDock(
                 selected = selected,
-                onSelect = { select(navController, it) },
+                onSelect = { select(navController, it, onReselect) },
             )
         },
     ) { innerPadding ->
@@ -217,8 +218,10 @@ private fun FloatingNavItem(
 private fun select(
     navController: NavHostController,
     destination: AppDestination,
+    onReselect: (AppDestination) -> Unit,
 ) {
     if (navController.currentDestination?.route == destination.route) {
+        onReselect(destination)
         return
     }
     navController.navigate(destination.route) {
