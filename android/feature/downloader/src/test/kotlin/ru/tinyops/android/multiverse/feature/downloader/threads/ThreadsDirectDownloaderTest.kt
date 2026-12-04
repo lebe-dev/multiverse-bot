@@ -125,6 +125,24 @@ class ThreadsDirectDownloaderTest {
         }
 
     @Test
+    fun `downloads the video a text post attaches and keeps its caption`() =
+        runTest {
+            val post =
+                """
+                {"code":"ABC","media_type":19,"caption":{"text":"hello"},"user":{"username":"bob"},
+                "text_post_app_info":{"linked_inline_media":{"media_type":2,
+                "video_versions":[{"url":"${server.url("/inline.mp4")}"}]}}}
+                """.trimIndent()
+            server.enqueue(ok("""<html>BarcelonaPostPage "media":$post</html>"""))
+            server.enqueue(ok("video-bytes"))
+
+            val result = downloader.downloadMedia("https://www.threads.com/t/ABC")
+
+            assertEquals("hello", result.title)
+            assertEquals("video-bytes", File(result.items.first().filePath).readText())
+        }
+
+    @Test
     fun `text only post reports no media`() =
         runTest {
             server.enqueue(ok(page("""{"code":"TXT","media_type":19,"caption":{"text":"text"}}""")))

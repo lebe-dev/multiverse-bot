@@ -28,21 +28,75 @@ internal data class ThreadsPostMedia(
 /**
  * Parses the SSR data embedded in a Threads post page.
  *
- * The page carries a React payload inside a BarcelonaPostPage marker; the post
- * sits in the first edge of its thread_items array. Videos and photos are read
- * from the post itself or from its carousel items.
+ * The permalink post sits in the prefetched BarcelonaPostPage payload as a media object with
+ * its caption; pages that do not carry it fall back to the first post of the thread edges.
+ * Videos and photos are read from the post itself, its carousel items, or the media it
+ * attaches as a text post (linked inline media and quoted or reposted posts).
  */
 internal object ThreadsSsrParser {
     private const val MARKER = "BarcelonaPostPage"
     private const val EDGES_MARKER = "\"edges\":["
+    private const val MEDIA_MARKER = "\"media\":{"
     private const val MEDIA_TYPE_PHOTO = 1
     private const val MEDIA_TYPE_VIDEO = 2
     private const val MEDIA_TYPE_CAROUSEL = 8
     private const val HD_VIDEO_TYPE = 101
+    private val attachmentKeys = listOf("quoted_attachment_post", "reposted_post", "quoted_post")
 
     private val embedSource = Regex("<source\\s+src=\"([^\"]+)\"")
 
-    fun parsePost(html: String): ThreadsPostMedia {
+    fun parsePost(
+        html: String,
+        code: String? = null,
+    ): ThreadsPostMedia {
+        prefetchedMedia(html, code)?.let { return it }
+        return parseThreadItems(html)
+    }
+
+    /** Reads the permalink post from the prefetched media payloads of the page. */
+    private fun prefetchedMedia(
+        html: String,
+        code: String?,
+    ): ThreadsPostMedia? {
+        if (html.indexOf(MARKER) < 0) {
+            fail("BarcelonaPostPage marker not found in HTML")
+        }
+        var fallback: PrefetchedPost? = null
+        var markerIndex = html.indexOf(MEDIA_MARKER)
+        while (markerIndex >= 0) {
+            val prefetched = prefetchedPost(html, markerIndex)
+            if (prefetched != null) {
+                if (code == null || prefetched.code == code) {
+                    return prefetched.post
+                }
+                fallback = fallback ?: prefetched
+            }
+            markerIndex = html.indexOf(MEDIA_MARKER, markerIndex + MEDIA_MARKER.length)
+        }
+        return fallback?.post
+    }
+
+    private fun prefetchedPost(
+        html: String,
+        markerIndex: Int,
+    ): PrefetchedPost? {
+        val objectStart = markerIndex + MEDIA_MARKER.length - 1
+        val objectEnd = findMatchingBracket(html, objectStart) ?: return null
+        val json = html.substring(objectStart, objectEnd + 1)
+        val post = runCatching { parseObject(json) }.getOrNull() ?: return null
+        if (post["media_type"]?.int() == null) {
+            return null
+        }
+        val media = runCatching { mediaFromPost(post) }.getOrNull() ?: return null
+        return PrefetchedPost(code = post.string("code"), post = media)
+    }
+
+    private data class PrefetchedPost(
+        val code: String,
+        val post: ThreadsPostMedia,
+    )
+
+    private fun parseThreadItems(html: String): ThreadsPostMedia {
         val markerIndex = html.indexOf(MARKER)
         if (markerIndex < 0) {
             fail("BarcelonaPostPage marker not found in HTML")
@@ -80,18 +134,34 @@ internal object ThreadsSsrParser {
     fun mediaFromPost(post: JsonObject): ThreadsPostMedia {
         val caption = (post["caption"] as? JsonObject)?.string("text").orEmpty()
         val author = (post["user"] as? JsonObject)?.string("username").orEmpty()
-        val mediaType = post["media_type"]?.int() ?: 0
-        val sources =
-            when (mediaType) {
-                MEDIA_TYPE_VIDEO -> listOfNotNull(videoSource(post))
-                MEDIA_TYPE_CAROUSEL -> carouselSources(post)
-                MEDIA_TYPE_PHOTO -> listOfNotNull(photoSource(post))
-                else -> listOfNotNull(videoSource(post))
-            }
+        val sources = sourcesOf(post).ifEmpty { attachedSources(post) }
         if (sources.isEmpty()) {
+            val mediaType = post["media_type"]?.int() ?: 0
             throw DownloadError.NoMedia("threads: post media_type $mediaType has no downloadable media")
         }
         return ThreadsPostMedia(sources, caption, author)
+    }
+
+    private fun sourcesOf(node: JsonObject): List<ThreadsMediaSource> =
+        when (node["media_type"]?.int()) {
+            MEDIA_TYPE_VIDEO -> listOfNotNull(videoSource(node))
+            MEDIA_TYPE_CAROUSEL -> carouselSources(node)
+            MEDIA_TYPE_PHOTO -> listOfNotNull(photoSource(node))
+            else -> listOfNotNull(videoSource(node))
+        }
+
+    /** Media a text post shows in place of its own, most direct first. */
+    private fun attachedSources(post: JsonObject): List<ThreadsMediaSource> {
+        val info = post["text_post_app_info"] as? JsonObject ?: return emptyList()
+        val share = info["share_info"] as? JsonObject
+        val nodes =
+            buildList {
+                (info["linked_inline_media"] as? JsonObject)?.let(::add)
+                if (share != null) {
+                    attachmentKeys.mapNotNullTo(this) { share[it] as? JsonObject }
+                }
+            }
+        return nodes.firstNotNullOfOrNull { node -> sourcesOf(node).takeIf { it.isNotEmpty() } }.orEmpty()
     }
 
     private fun carouselSources(post: JsonObject): List<ThreadsMediaSource> {

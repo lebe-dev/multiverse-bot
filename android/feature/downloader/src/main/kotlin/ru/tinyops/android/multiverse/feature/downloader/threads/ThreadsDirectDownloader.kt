@@ -11,6 +11,7 @@ import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.network.HttpEngine
 import ru.tinyops.android.multiverse.core.network.HttpRequest
 import ru.tinyops.android.multiverse.feature.downloader.composite.MediaDownloader
+import ru.tinyops.android.multiverse.feature.downloader.threadsurl.ThreadsUrl
 import ru.tinyops.android.multiverse.feature.downloader.threadsurl.ThreadsUrlCanonicalizer
 import java.io.File
 
@@ -58,7 +59,7 @@ class ThreadsDirectDownloader(
     private suspend fun extractPost(postUrl: String): ThreadsPostMedia {
         var mainError: DownloadError? = null
         try {
-            return fetchPostMedia(pageUrl(postUrl))
+            return fetchPostMedia(postUrl)
         } catch (error: Throwable) {
             mainError = error.toDownloadError("threads: fetch page")
         }
@@ -69,8 +70,8 @@ class ThreadsDirectDownloader(
         }
     }
 
-    private suspend fun fetchPostMedia(pageUrl: String): ThreadsPostMedia =
-        ThreadsSsrParser.parsePost(fetchPage(pageUrl))
+    private suspend fun fetchPostMedia(postUrl: String): ThreadsPostMedia =
+        ThreadsSsrParser.parsePost(fetchPage(pageUrl(postUrl)), ThreadsUrl.shortcode(postUrl))
 
     private suspend fun fetchPage(pageUrl: String): String {
         val response = engine.execute(HttpRequest(url = pageUrl, headers = pageHeaders()))

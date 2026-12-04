@@ -54,6 +54,52 @@ class ThreadsSsrParserTest {
     }
 
     @Test
+    fun `reads the permalink post from the prefetched media payload`() {
+        val html =
+            """<html>BarcelonaPostPage "edges":[] "data":{"media":{"code":"ABC","media_type":19,
+              |"caption":{"text":"hello"},"user":{"username":"bob"},
+              |"text_post_app_info":{"linked_inline_media":{"media_type":2,
+              |"video_versions":[{"url":"https://cdn/inline.mp4"}]}}}}}</html>
+            """.trimMargin()
+
+        val post = ThreadsSsrParser.parsePost(html, code = "ABC")
+
+        assertEquals("hello", post.caption)
+        assertEquals("bob", post.author)
+        assertEquals(1, post.sources.size)
+        assertEquals("https://cdn/inline.mp4", post.sources.first().url)
+    }
+
+    @Test
+    fun `picks the requested post among prefetched payloads`() {
+        val html =
+            """<html>BarcelonaPostPage "media":{"code":"OTHER","media_type":2,
+              |"video_versions":[{"url":"https://cdn/other.mp4"}],"caption":{"text":"other"}}
+              |"media":{"code":"ABC","media_type":2,"video_versions":[{"url":"https://cdn/abc.mp4"}],
+              |"caption":{"text":"wanted"}}</html>
+            """.trimMargin()
+
+        val post = ThreadsSsrParser.parsePost(html, code = "ABC")
+
+        assertEquals("wanted", post.caption)
+        assertEquals("https://cdn/abc.mp4", post.sources.first().url)
+    }
+
+    @Test
+    fun `reads media attached through share info`() {
+        val html =
+            """<html>BarcelonaPostPage "media":{"code":"ABC","media_type":19,
+              |"caption":{"text":"quoted"},"text_post_app_info":{"share_info":
+              |{"quoted_post":{"media_type":2,"video_versions":[{"url":"https://cdn/quoted.mp4"}]}}}}
+              |</html>
+            """.trimMargin()
+
+        val post = ThreadsSsrParser.parsePost(html, code = "ABC")
+
+        assertEquals("https://cdn/quoted.mp4", post.sources.first().url)
+    }
+
+    @Test
     fun `reports a failed download when the marker is missing`() {
         val error = runCatching { ThreadsSsrParser.parsePost("<html>no data</html>") }.exceptionOrNull()
 
