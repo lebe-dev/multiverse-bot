@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -55,8 +57,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.SplitButtonDefaults
-import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -500,7 +500,6 @@ private fun LinkComposerCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SplitDownloadButton(
     state: HomeUiState,
@@ -518,75 +517,76 @@ private fun SplitDownloadButton(
         targetValue = if (expanded) 180f else 0f,
         label = "split_chevron",
     )
-    Box(modifier = Modifier.fillMaxWidth()) {
-        SplitButtonLayout(
-            modifier = Modifier.fillMaxWidth(),
-            leadingButton = {
-                SplitButtonDefaults.LeadingButton(
-                    onClick = { withKeyboardHidden(callbacks.onDownloadDefault) },
-                    enabled = state.canDownload,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("home_download"),
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            disabledContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                            disabledContentColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.65f),
-                        ),
-                ) {
-                    Icon(imageVector = Icons.Rounded.Download, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.home_download),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            },
-            trailingButton = {
-                SplitButtonDefaults.TrailingButton(
-                    checked = expanded,
-                    onCheckedChange = { expanded = it },
-                    enabled = state.canDownload,
-                    modifier =
-                        Modifier
-                            .height(50.dp)
-                            .testTag("home_download_menu"),
-                    colors =
-                        ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            disabledContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
-                            disabledContentColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.65f),
-                        ),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ArrowDropDown,
-                        contentDescription = null,
-                        modifier = Modifier.graphicsLayer { rotationZ = rotation },
-                    )
-                }
-            },
-        )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.home_audio_only)) },
-                leadingIcon = { Icon(Icons.Rounded.MusicNote, contentDescription = null) },
-                onClick = {
-                    expanded = false
-                    withKeyboardHidden(callbacks.onAudioOnly)
-                },
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Button(
+            onClick = { withKeyboardHidden(callbacks.onDownloadDefault) },
+            enabled = state.canDownload,
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .height(50.dp)
+                    .testTag("home_download"),
+            shape = CircleShape,
+            colors =
+                ButtonDefaults.buttonColors(
+                    disabledContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    disabledContentColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.65f),
+                ),
+        ) {
+            Icon(imageVector = Icons.Rounded.Download, contentDescription = null)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.home_download),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.home_inspect_formats)) },
-                leadingIcon = { Icon(Icons.Rounded.Tune, contentDescription = null) },
-                onClick = {
-                    expanded = false
-                    withKeyboardHidden(callbacks.onInspectFormats)
-                },
-            )
+        }
+        Box {
+            Button(
+                onClick = { expanded = !expanded },
+                enabled = state.canDownload,
+                modifier =
+                    Modifier
+                        .size(50.dp)
+                        .testTag("home_download_menu"),
+                shape = CircleShape,
+                contentPadding = PaddingValues(0.dp),
+                colors =
+                    ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        disabledContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
+                        disabledContentColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.65f),
+                    ),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ArrowDropDown,
+                    contentDescription = stringResource(R.string.home_more_options),
+                    modifier = Modifier.graphicsLayer { rotationZ = rotation },
+                )
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.home_audio_only)) },
+                    leadingIcon = { Icon(Icons.Rounded.MusicNote, contentDescription = null) },
+                    onClick = {
+                        expanded = false
+                        withKeyboardHidden(callbacks.onAudioOnly)
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.home_inspect_formats)) },
+                    leadingIcon = { Icon(Icons.Rounded.Tune, contentDescription = null) },
+                    onClick = {
+                        expanded = false
+                        withKeyboardHidden(callbacks.onInspectFormats)
+                    },
+                )
+            }
         }
     }
 }

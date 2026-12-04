@@ -49,6 +49,7 @@ sealed interface SettingsMessage {
 data class CookiePlatformStatus(
     val platform: Platform,
     val updatedAt: Instant?,
+    val expired: Boolean = false,
 )
 
 /**

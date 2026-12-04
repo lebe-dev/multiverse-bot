@@ -302,12 +302,14 @@ class SettingsViewModel
             viewModelScope.launch {
                 val statuses =
                     cookiePlatforms.map { platform ->
+                        val status =
+                            runOrReport("read cookie status for ${platform.key}", default = null) {
+                                cookieStore.status(platform)
+                            }
                         CookiePlatformStatus(
                             platform = platform,
-                            updatedAt =
-                                runOrReport("read cookie status for ${platform.key}", default = null) {
-                                    cookieStore.lastUpdated(platform)
-                                },
+                            updatedAt = status?.updatedAt,
+                            expired = status?.expired == true,
                         )
                     }
                 extras.update { it.copy(cookies = statuses) }

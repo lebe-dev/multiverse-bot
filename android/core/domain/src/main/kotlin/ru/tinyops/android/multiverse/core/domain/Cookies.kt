@@ -3,6 +3,17 @@ package ru.tinyops.android.multiverse.core.domain
 import java.io.File
 import java.time.Instant
 
+/** State of the cookies stored for a platform. */
+data class CookieStatus(
+    /** When the cookie file was imported. */
+    val updatedAt: Instant,
+    /**
+     * True when the session cookies of the platform have all expired. A file without session
+     * cookies falls back to checking every cookie in it.
+     */
+    val expired: Boolean,
+)
+
 /** Persists Netscape cookies per platform. */
 interface CookieStore {
     suspend fun save(
@@ -16,8 +27,8 @@ interface CookieStore {
 
     suspend fun storedPlatforms(): List<Platform>
 
-    /** Import time of the stored cookies of [platform], or null when none are stored. */
-    suspend fun lastUpdated(platform: Platform): Instant?
+    /** Stored cookie metadata of [platform], or null when none are stored. */
+    suspend fun status(platform: Platform): CookieStatus?
 }
 
 /**

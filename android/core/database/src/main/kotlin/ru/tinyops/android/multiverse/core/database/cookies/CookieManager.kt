@@ -9,6 +9,7 @@ import kotlinx.coroutines.sync.withLock
 import ru.tinyops.android.multiverse.core.database.dao.CookieDao
 import ru.tinyops.android.multiverse.core.database.entity.CookieEntity
 import ru.tinyops.android.multiverse.core.domain.CookieMaterializer
+import ru.tinyops.android.multiverse.core.domain.CookieStatus
 import ru.tinyops.android.multiverse.core.domain.CookieStore
 import ru.tinyops.android.multiverse.core.domain.Platform
 import java.io.File
@@ -67,8 +68,13 @@ class CookieManager
                 .map(Platform::fromKey)
                 .filter { it in SUPPORTED_PLATFORMS }
 
-        override suspend fun lastUpdated(platform: Platform): Instant? =
-            dao.get(platform.key)?.let { Instant.ofEpochMilli(it.updatedAt) }
+        override suspend fun status(platform: Platform): CookieStatus? {
+            val entity = dao.get(platform.key) ?: return null
+            return CookieStatus(
+                updatedAt = Instant.ofEpochMilli(entity.updatedAt),
+                expired = NetscapeCookies.isExpired(crypto.decrypt(entity.encryptedData), platform),
+            )
+        }
 
         override suspend fun materialize(platform: Platform): File? =
             fileMutex.withLock {

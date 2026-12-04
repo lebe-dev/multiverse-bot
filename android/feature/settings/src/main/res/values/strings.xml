@@ -91,6 +91,7 @@
     <string name="settings_cookie_instagram">Instagram</string>
     <string name="settings_cookie_not_imported">Not imported</string>
     <string name="settings_cookie_updated">Updated %1$s</string>
+    <string name="settings_cookie_expired">Expired %1$s</string>
     <string name="settings_cookie_import">Import file</string>
     <string name="settings_cookie_paste">Paste text</string>
     <string name="settings_cookie_delete">Delete</string>

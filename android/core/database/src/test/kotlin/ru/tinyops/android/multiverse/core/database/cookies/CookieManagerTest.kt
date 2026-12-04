@@ -83,6 +83,19 @@ class CookieManagerTest {
         }
 
     @Test
+    fun `status reports the stored cookies and detects expiry`() =
+        runTest {
+            assertNull(manager.status(Platform.YOUTUBE))
+
+            manager.save(Platform.YOUTUBE, cookieData())
+            val status = manager.status(Platform.YOUTUBE)
+            assertTrue(status != null && !status.expired)
+
+            manager.save(Platform.YOUTUBE, expiredCookieData())
+            assertTrue(manager.status(Platform.YOUTUBE)?.expired == true)
+        }
+
+    @Test
     fun `materializes a private cookie file`() =
         runTest {
             manager.save(Platform.THREADS, cookieData())
@@ -148,5 +161,11 @@ class CookieManagerTest {
         (
             "# Netscape HTTP Cookie File\n" +
                 ".youtube.com\tTRUE\t/\tTRUE\t1893456000\tPREF\thl=en\n"
+        ).toByteArray()
+
+    private fun expiredCookieData(): ByteArray =
+        (
+            "# Netscape HTTP Cookie File\n" +
+                ".youtube.com\tTRUE\t/\tTRUE\t1000000000\tPREF\thl=en\n"
         ).toByteArray()
 }

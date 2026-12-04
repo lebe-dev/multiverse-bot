@@ -140,9 +140,10 @@ class HomeViewModel
                     }
                     if (detection.input == promptedRedditUrl) return@collect
                     val target = UrlInput.normalize(detection.input)
-                    if (target.isBlank() || !redditNeedsCookies(target)) return@collect
+                    if (target.isBlank()) return@collect
+                    val hint = redditCookieHint(target) ?: return@collect
                     promptedRedditUrl = detection.input
-                    showRedditCookiePrompt()
+                    showRedditCookiePrompt(hint)
                 }
             }
         }
@@ -316,9 +317,9 @@ class HomeViewModel
             val target = UrlInput.normalize(url)
             if (target.isBlank()) return
             viewModelScope.launch {
-                val missingRedditCookies = redditNeedsCookies(target)
-                if (missingRedditCookies) {
-                    showRedditCookiePrompt()
+                val cookieHint = redditCookieHint(target)
+                if (cookieHint != null) {
+                    showRedditCookiePrompt(cookieHint)
                 }
                 try {
                     val request =
@@ -328,7 +329,7 @@ class HomeViewModel
                             DownloadRequest(url = target, mode = mode, quality = quality, jobId = jobId)
                         }
                     enqueuer.enqueue(request)
-                    if (!missingRedditCookies) {
+                    if (cookieHint == null) {
                         dismissMessage()
                     }
                 } catch (cancelled: CancellationException) {
@@ -342,7 +343,7 @@ class HomeViewModel
                     showMessage(
                         text = downloadErrorText(context, error),
                         action =
-                            if (missingRedditCookies) {
+                            if (cookieHint != null) {
                                 HomeMessageAction.OpenCookieSettings(Platform.REDDIT)
                             } else {
                                 null
@@ -352,18 +353,22 @@ class HomeViewModel
             }
         }
 
-        private fun showRedditCookiePrompt() {
+        private fun showRedditCookiePrompt(text: String) {
             showMessage(
-                text = context.getString(R.string.home_reddit_cookies_needed),
+                text = text,
                 action = HomeMessageAction.OpenCookieSettings(Platform.REDDIT),
             )
         }
 
-        private suspend fun redditNeedsCookies(target: String): Boolean {
-            if (detector.detect(target) != Platform.REDDIT) return false
-            val uri = runCatching { URI(target) }.getOrNull() ?: return false
-            if (RedditUrl.isDirectMediaHost(uri)) return false
-            return cookies.lastUpdated(Platform.REDDIT) == null
+        /** Hint text when a Reddit post cannot use the stored cookies, or null when it can. */
+        private suspend fun redditCookieHint(target: String): String? {
+            if (detector.detect(target) != Platform.REDDIT) return null
+            val uri = runCatching { URI(target) }.getOrNull() ?: return null
+            if (RedditUrl.isDirectMediaHost(uri)) return null
+            val status = cookies.status(Platform.REDDIT)
+            if (status == null) return context.getString(R.string.home_reddit_cookies_needed)
+            if (!status.expired) return null
+            return context.getString(R.string.home_reddit_cookies_expired)
         }
 
         private fun clipboardText(): String? =

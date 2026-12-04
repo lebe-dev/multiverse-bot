@@ -23,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import ru.tinyops.android.multiverse.core.domain.CookieStatus
 import ru.tinyops.android.multiverse.core.domain.CookieStore
 import ru.tinyops.android.multiverse.core.domain.DownloadedMedia
 import ru.tinyops.android.multiverse.core.domain.ErrorReporter
@@ -94,6 +95,22 @@ class SettingsViewModelTest {
             assertEquals(SettingsMessage.CookiesSaved, viewModel.uiState.value.message)
             val ytStatus = viewModel.uiState.value.cookies.first { it.platform == Platform.YOUTUBE }
             assertNotNull(ytStatus.updatedAt)
+        }
+
+    @Test
+    fun `expired cookies are reported in the platform status`() =
+        runTest(mainRule.dispatcher) {
+            val cookieStore = FakeCookieStore()
+            cookieStore.expired = true
+            val viewModel = createViewModel(cookieStore = cookieStore)
+            advanceUntilIdle()
+
+            viewModel.saveCookies(Platform.REDDIT, "good".toByteArray())
+            advanceUntilIdle()
+
+            val status = viewModel.uiState.value.cookies.first { it.platform == Platform.REDDIT }
+            assertNotNull(status.updatedAt)
+            assertTrue(status.expired)
         }
 
     @Test
@@ -187,26 +204,27 @@ class SettingsMainDispatcherRule(
 }
 
 private class FakeCookieStore : CookieStore {
-    private val timestamps = mutableMapOf<Platform, Instant>()
+    private val statuses = mutableMapOf<Platform, CookieStatus>()
     var failNextSave = false
+    var expired = false
 
     override suspend fun save(
         platform: Platform,
         data: ByteArray,
     ) {
         require(!failNextSave) { "invalid netscape cookies" }
-        timestamps[platform] = Instant.parse("2026-04-01T00:00:00Z")
+        statuses[platform] = CookieStatus(Instant.parse("2026-04-01T00:00:00Z"), expired = expired)
     }
 
     override suspend fun get(platform: Platform): ByteArray? = null
 
     override suspend fun delete(platform: Platform) {
-        timestamps.remove(platform)
+        statuses.remove(platform)
     }
 
-    override suspend fun storedPlatforms(): List<Platform> = timestamps.keys.toList()
+    override suspend fun storedPlatforms(): List<Platform> = statuses.keys.toList()
 
-    override suspend fun lastUpdated(platform: Platform): Instant? = timestamps[platform]
+    override suspend fun status(platform: Platform): CookieStatus? = statuses[platform]
 }
 
 private class FakeLibraryStore : MediaLibraryStore {

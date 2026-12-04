@@ -54,6 +54,8 @@
     <string name="home_start_failed">Could not start the download.</string>
     <string name="home_invalid_link">No link found in this text.</string>
     <string name="home_reddit_cookies_needed">Reddit cookies are not set. Add them to download login-only posts.</string>
+    <string name="home_reddit_cookies_expired">Reddit cookies have expired. Update them to download login-only posts.</string>
     <string name="home_message_settings">Settings</string>
+    <string name="home_more_options">More download options</string>
 
 </resources>

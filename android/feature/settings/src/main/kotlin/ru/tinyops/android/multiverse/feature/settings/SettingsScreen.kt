@@ -379,7 +379,7 @@ private fun SettingsHub(
     callbacks: SettingsCallbacks,
     onOpenSubpage: (SettingsSubpage) -> Unit,
 ) {
-    val activeCookies = state.visibleCookies.count { it.updatedAt != null }
+    val activeCookies = state.visibleCookies.count { it.updatedAt != null && !it.expired }
     val playerLabel =
         if (state.settings.playerMode == PlayerMode.BUILT_IN) {
             stringResource(R.string.settings_player_built_in)
@@ -1199,7 +1199,12 @@ private fun CookieRow(
         Text(
             text = cookieStatusLabel(status),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color =
+                if (status.expired) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = onImport) {
@@ -1215,10 +1220,10 @@ private fun CookieRow(
 @Composable
 private fun cookieStatusLabel(status: CookiePlatformStatus): String {
     val updatedAt = status.updatedAt
-    return if (updatedAt == null) {
-        stringResource(R.string.settings_cookie_not_imported)
-    } else {
-        stringResource(R.string.settings_cookie_updated, COOKIE_TIME.format(updatedAt))
+    return when {
+        updatedAt == null -> stringResource(R.string.settings_cookie_not_imported)
+        status.expired -> stringResource(R.string.settings_cookie_expired, COOKIE_TIME.format(updatedAt))
+        else -> stringResource(R.string.settings_cookie_updated, COOKIE_TIME.format(updatedAt))
     }
 }
 

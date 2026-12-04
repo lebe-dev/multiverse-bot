@@ -27,6 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import ru.tinyops.android.multiverse.core.domain.AppSettings
+import ru.tinyops.android.multiverse.core.domain.CookieStatus
 import ru.tinyops.android.multiverse.core.domain.CookieStore
 import ru.tinyops.android.multiverse.core.domain.DownloadError
 import ru.tinyops.android.multiverse.core.domain.DownloadJob
@@ -58,6 +59,7 @@ import ru.tinyops.android.multiverse.core.usecase.download.QualityCapableDownloa
 import ru.tinyops.android.multiverse.core.usecase.download.StagedItem
 import ru.tinyops.android.multiverse.core.usecase.retention.LibraryFileStore
 import ru.tinyops.android.multiverse.core.usecase.retention.RetentionService
+import ru.tinyops.android.multiverse.feature.downloader.R
 import ru.tinyops.android.multiverse.feature.downloader.detector.RegexPlatformDetector
 import ru.tinyops.android.multiverse.feature.downloader.detector.SharedLinkDetector
 import ru.tinyops.android.multiverse.feature.downloader.worker.DownloadEnqueuer
@@ -179,6 +181,25 @@ class HomeViewModelTest {
             assertEquals(
                 HomeMessageAction.OpenCookieSettings(Platform.REDDIT),
                 viewModel.uiState.value.messageAction,
+            )
+        }
+
+    @Test
+    fun `reddit link with expired cookies asks to update them`() =
+        runTest(mainRule.dispatcher) {
+            val viewModel =
+                createViewModel(cookies = FakeHomeCookieStore(mutableSetOf(Platform.REDDIT), expired = true))
+            viewModel.setUrl("https://www.reddit.com/r/golang/comments/1abc2de/my_post/")
+            advanceTimeBy(300)
+            advanceUntilIdle()
+
+            assertEquals(
+                HomeMessageAction.OpenCookieSettings(Platform.REDDIT),
+                viewModel.uiState.value.messageAction,
+            )
+            assertEquals(
+                RuntimeEnvironment.getApplication().getString(R.string.home_reddit_cookies_expired),
+                viewModel.uiState.value.message,
             )
         }
 
@@ -398,6 +419,7 @@ class HomeViewModelTest {
 
 private class FakeHomeCookieStore(
     private val stored: MutableSet<Platform> = mutableSetOf(),
+    private val expired: Boolean = false,
 ) : CookieStore {
     override suspend fun save(
         platform: Platform,
@@ -414,7 +436,8 @@ private class FakeHomeCookieStore(
 
     override suspend fun storedPlatforms(): List<Platform> = stored.toList()
 
-    override suspend fun lastUpdated(platform: Platform): Instant? = if (platform in stored) Instant.EPOCH else null
+    override suspend fun status(platform: Platform): CookieStatus? =
+        if (platform in stored) CookieStatus(updatedAt = Instant.EPOCH, expired = expired) else null
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

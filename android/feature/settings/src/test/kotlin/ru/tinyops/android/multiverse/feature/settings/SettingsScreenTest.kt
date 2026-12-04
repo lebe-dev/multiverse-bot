@@ -24,6 +24,7 @@ import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.domain.PlayerMode
 import ru.tinyops.android.multiverse.core.domain.Quality
 import ru.tinyops.android.multiverse.core.domain.ThemeMode
+import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp")
@@ -177,6 +178,28 @@ class SettingsScreenTest {
         scrollTo(SettingsTestTags.cookie(Platform.YOUTUBE))
 
         compose.onAllNodesWithText("Instagram").assertCountEquals(0)
+    }
+
+    @Test
+    fun `expired cookies are labeled as expired`() {
+        setContent(
+            state =
+                SettingsUiState(
+                    cookies =
+                        listOf(
+                            CookiePlatformStatus(
+                                platform = Platform.REDDIT,
+                                updatedAt = Instant.parse("2026-04-01T00:00:00Z"),
+                                expired = true,
+                            ),
+                        ),
+                ),
+        )
+
+        openHub(SettingsTestTags.HUB_ENGINES)
+        scrollTo(SettingsTestTags.cookie(Platform.REDDIT))
+
+        compose.onNodeWithText("Expired", substring = true).assertIsDisplayed()
     }
 
     @Test
