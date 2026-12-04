@@ -13,4 +13,6 @@
     <string name="share_choose_quality">Choose quality</string>
     <string name="share_close">Close</string>
     <string name="share_formats_failed">Formats are unavailable for this link.</string>
+    <string name="share_target_short">Multiverse</string>
+    <string name="share_target_long">Download to Multiverse</string>
 </resources>

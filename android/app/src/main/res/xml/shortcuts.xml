@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <share-target android:targetClass="ru.tinyops.android.multiverse.share.ShareReceiverActivity">
+        <data android:mimeType="text/*" />
+        <category android:name="ru.tinyops.android.multiverse.category.SHARE_LINK" />
+    </share-target>
+</shortcuts>

@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -140,6 +141,7 @@ private fun ShareSheetHost(
     onClose: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
     var url by remember { mutableStateOf<String?>(null) }
     var platform by remember { mutableStateOf(Platform.UNKNOWN) }
     var quality by remember { mutableStateOf(Quality.default) }
@@ -161,6 +163,7 @@ private fun ShareSheetHost(
         scope.launch {
             try {
                 enqueuer.enqueue(DownloadRequest(url = target, mode = mode, quality = selected))
+                ShareTargets.reportUsage(context)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {

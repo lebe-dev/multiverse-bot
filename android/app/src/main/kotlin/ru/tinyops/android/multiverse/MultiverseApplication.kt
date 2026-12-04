@@ -16,6 +16,7 @@ import ru.tinyops.android.multiverse.feature.updater.cache.UpdateCacheCleaner
 import ru.tinyops.android.multiverse.feature.updater.work.UpdateScheduler
 import ru.tinyops.android.multiverse.feature.watchers.schedule.WatcherScheduler
 import ru.tinyops.android.multiverse.observability.SentryBootstrap
+import ru.tinyops.android.multiverse.share.ShareTargets
 import javax.inject.Inject
 
 @HiltAndroidApp
@@ -60,6 +61,7 @@ class MultiverseApplication :
             release = "${BuildConfig.APPLICATION_ID}@${BuildConfig.VERSION_NAME}+${BuildConfig.GIT_HASH}",
         )
         launchStartupTask("update-cache-cleanup") { updateCacheCleaner.onStartup() }
+        launchStartupTask("share-target") { ShareTargets.publish(this@MultiverseApplication) }
         launchStartupTask("retention-maintenance") { retentionMaintenance.onAppStart() }
         launchStartupTask("watcher-scheduler-sync") { watcherScheduler.syncCurrent() }
         launchStartupTask("update-scheduler") {
