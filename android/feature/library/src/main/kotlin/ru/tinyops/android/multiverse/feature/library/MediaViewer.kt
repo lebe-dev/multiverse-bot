@@ -2,10 +2,17 @@
 
 package ru.tinyops.android.multiverse.feature.library
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.util.TypedValue
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -63,17 +70,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -95,6 +105,7 @@ import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import ru.tinyops.android.multiverse.core.domain.DownloadedMedia
 import ru.tinyops.android.multiverse.core.domain.MediaType
 import java.io.File
@@ -117,6 +128,13 @@ fun MediaViewer(
     val current = items[pagerState.currentPage.coerceIn(items.indices)]
     val captionControls = remember { CaptionControls() }
     var fullscreen by remember { mutableStateOf(false) }
+    val dragOffset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val windowHeight = LocalWindowInfo.current.containerSize.height.toFloat()
+    val swipeThreshold = windowHeight * SWIPE_THRESHOLD_FRACTION
+    val settleSpec =
+        spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+    val exitSpec = tween<Float>(durationMillis = DRAG_EXIT_MS)
 
     var chromeVisible by remember { mutableStateOf(true) }
     var interactionAt by remember { mutableLongStateOf(0L) }
@@ -147,39 +165,68 @@ fun MediaViewer(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         ImmersiveMode(enabled = fullscreen)
+        ViewerOrientation(fullscreen = fullscreen)
         Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize(),
-                pageSpacing = 0.dp,
-            ) { page ->
-                MediaPage(
-                    media = items[page],
-                    active = page == pagerState.currentPage,
-                    chromeVisible = chromeVisible,
-                    captionControls = captionControls,
-                    onToggleChrome = toggleChrome,
-                    onInteraction = showChrome,
-                    onSwipeUp = {
-                        fullscreen = true
-                        showChrome()
-                    },
-                    onSwipeDown = onDismiss,
-                )
-            }
-            AnimatedVisibility(
-                visible = chromeVisible,
-                modifier = Modifier.align(Alignment.TopCenter),
-                enter = fadeIn() + slideInVertically(initialOffsetY = { -it }),
-                exit = fadeOut() + slideOutVertically(targetOffsetY = { -it }),
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { translationY = dragOffset.value },
             ) {
-                ViewerTopBar(
-                    current = current,
-                    position = if (items.size > 1) "${pagerState.currentPage + 1} / ${items.size}" else null,
-                    captionControls = captionControls,
-                    onDismiss = onDismiss,
-                    callbacks = callbacks,
-                )
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize(),
+                    pageSpacing = 0.dp,
+                ) { page ->
+                    MediaPage(
+                        media = items[page],
+                        active = page == pagerState.currentPage,
+                        chromeVisible = chromeVisible,
+                        captionControls = captionControls,
+                        onToggleChrome = toggleChrome,
+                        onInteraction = showChrome,
+                        onVerticalDrag = { drag ->
+                            val resisted =
+                                if (fullscreen && drag < 0f) drag * FULLSCREEN_PULL_RESISTANCE else drag
+                            scope.launch { dragOffset.snapTo(resisted) }
+                        },
+                        onVerticalDragEnd = { drag ->
+                            when {
+                                !fullscreen && drag <= -swipeThreshold -> {
+                                    fullscreen = true
+                                    showChrome()
+                                    scope.launch { dragOffset.animateTo(0f, settleSpec) }
+                                }
+                                fullscreen && drag >= swipeThreshold -> {
+                                    fullscreen = false
+                                    showChrome()
+                                    scope.launch { dragOffset.animateTo(0f, settleSpec) }
+                                }
+                                !fullscreen && drag >= swipeThreshold -> {
+                                    scope.launch {
+                                        dragOffset.animateTo(windowHeight, exitSpec)
+                                        onDismiss()
+                                    }
+                                }
+                                else -> scope.launch { dragOffset.animateTo(0f, settleSpec) }
+                            }
+                        },
+                    )
+                }
+                AnimatedVisibility(
+                    visible = chromeVisible,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    enter = fadeIn() + slideInVertically(initialOffsetY = { -it }),
+                    exit = fadeOut() + slideOutVertically(targetOffsetY = { -it }),
+                ) {
+                    ViewerTopBar(
+                        current = current,
+                        position = if (items.size > 1) "${pagerState.currentPage + 1} / ${items.size}" else null,
+                        captionControls = captionControls,
+                        onDismiss = onDismiss,
+                        callbacks = callbacks,
+                    )
+                }
             }
         }
     }
@@ -201,6 +248,33 @@ private fun ImmersiveMode(enabled: Boolean) {
             if (enabled) controller?.show(WindowInsetsCompat.Type.systemBars())
         }
     }
+}
+
+/** Plays full-screen in landscape and returns to portrait in the normal viewer. */
+@Composable
+private fun ViewerOrientation(fullscreen: Boolean) {
+    val activity = LocalContext.current.findActivity() ?: return
+    DisposableEffect(activity) {
+        val previous = activity.requestedOrientation
+        onDispose { activity.requestedOrientation = previous }
+    }
+    LaunchedEffect(activity, fullscreen) {
+        activity.requestedOrientation =
+            if (fullscreen) {
+                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            } else {
+                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }
+    }
+}
+
+private fun Context.findActivity(): Activity? {
+    var context: Context? = this
+    while (context is ContextWrapper) {
+        if (context is Activity) return context
+        context = context.baseContext
+    }
+    return null
 }
 
 @Composable
@@ -253,24 +327,11 @@ private fun ViewerTopBar(
                 current.mediaType == MediaType.VIDEO &&
                     captionControls.mediaId == current.id &&
                     captionControls.hasTracks
-            if (captionsAvailable) {
-                val captionsEnabled = captionControls.enabled
-                IconButton(onClick = { captionControls.toggle?.invoke() }) {
-                    Icon(
-                        if (captionsEnabled) Icons.Rounded.Subtitles else Icons.Rounded.SubtitlesOff,
-                        contentDescription =
-                            stringResource(
-                                if (captionsEnabled) {
-                                    R.string.library_viewer_captions_off
-                                } else {
-                                    R.string.library_viewer_captions_on
-                                },
-                            ),
-                        tint = if (captionsEnabled) MaterialTheme.colorScheme.primary else Color.White,
-                    )
-                }
+            if (current.mediaType == MediaType.VIDEO) {
+                SubtitlesButton(available = captionsAvailable, captionControls = captionControls)
+            } else {
+                PinButton(current = current, onClick = { callbacks.onTogglePin(current) })
             }
-            PinButton(current = current, onClick = { callbacks.onTogglePin(current) })
             IconButton(onClick = { callbacks.onOpenOriginal(current) }) {
                 Icon(
                     Icons.AutoMirrored.Rounded.OpenInNew,
@@ -279,6 +340,34 @@ private fun ViewerTopBar(
                 )
             }
         }
+    }
+}
+
+/** Subtitle toggle for videos, disabled while the video has no text tracks. */
+@Composable
+private fun SubtitlesButton(
+    available: Boolean,
+    captionControls: CaptionControls,
+) {
+    val enabled = available && captionControls.enabled
+    IconButton(onClick = { captionControls.toggle?.invoke() }, enabled = available) {
+        Icon(
+            if (enabled) Icons.Rounded.Subtitles else Icons.Rounded.SubtitlesOff,
+            contentDescription =
+                stringResource(
+                    when {
+                        !available -> R.string.library_viewer_captions_unavailable
+                        enabled -> R.string.library_viewer_captions_off
+                        else -> R.string.library_viewer_captions_on
+                    },
+                ),
+            tint =
+                when {
+                    !available -> Color.White.copy(alpha = 0.38f)
+                    enabled -> MaterialTheme.colorScheme.primary
+                    else -> Color.White
+                },
+        )
     }
 }
 
@@ -317,8 +406,8 @@ private fun MediaPage(
     captionControls: CaptionControls,
     onToggleChrome: () -> Unit,
     onInteraction: () -> Unit,
-    onSwipeUp: () -> Unit,
-    onSwipeDown: () -> Unit,
+    onVerticalDrag: (Float) -> Unit,
+    onVerticalDragEnd: (Float) -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when (media.mediaType) {
@@ -343,8 +432,8 @@ private fun MediaPage(
                     captionControls = captionControls,
                     onToggleChrome = onToggleChrome,
                     onInteraction = onInteraction,
-                    onSwipeUp = onSwipeUp,
-                    onSwipeDown = onSwipeDown,
+                    onVerticalDrag = onVerticalDrag,
+                    onVerticalDragEnd = onVerticalDragEnd,
                 )
             MediaType.ANIMATION -> AnimationPlayer(media = media, onToggleChrome = onToggleChrome)
         }
@@ -359,8 +448,8 @@ private fun VideoPlayer(
     captionControls: CaptionControls,
     onToggleChrome: () -> Unit,
     onInteraction: () -> Unit,
-    onSwipeUp: () -> Unit,
-    onSwipeDown: () -> Unit,
+    onVerticalDrag: (Float) -> Unit,
+    onVerticalDragEnd: (Float) -> Unit,
 ) {
     val context = LocalContext.current
     val player = rememberPlayer(context = context, media = media)
@@ -463,8 +552,8 @@ private fun VideoPlayer(
                 player.seekTo(target)
                 positionMs = target
             },
-            onSwipeUp = onSwipeUp,
-            onSwipeDown = onSwipeDown,
+            onVerticalDrag = onVerticalDrag,
+            onVerticalDragEnd = onVerticalDragEnd,
             onDoubleTapSeek = { forward ->
                 if (durationMs > 0L) {
                     val delta = if (forward) DOUBLE_TAP_SEEK_MS else -DOUBLE_TAP_SEEK_MS
@@ -569,16 +658,16 @@ private fun PlayerGestures(
     onInteraction: () -> Unit,
     onSeekPreview: (SeekPreview?) -> Unit,
     onSeekFinished: (Long) -> Unit,
-    onSwipeUp: () -> Unit,
-    onSwipeDown: () -> Unit,
+    onVerticalDrag: (Float) -> Unit,
+    onVerticalDragEnd: (Float) -> Unit,
     onDoubleTapSeek: (Boolean) -> Unit,
 ) {
     val latestToggle by rememberUpdatedState(onToggleChrome)
     val latestInteraction by rememberUpdatedState(onInteraction)
     val latestSeekPreview by rememberUpdatedState(onSeekPreview)
     val latestSeekFinished by rememberUpdatedState(onSeekFinished)
-    val latestSwipeUp by rememberUpdatedState(onSwipeUp)
-    val latestSwipeDown by rememberUpdatedState(onSwipeDown)
+    val latestVerticalDrag by rememberUpdatedState(onVerticalDrag)
+    val latestVerticalDragEnd by rememberUpdatedState(onVerticalDragEnd)
     val latestDoubleTapSeek by rememberUpdatedState(onDoubleTapSeek)
     val latestDuration by rememberUpdatedState(durationMs)
 
@@ -606,8 +695,8 @@ private fun PlayerGestures(
                             total += change.positionChange()
                             if (mode == null && total.getDistance() > viewConfiguration.touchSlop) {
                                 mode = if (abs(total.x) >= abs(total.y)) GestureMode.SEEK else GestureMode.SWIPE
-                                latestInteraction()
                                 if (mode == GestureMode.SEEK) {
+                                    latestInteraction()
                                     startPosition = player.currentPosition.coerceAtLeast(0)
                                     targetPosition = startPosition
                                 }
@@ -621,7 +710,10 @@ private fun PlayerGestures(
                                     latestSeekPreview(SeekPreview(targetPosition, jump))
                                     change.consume()
                                 }
-                                GestureMode.SWIPE -> change.consume()
+                                GestureMode.SWIPE -> {
+                                    latestVerticalDrag(total.y)
+                                    change.consume()
+                                }
                                 null -> Unit
                             }
                             pressed = change.pressed
@@ -632,9 +724,7 @@ private fun PlayerGestures(
                                 latestSeekPreview(null)
                                 latestInteraction()
                             }
-                            GestureMode.SWIPE -> {
-                                if (total.y < 0f) latestSwipeUp() else latestSwipeDown()
-                            }
+                            GestureMode.SWIPE -> latestVerticalDragEnd(total.y)
                             null -> Unit
                         }
                     }
@@ -1003,6 +1093,9 @@ private const val SEEK_RANGE_MS = 120_000L
 private const val DOUBLE_TAP_SEEK_MS = 10_000L
 private const val DOUBLE_TAP_INDICATOR_MS = 700L
 private const val SUBTITLE_TEXT_SIZE_SP = 18f
+private const val SWIPE_THRESHOLD_FRACTION = 0.1f
+private const val FULLSCREEN_PULL_RESISTANCE = 0.2f
+private const val DRAG_EXIT_MS = 220
 private val CHROME_EDGE_PADDING = 10.dp
 private val PIN_BUTTON_SIZE = 32.dp
 private val PIN_ICON_SIZE = 18.dp
