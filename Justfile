@@ -4,6 +4,9 @@ app_version := `cat VERSION`
 app_build := `git rev-parse --short HEAD 2>/dev/null || echo unknown`
 dev_version := app_version + "-" + app_build
 image := "tinyops/multiverse-bot"
+android_keystore := env_var_or_default("ANDROID_KEYSTORE_PATH", env_var("HOME") + "/.android-signing/multiverse-release.jks")
+android_key_alias := env_var_or_default("ANDROID_KEY_ALIAS", "multiverse")
+android_keychain_service := "ru.tinyops.android.multiverse.signing"
 
 default:
     @just --list
@@ -16,8 +19,25 @@ bump-deps:
 # LINT & TEST
 ########################################
 
-lint:
+lint: lint-backend lint-android
+
+lint-backend:
     golangci-lint run ./...
+
+# Ktlint and detekt only need a JDK. The Android SDK unlocks :app tasks too.
+lint-android:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    tasks=(ktlintCheck detekt)
+    sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+    if [[ -n "$sdk" && -d "$sdk" ]] || [[ -f android/local.properties ]]; then
+        tasks+=(lintDebug)
+    else
+        echo "Android SDK not found, running ktlint and detekt only"
+    fi
+
+    cd android && ./gradlew --max-workers=2 "${tasks[@]}"
 
 test name="./...":
     go test -v -race {{ name }}
@@ -28,9 +48,6 @@ build: lint test
 ########################################
 # ANDROID
 ########################################
-
-lint-android:
-    cd android && ./gradlew --max-workers=2 ktlintCheck detekt lintDebug
 
 test-android:
     cd android && ./gradlew --max-workers=2 testDebugUnitTest :core:domain:test :core:usecase:test
@@ -84,6 +101,49 @@ deploy-android: build-android
     fi
 
     "$adb" -s "${devices[0]}" install -r "$apk"
+
+# Save Android keystore and key passwords into macOS Keychain (run once)
+store-android-signing:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    if [[ ! -f "{{ android_keystore }}" ]]; then
+        echo "Keystore not found at {{ android_keystore }}" >&2
+        exit 1
+    fi
+
+    read -rsp "Keystore password: " store_pass
+    echo ""
+    read -rsp "Key password: " key_pass
+    echo ""
+
+    security add-generic-password -U -a "${USER}-store" -s "{{ android_keychain_service }}" -w "$store_pass"
+    security add-generic-password -U -a "${USER}-key" -s "{{ android_keychain_service }}" -w "$key_pass"
+    unset store_pass key_pass
+    echo "Saved signing passwords to macOS Keychain."
+
+# Build signed release APK using credentials from macOS Keychain
+release-android: lint-android test-android
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    if [[ ! -f "{{ android_keystore }}" ]]; then
+        echo "Missing keystore at {{ android_keystore }}" >&2
+        exit 1
+    fi
+
+    osascript -e 'display dialog "Confirm signed release APK build for {{ app_version }} ({{ app_build }})?" with title "Android Release Signing" buttons {"Cancel", "Sign"} default button "Sign"' >/dev/null
+
+    export ANDROID_KEYSTORE_PATH="{{ android_keystore }}"
+    export ANDROID_KEY_ALIAS="{{ android_key_alias }}"
+    export ANDROID_KEYSTORE_PASSWORD
+    export ANDROID_KEY_PASSWORD
+    ANDROID_KEYSTORE_PASSWORD="$(security find-generic-password -a "${USER}-store" -s "{{ android_keychain_service }}" -w)"
+    ANDROID_KEY_PASSWORD="$(security find-generic-password -a "${USER}-key" -s "{{ android_keychain_service }}" -w)"
+
+    trap 'unset ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD' EXIT
+
+    cd android && ./gradlew --max-workers=2 assembleRelease
 
 ########################################
 # DEV

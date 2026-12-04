@@ -7,7 +7,7 @@
 ```bash
 just run              # локальный запуск бота
 just test             # все тесты (с -race)
-just lint             # запуск golangci-lint
+just lint             # линтеры Go и Android (golangci-lint, ktlint, detekt)
 just build            # lint + test + сборка bin/multiverse-bot
 just start-dev-image  # сборка и запуск через docker compose
 just stop-dev-image   # остановка docker compose
