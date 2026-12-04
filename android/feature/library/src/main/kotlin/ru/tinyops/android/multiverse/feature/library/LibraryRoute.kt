@@ -89,6 +89,12 @@ fun LibraryRoute(
                         viewerRequest = null
                         context.getString(R.string.library_deleted)
                     }
+                    is LibraryEvent.AllVideosDeleted ->
+                        if (event.removed == 0) {
+                            context.getString(R.string.library_nothing_to_delete)
+                        } else {
+                            context.getString(R.string.library_deleted_all, event.removed)
+                        }
                     LibraryEvent.OperationFailed -> context.getString(R.string.library_operation_failed)
                 }
             snackbar.showSnackbar(message)
@@ -144,6 +150,7 @@ fun LibraryRoute(
             onDelete = { pendingDelete = it },
             onOpenOriginal = ::openOriginal,
             onCleanExpired = viewModel::cleanExpired,
+            onDeleteAllVideos = viewModel::deleteAllVideos,
         )
 
     LibraryScreen(

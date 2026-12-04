@@ -119,6 +119,23 @@ class RetentionServiceTest {
         }
 
     @Test
+    fun `delete all videos keeps other media types`() =
+        runTest {
+            val store =
+                FakeLibraryStore(
+                    media("video"),
+                    media("pinned-video", pinned = true),
+                    media("audio", type = MediaType.AUDIO),
+                    media("photo", type = MediaType.PHOTO),
+                )
+            val service = service(store = store)
+
+            assertEquals(2, service.deleteAllVideos())
+
+            assertEquals(setOf("audio", "photo"), store.items.keys)
+        }
+
+    @Test
     fun `recalculate expiry only changes unpinned items`() =
         runTest {
             val pinned = media("pinned", expiresAt = now.plusSeconds(30 * 86_400), pinned = true)
@@ -207,13 +224,14 @@ class RetentionServiceTest {
         expiresAt: Instant? = now.plusSeconds(30 * 86_400),
         pinned: Boolean = false,
         size: Long = 10,
+        type: MediaType = MediaType.VIDEO,
     ): DownloadedMedia =
         DownloadedMedia(
             id = id,
             sourceUrl = "https://example.com/$id",
             platform = Platform.YOUTUBE,
             title = "title $id",
-            mediaType = MediaType.VIDEO,
+            mediaType = type,
             filePath = "/library/$id/video.mp4",
             thumbPath = "/library/$id/thumb.jpg",
             sizeBytes = size,

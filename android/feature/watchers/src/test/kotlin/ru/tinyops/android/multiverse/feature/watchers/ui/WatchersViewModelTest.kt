@@ -210,6 +210,8 @@ private class NoopJobStore : DownloadJobStore {
     ) = Unit
 
     override suspend fun delete(id: String) = Unit
+
+    override suspend fun deleteCompleted(): Int = 0
 }
 
 private class FakeYoutubeChannelResolver : YoutubeChannelResolver {

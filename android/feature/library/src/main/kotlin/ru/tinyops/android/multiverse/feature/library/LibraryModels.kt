@@ -84,6 +84,10 @@ sealed interface LibraryEvent {
 
     data object Deleted : LibraryEvent
 
+    data class AllVideosDeleted(
+        val removed: Int,
+    ) : LibraryEvent
+
     data object OperationFailed : LibraryEvent
 }
 

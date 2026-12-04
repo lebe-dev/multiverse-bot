@@ -77,6 +77,17 @@ class RoomDownloadJobStoreTest {
         }
 
     @Test
+    fun `deletes only completed jobs`() =
+        runTest {
+            store.save(job("completed", DownloadStatus.COMPLETED))
+            store.save(job("failed", DownloadStatus.FAILED))
+            store.save(job("queued", DownloadStatus.QUEUED))
+
+            assertEquals(1, store.deleteCompleted())
+            assertEquals(setOf("failed", "queued"), store.observeAll().first().map { it.id }.toSet())
+        }
+
+    @Test
     fun `saves all job fields and deletes`() =
         runTest {
             val failed =

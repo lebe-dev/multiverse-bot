@@ -2,10 +2,14 @@
 
 package ru.tinyops.android.multiverse.feature.library
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.media.AudioManager
 import android.net.Uri
 import android.util.TypedValue
+import android.view.View
+import android.view.Window
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -81,6 +85,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.Player
@@ -143,6 +151,7 @@ fun MediaViewer(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        HideSystemBars()
         Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
             HorizontalPager(
                 state = pagerState,
@@ -187,6 +196,45 @@ fun MediaViewer(
             }
         }
     }
+}
+
+/** Hides the system bars while the viewer is open and restores them on exit. */
+@Composable
+private fun HideSystemBars() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = view.dialogWindow() ?: view.activityWindow()
+        val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        val previousBehavior = controller?.systemBarsBehavior
+        if (controller != null) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose {
+            if (controller != null) {
+                controller.show(WindowInsetsCompat.Type.systemBars())
+                previousBehavior?.let { controller.systemBarsBehavior = it }
+            }
+        }
+    }
+}
+
+private fun View.dialogWindow(): Window? {
+    var current: View? = this
+    while (current != null) {
+        (current as? DialogWindowProvider)?.let { return it.window }
+        current = current.parent as? View
+    }
+    return null
+}
+
+private fun View.activityWindow(): Window? {
+    var current: Context? = context
+    while (current is ContextWrapper) {
+        if (current is Activity) return current.window
+        current = current.baseContext
+    }
+    return null
 }
 
 @Composable

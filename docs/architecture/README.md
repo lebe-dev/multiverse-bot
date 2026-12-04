@@ -1,6 +1,7 @@
 # Architecture
 
 - [Android appearance](#android-appearance)
+- [Android library and download history](#android-library-and-download-history)
 - [Android media viewer](#android-media-viewer)
 - [Bot architecture](../architecture.md)
 
@@ -10,8 +11,12 @@ The app and share activity follow Android's light and dark appearance. The Setti
 
 In dark mode, the Download screen draws up to three ships behind the controls using ten bundled sprites. Flights follow the job state and animate only during launch, progress changes, and successful departure. The app caps animation updates at 30 fps and suspends them off-screen, in Battery Saver, and when system animations are disabled.
 
+## Android library and download history
+
+The Library storage sheet offers a destructive "Delete all videos" action. A confirmation states that the operation cannot be undone; confirming removes every video from the library, including pinned ones, along with its files. The Download screen keeps the last ten completed jobs in a "Downloaded" section, and its "Clear" action removes those history entries. Downloaded files stay in the library.
+
 ## Android media viewer
 
-The full-screen viewer uses Media3 with its stock controller disabled for video. The top bar and playback controls fade out after a short idle period and return on tap. Vertical drags change media volume with a side indicator, horizontal drags seek within a two-minute window and show the target position. The built-in delete action is not offered inside the viewer.
+The full-screen viewer uses Media3 with its stock controller disabled for video. It hides the status and navigation bars while it is open and restores them on exit, so the video stays immersive in both orientations. The top bar and playback controls fade out after a short idle period and return on tap. Vertical drags change media volume with a side indicator, horizontal drags seek within a two-minute window and show the target position. The built-in delete action is not offered inside the viewer.
 
 yt-dlp downloads Russian and English subtitles, including automatic captions, as sidecar files next to the video. The viewer lists those files together with any text tracks embedded in the container. Subtitles are off until the user enables them, and a language menu selects a specific track. The viewer keeps the screen awake while it is open, and the Download screen does the same while a job is active.

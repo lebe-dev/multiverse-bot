@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -94,6 +95,7 @@ data class LibraryCallbacks(
     val onDelete: (DownloadedMedia) -> Unit = {},
     val onOpenOriginal: (DownloadedMedia) -> Unit = {},
     val onCleanExpired: () -> Unit = {},
+    val onDeleteAllVideos: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -106,6 +108,7 @@ fun LibraryScreen(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var storageSheetOpen by remember { mutableStateOf(false) }
+    var deleteAllVideosOpen by remember { mutableStateOf(false) }
     var actionMedia by remember { mutableStateOf<DownloadedMedia?>(null) }
 
     Scaffold(
@@ -168,7 +171,21 @@ fun LibraryScreen(
                 storageSheetOpen = false
                 callbacks.onCleanExpired()
             },
+            onDeleteAllVideos = {
+                storageSheetOpen = false
+                deleteAllVideosOpen = true
+            },
             onDismiss = { storageSheetOpen = false },
+        )
+    }
+
+    if (deleteAllVideosOpen) {
+        DeleteAllVideosDialog(
+            onConfirm = {
+                deleteAllVideosOpen = false
+                callbacks.onDeleteAllVideos()
+            },
+            onDismiss = { deleteAllVideosOpen = false },
         )
     }
 
@@ -649,6 +666,7 @@ private fun TtlBadgeLabel(
 private fun StorageBottomSheet(
     state: LibraryUiState,
     onCleanExpired: () -> Unit,
+    onDeleteAllVideos: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val fraction =
@@ -700,9 +718,47 @@ private fun StorageBottomSheet(
             ) {
                 Text(text = stringResource(R.string.library_clean_expired))
             }
+            Button(
+                onClick = onDeleteAllVideos,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = CircleShape,
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
+            ) {
+                Text(text = stringResource(R.string.library_delete_all_videos))
+            }
             Spacer(modifier = Modifier.height(20.dp))
         }
     }
+}
+
+/** Confirmation shown before every video in the library is deleted. */
+@Composable
+internal fun DeleteAllVideosDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.library_delete_all_videos_title)) },
+        text = { Text(stringResource(R.string.library_delete_all_videos_body)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(
+                    text = stringResource(R.string.library_delete_all_videos_confirm),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.library_cancel))
+            }
+        },
+    )
 }
 
 /** Confirmation shown before a downloaded item is deleted. */

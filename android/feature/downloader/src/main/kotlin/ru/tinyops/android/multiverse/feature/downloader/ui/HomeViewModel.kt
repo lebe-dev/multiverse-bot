@@ -210,6 +210,13 @@ class HomeViewModel
             }
         }
 
+        fun clearHistory() {
+            launchJobAction("clear download history") {
+                jobs.deleteCompleted()
+                message.value = context.getString(R.string.home_history_cleared)
+            }
+        }
+
         fun copyLink(job: DownloadJob) {
             try {
                 val manager = context.getSystemService(ClipboardManager::class.java) ?: return

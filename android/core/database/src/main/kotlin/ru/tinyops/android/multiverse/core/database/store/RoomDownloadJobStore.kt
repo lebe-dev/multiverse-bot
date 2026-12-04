@@ -43,4 +43,6 @@ class RoomDownloadJobStore
         override suspend fun delete(id: String) {
             dao.delete(id)
         }
+
+        override suspend fun deleteCompleted(): Int = dao.deleteCompleted()
     }

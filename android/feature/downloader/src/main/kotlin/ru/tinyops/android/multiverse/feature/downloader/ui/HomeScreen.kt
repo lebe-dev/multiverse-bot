@@ -56,6 +56,7 @@ import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -159,6 +160,7 @@ fun HomeRoute(
                 },
                 onDismiss = viewModel::dismiss,
                 onCopyLink = viewModel::copyLink,
+                onClearHistory = viewModel::clearHistory,
                 onDismissMessage = viewModel::dismissMessage,
                 onDismissSheet = viewModel::dismissSheet,
             ),
@@ -742,13 +744,21 @@ private fun RecentDownloadsSection(
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = stringResource(R.string.home_downloaded_title).uppercase(),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = scheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(R.string.home_downloaded_title).uppercase(),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = scheme.onSurfaceVariant,
+            )
+            TextButton(onClick = callbacks.onClearHistory) {
+                Text(stringResource(R.string.home_clear_history))
+            }
+        }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             jobs.forEach { job ->
                 Surface(

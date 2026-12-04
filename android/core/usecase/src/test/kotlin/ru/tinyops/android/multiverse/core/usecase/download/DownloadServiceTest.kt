@@ -345,6 +345,12 @@ private class FakeJobs : DownloadJobStore {
     override suspend fun delete(id: String) {
         stored.remove(id)
     }
+
+    override suspend fun deleteCompleted(): Int {
+        val completed = stored.filterValues { it.status == DownloadStatus.COMPLETED }.keys
+        completed.forEach(stored::remove)
+        return completed.size
+    }
 }
 
 private class FakeReporter : DownloadErrorReporter {

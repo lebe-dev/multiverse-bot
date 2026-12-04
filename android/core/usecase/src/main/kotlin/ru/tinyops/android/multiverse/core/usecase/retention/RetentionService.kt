@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.tinyops.android.multiverse.core.domain.DownloadedMedia
 import ru.tinyops.android.multiverse.core.domain.MediaLibraryStore
+import ru.tinyops.android.multiverse.core.domain.MediaType
 import ru.tinyops.android.multiverse.core.domain.SettingsRepository
 import java.time.Clock
 import java.time.Duration
@@ -62,6 +63,12 @@ class RetentionService(
         val media = withContext(ioDispatcher) { library.get(id) } ?: return false
         deleteItems(listOf(media))
         return true
+    }
+
+    /** Deletes every video, including pinned ones, and returns the removed count. */
+    suspend fun deleteAllVideos(): Int {
+        val items = withContext(ioDispatcher) { library.all() }.filter { it.mediaType == MediaType.VIDEO }
+        return deleteItems(items)
     }
 
     suspend fun setPinned(

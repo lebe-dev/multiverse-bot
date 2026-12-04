@@ -39,6 +39,7 @@ import ru.tinyops.android.multiverse.core.domain.FormatSummary
 import ru.tinyops.android.multiverse.core.domain.MediaLibraryStore
 import ru.tinyops.android.multiverse.core.domain.MediaMetadata
 import ru.tinyops.android.multiverse.core.domain.MediaProber
+import ru.tinyops.android.multiverse.core.domain.MediaProcessor
 import ru.tinyops.android.multiverse.core.domain.MediaResult
 import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.domain.PlatformDetector
@@ -166,6 +167,23 @@ class HomeViewModelTest {
         }
 
     @Test
+    fun `clearHistory removes completed jobs and keeps failures`() =
+        runTest(mainRule.dispatcher) {
+            val jobs = FakeHomeJobStore()
+            jobs.save(historyJob("completed", DownloadStatus.COMPLETED))
+            jobs.save(historyJob("failed", DownloadStatus.FAILED))
+            val viewModel = createViewModel(jobs = jobs)
+            advanceUntilIdle()
+
+            viewModel.clearHistory()
+            advanceUntilIdle()
+
+            assertEquals(listOf("failed"), viewModel.uiState.value.failedJobs.map { it.id })
+            assertTrue(viewModel.uiState.value.recentJobs.isEmpty())
+            assertEquals("Downloaded list cleared", viewModel.uiState.value.message)
+        }
+
+    @Test
     fun `copyLink puts the source url on the clipboard`() =
         runTest(mainRule.dispatcher) {
             val viewModel = createViewModel()
@@ -189,6 +207,21 @@ class HomeViewModelTest {
             assertEquals("https://youtu.be/abc", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
             assertEquals("Link copied", viewModel.uiState.value.message)
         }
+
+    private fun historyJob(
+        id: String,
+        status: DownloadStatus,
+    ): DownloadJob =
+        DownloadJob(
+            id = id,
+            sourceUrl = "https://youtu.be/$id",
+            platform = Platform.YOUTUBE,
+            mode = DownloadMode.VIDEO,
+            quality = Quality.BEST,
+            status = status,
+            createdAt = Instant.EPOCH,
+            updatedAt = Instant.EPOCH,
+        )
 
     private fun createViewModel(
         jobs: DownloadJobStore = FakeHomeJobStore(),
@@ -252,6 +285,7 @@ class HomeViewModelTest {
                     object : MediaProber {
                         override suspend fun probe(filePath: String): MediaMetadata = MediaMetadata()
                     },
+                processor = NoopHomeMediaProcessor(),
                 previews = MediaPreviewWriter { _, _ -> null },
                 retention = retention,
                 reporter = DownloadErrorReporter {},
@@ -320,6 +354,36 @@ private class FakeHomeJobStore(
         if (failDelete) error("db error")
         jobs.value = jobs.value.filterNot { it.id == id }
     }
+
+    override suspend fun deleteCompleted(): Int {
+        val completed = jobs.value.filter { it.status == DownloadStatus.COMPLETED }
+        jobs.value = jobs.value - completed.toSet()
+        return completed.size
+    }
+}
+
+private class NoopHomeMediaProcessor : MediaProcessor {
+    override suspend fun mux(
+        videoPath: String,
+        audioPath: String,
+        outputPath: String,
+    ): String = error("unused")
+
+    override suspend fun extractAudio(
+        inputPath: String,
+        outputPath: String,
+    ): String = error("unused")
+
+    override suspend fun removeAudio(
+        inputPath: String,
+        outputPath: String,
+    ): String = error("unused")
+
+    override suspend fun downloadHls(
+        url: String,
+        outputPath: String,
+        headers: Map<String, String>,
+    ): String = error("unused")
 }
 
 private class FakeHomeLibraryStore : MediaLibraryStore {

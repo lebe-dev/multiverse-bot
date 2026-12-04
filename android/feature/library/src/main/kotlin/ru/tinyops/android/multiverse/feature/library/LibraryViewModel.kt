@@ -98,6 +98,11 @@ class LibraryViewModel
                 LibraryEvent.Cleaned(retention.cleanExpiredNow())
             }
 
+        fun deleteAllVideos() =
+            perform {
+                LibraryEvent.AllVideosDeleted(retention.deleteAllVideos())
+            }
+
         private fun perform(block: suspend () -> LibraryEvent?) {
             viewModelScope.launch {
                 try {

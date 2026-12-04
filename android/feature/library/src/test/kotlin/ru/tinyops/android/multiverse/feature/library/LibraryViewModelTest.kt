@@ -135,6 +135,29 @@ class LibraryViewModelTest {
         }
 
     @Test
+    fun `deletes all videos and keeps other media`() =
+        runTest(mainRule.dispatcher) {
+            val store =
+                FakeMediaLibraryStore(
+                    listOf(
+                        testMedia("video"),
+                        testMedia("pinned-video", pinned = true),
+                        testMedia("audio", type = MediaType.AUDIO),
+                    ),
+                )
+            val viewModel = viewModel(store)
+            val events = mutableListOf<LibraryEvent>()
+            val job = launch { viewModel.events.collect { events.add(it) } }
+
+            viewModel.deleteAllVideos()
+            advanceUntilIdle()
+
+            assertEquals(setOf("audio"), store.items.keys)
+            assertEquals(listOf<LibraryEvent>(LibraryEvent.AllVideosDeleted(2)), events)
+            job.cancel()
+        }
+
+    @Test
     fun `reports failures as operation failed`() =
         runTest(mainRule.dispatcher) {
             val store = FakeMediaLibraryStore(listOf(testMedia("a")))

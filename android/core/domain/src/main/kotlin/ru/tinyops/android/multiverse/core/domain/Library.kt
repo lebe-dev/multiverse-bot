@@ -118,4 +118,7 @@ interface DownloadJobStore {
     )
 
     suspend fun delete(id: String)
+
+    /** Deletes completed jobs from the download history and returns the removed count. */
+    suspend fun deleteCompleted(): Int
 }

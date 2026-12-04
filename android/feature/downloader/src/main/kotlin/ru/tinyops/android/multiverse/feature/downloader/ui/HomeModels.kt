@@ -54,6 +54,7 @@ data class HomeCallbacks(
     val onRetry: (DownloadJob) -> Unit = {},
     val onDismiss: (DownloadJob) -> Unit = {},
     val onCopyLink: (DownloadJob) -> Unit = {},
+    val onClearHistory: () -> Unit = {},
     val onDismissMessage: () -> Unit = {},
     val onDismissSheet: () -> Unit = {},
 )

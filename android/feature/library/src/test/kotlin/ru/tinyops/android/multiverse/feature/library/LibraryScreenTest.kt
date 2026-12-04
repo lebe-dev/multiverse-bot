@@ -123,6 +123,22 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun `delete all videos requires confirmation`() {
+        var deletedAll = false
+        setContent(
+            LibraryUiState(items = listOf(testMedia("a")), now = testNow),
+            callbacks = LibraryCallbacks(onDeleteAllVideos = { deletedAll = true }),
+        )
+
+        compose.onNodeWithTag("library_storage_pill").performClick()
+        compose.onNodeWithText("Delete all videos").performClick()
+        compose.onNodeWithText("Delete all videos?").assertIsDisplayed()
+        compose.onNodeWithText("Delete all").performClick()
+
+        assertTrue(deletedAll)
+    }
+
+    @Test
     fun `delete dialog requires confirmation`() {
         var confirmed = false
         compose.setContent {

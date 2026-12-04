@@ -43,6 +43,12 @@
     <string name="library_nothing_to_clean">Nothing to clean</string>
     <string name="library_delete_title">Delete this item?</string>
     <string name="library_delete_body">%1$s will be removed from your library. This cannot be undone.</string>
+    <string name="library_delete_all_videos">Delete all videos</string>
+    <string name="library_delete_all_videos_title">Delete all videos?</string>
+    <string name="library_delete_all_videos_body">All videos, including pinned ones, will be removed from your library. This cannot be undone.</string>
+    <string name="library_delete_all_videos_confirm">Delete all</string>
+    <string name="library_nothing_to_delete">Nothing to delete</string>
+    <string name="library_deleted_all">Removed %1$d videos</string>
     <string name="library_cancel">Cancel</string>
     <string name="library_deleted">Item deleted</string>
     <string name="library_pinned">Pinned</string>
