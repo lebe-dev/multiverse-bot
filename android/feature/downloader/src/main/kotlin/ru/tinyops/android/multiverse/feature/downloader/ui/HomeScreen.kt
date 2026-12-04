@@ -97,6 +97,7 @@ fun HomeRoute(
     modifier: Modifier = Modifier,
     initialUrl: String? = null,
     viewModel: HomeViewModel = hiltViewModel(),
+    background: @Composable (List<DownloadJob>) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -123,6 +124,7 @@ fun HomeRoute(
         modifier = modifier,
         header = header,
         jobProgress = jobProgress,
+        background = { background(state.allJobs) },
         callbacks =
             HomeCallbacks(
                 onUrlChange = viewModel::setUrl,
@@ -153,7 +155,6 @@ fun HomeRoute(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     state: HomeUiState,
@@ -161,6 +162,7 @@ fun HomeScreen(
     jobProgress: @Composable (Float) -> Unit,
     modifier: Modifier = Modifier,
     callbacks: HomeCallbacks = HomeCallbacks(),
+    background: @Composable () -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     state.message?.let { message ->
@@ -170,8 +172,23 @@ fun HomeScreen(
         }
     }
 
+    Box(modifier.fillMaxSize()) {
+        background()
+        HomeContent(state, header, jobProgress, callbacks, snackbarHostState)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeContent(
+    state: HomeUiState,
+    header: @Composable () -> Unit,
+    jobProgress: @Composable (Float) -> Unit,
+    callbacks: HomeCallbacks,
+    snackbarHostState: SnackbarHostState,
+) {
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
         snackbarHost = { SnackbarHost(snackbarHostState) },

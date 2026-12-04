@@ -28,6 +28,7 @@ data class HomeUiState(
     val failedJobs: List<DownloadJob> = emptyList(),
     val sheet: FormatSheetState? = null,
     val message: String? = null,
+    internal val allJobs: List<DownloadJob> = emptyList(),
 ) {
     val canDownload: Boolean
         get() = url.isNotBlank() && platform != Platform.UNKNOWN

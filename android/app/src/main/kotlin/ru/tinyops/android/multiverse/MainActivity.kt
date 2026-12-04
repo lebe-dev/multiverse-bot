@@ -37,10 +37,12 @@ import ru.tinyops.android.multiverse.ui.navigation.LaunchRequest
 import ru.tinyops.android.multiverse.ui.navigation.LaunchRequests
 import ru.tinyops.android.multiverse.ui.navigation.MultiverseNavHost
 import ru.tinyops.android.multiverse.ui.theme.MultiverseTheme
+import ru.tinyops.android.multiverse.ui.theme.SpaceDownloadFlights
 import ru.tinyops.android.multiverse.ui.theme.SpaceJobProgress
 import ru.tinyops.android.multiverse.ui.theme.SpacePlanet
 import ru.tinyops.android.multiverse.ui.theme.SpaceScreenHeader
 import ru.tinyops.android.multiverse.ui.theme.SpaceStarfield
+import ru.tinyops.android.multiverse.ui.theme.rememberSpaceFlightScene
 
 /** Hosts the app shell with the four top-level destinations. */
 @AndroidEntryPoint
@@ -97,6 +99,7 @@ private fun MultiverseApp(
     onLaunchHandled: () -> Unit,
 ) {
     val navController = rememberNavController()
+    val flightScene = rememberSpaceFlightScene()
     var openUpdater by rememberSaveable { mutableStateOf(false) }
     val request by launchRequest.collectAsStateWithLifecycle()
 
@@ -122,6 +125,7 @@ private fun MultiverseApp(
                     modifier = modifier,
                     header = header,
                     jobProgress = { progress -> SpaceJobProgress(progress) },
+                    background = { jobs -> SpaceDownloadFlights(jobs, flightScene) },
                 )
             AppDestination.LIBRARY -> LibraryRoute(modifier = modifier, header = header)
             AppDestination.WATCHERS -> WatchersRoute(modifier = modifier, header = header)

@@ -77,6 +77,7 @@ class HomeViewModel
                             .filter { it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.RUNNING }
                             .sortedBy { it.createdAt },
                     failedJobs = allJobs.filter { it.status == DownloadStatus.FAILED }.take(FAILED_LIMIT),
+                    allJobs = allJobs,
                 )
             }
 
