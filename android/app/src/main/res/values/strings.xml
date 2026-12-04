@@ -20,6 +20,7 @@
     <string name="share_choose_quality">Choose quality</string>
     <string name="share_mute">Remove sound</string>
     <string name="share_mute_hint">Download and share without audio</string>
+    <string name="share_delete_after_share">Delete after sharing</string>
     <string name="share_share">Download and share</string>
     <string name="share_preparing">Preparing the file</string>
     <string name="share_downloading">Downloading %1$d%%</string>

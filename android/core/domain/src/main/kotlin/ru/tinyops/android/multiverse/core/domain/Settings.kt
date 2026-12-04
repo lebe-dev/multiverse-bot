@@ -81,6 +81,8 @@ data class AppSettings(
     val defaultQuality: Quality = Quality.default,
     val playerMode: PlayerMode = PlayerMode.BUILT_IN,
     val includeCaptionOnShare: Boolean = true,
+    /** Removes the downloaded media from the library after sharing it from the share sheet. */
+    val deleteAfterShare: Boolean = false,
     val wifiOnlyBackground: Boolean = false,
     val youtubeEngine: YouTubeEngine = YouTubeEngine.DEFAULT,
     val threadsEngine: ThreadsEngine = ThreadsEngine.DEFAULT,

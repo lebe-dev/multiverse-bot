@@ -17,6 +17,7 @@ internal object SettingsKeys {
     val defaultQuality = stringPreferencesKey("default_quality")
     val playerMode = stringPreferencesKey("player_mode")
     val includeCaptionOnShare = booleanPreferencesKey("include_caption_on_share")
+    val deleteAfterShare = booleanPreferencesKey("delete_after_share")
     val wifiOnlyBackground = booleanPreferencesKey("wifi_only_background")
     val youtubeEngine = stringPreferencesKey("youtube_engine")
     val threadsEngine = stringPreferencesKey("threads_engine")
@@ -43,6 +44,7 @@ internal fun Preferences.toAppSettings(): AppSettings {
         defaultQuality = Quality.fromApiValue(this[SettingsKeys.defaultQuality] ?: defaults.defaultQuality.apiValue),
         playerMode = PlayerMode.fromValue(this[SettingsKeys.playerMode] ?: defaults.playerMode.value),
         includeCaptionOnShare = this[SettingsKeys.includeCaptionOnShare] ?: defaults.includeCaptionOnShare,
+        deleteAfterShare = this[SettingsKeys.deleteAfterShare] ?: defaults.deleteAfterShare,
         wifiOnlyBackground = this[SettingsKeys.wifiOnlyBackground] ?: defaults.wifiOnlyBackground,
         youtubeEngine = YouTubeEngine.fromValue(this[SettingsKeys.youtubeEngine] ?: defaults.youtubeEngine.value),
         threadsEngine = ThreadsEngine.fromValue(this[SettingsKeys.threadsEngine] ?: defaults.threadsEngine.value),
@@ -78,6 +80,7 @@ internal fun MutablePreferences.writeAppSettings(settings: AppSettings) {
     this[SettingsKeys.defaultQuality] = settings.defaultQuality.apiValue
     this[SettingsKeys.playerMode] = settings.playerMode.value
     this[SettingsKeys.includeCaptionOnShare] = settings.includeCaptionOnShare
+    this[SettingsKeys.deleteAfterShare] = settings.deleteAfterShare
     this[SettingsKeys.wifiOnlyBackground] = settings.wifiOnlyBackground
     this[SettingsKeys.youtubeEngine] = settings.youtubeEngine.value
     this[SettingsKeys.threadsEngine] = settings.threadsEngine.value

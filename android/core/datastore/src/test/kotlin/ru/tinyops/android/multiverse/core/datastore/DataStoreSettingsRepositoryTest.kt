@@ -65,6 +65,7 @@ class DataStoreSettingsRepositoryTest {
             assertEquals(Quality.P720, settings.defaultQuality)
             assertEquals(PlayerMode.BUILT_IN, settings.playerMode)
             assertTrue(settings.includeCaptionOnShare)
+            assertFalse(settings.deleteAfterShare)
             assertFalse(settings.wifiOnlyBackground)
             assertEquals(YouTubeEngine.DEFAULT, settings.youtubeEngine)
             assertEquals(ThreadsEngine.DEFAULT, settings.threadsEngine)
@@ -92,6 +93,7 @@ class DataStoreSettingsRepositoryTest {
                     defaultQuality = Quality.P1080,
                     playerMode = PlayerMode.SYSTEM_CHOOSER,
                     includeCaptionOnShare = false,
+                    deleteAfterShare = true,
                     wifiOnlyBackground = true,
                     youtubeEngine = YouTubeEngine.SAVEVIDS,
                     threadsEngine = ThreadsEngine.ANDROID,

@@ -17,12 +17,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -57,10 +58,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import ru.tinyops.android.multiverse.R
+import ru.tinyops.android.multiverse.core.domain.DownloadJobStore
 import ru.tinyops.android.multiverse.core.domain.DownloadMode
 import ru.tinyops.android.multiverse.core.domain.DownloadedMedia
 import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.core.domain.FormatEntry
+import ru.tinyops.android.multiverse.core.domain.MediaLibraryStore
 import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.domain.Quality
 import ru.tinyops.android.multiverse.core.domain.SettingsRepository
@@ -95,6 +98,10 @@ class ShareReceiverActivity : ComponentActivity() {
 
     @Inject lateinit var sharer: MediaShareIntentFactory
 
+    @Inject lateinit var library: MediaLibraryStore
+
+    @Inject lateinit var jobs: DownloadJobStore
+
     @Inject lateinit var errorReporter: ErrorReporter
 
     private val shareScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -113,6 +120,8 @@ class ShareReceiverActivity : ComponentActivity() {
                     enqueuer = enqueuer,
                     settings = settings,
                     sharer = sharer,
+                    library = library,
+                    jobs = jobs,
                     errorReporter = errorReporter,
                     onClose = { finish() },
                 )
@@ -156,6 +165,8 @@ private fun ShareSheetHost(
     enqueuer: DownloadEnqueuer,
     settings: SettingsRepository,
     sharer: MediaShareIntentFactory,
+    library: MediaLibraryStore,
+    jobs: DownloadJobStore,
     errorReporter: ErrorReporter,
     onClose: () -> Unit,
 ) {
@@ -165,15 +176,35 @@ private fun ShareSheetHost(
     var platform by remember { mutableStateOf(Platform.UNKNOWN) }
     var quality by remember { mutableStateOf(Quality.default) }
     var muted by remember { mutableStateOf(false) }
+    var deleteAfterShare by remember { mutableStateOf(false) }
     var phase by remember { mutableStateOf<SharePhase>(SharePhase.Resolving) }
     var message by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(sharedText) {
         val supported = detector.firstSupportedUrl(sharedText)
+        val current = settings.current()
         url = supported
         platform = supported?.let { detector.detect(it) } ?: Platform.UNKNOWN
-        quality = settings.current().defaultQuality
+        quality = current.defaultQuality
+        deleteAfterShare = current.deleteAfterShare
         phase = if (supported == null) SharePhase.Unsupported else SharePhase.Ready
+    }
+
+    fun setDeleteAfterShare(value: Boolean) {
+        deleteAfterShare = value
+        scope.launch {
+            try {
+                settings.update { it.copy(deleteAfterShare = value) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                errorReporter.reportWarning(
+                    "ShareReceiver",
+                    "failed to save the delete-after-share setting",
+                    error,
+                )
+            }
+        }
     }
 
     fun start(
@@ -197,6 +228,7 @@ private fun ShareSheetHost(
     fun shareFile() {
         val target = url ?: return
         val selected = quality
+        val removeAfterShare = deleteAfterShare
         message = null
         phase = SharePhase.Downloading(0)
         scope.launch {
@@ -218,12 +250,24 @@ private fun ShareSheetHost(
             try {
                 ShareTargets.reportUsage(context)
                 openChooser(context, sharer, outcome.items, settings.current().includeCaptionOnShare)
-                onClose()
             } catch (error: Exception) {
                 errorReporter.reportError("ShareReceiver", "failed to share the downloaded file", error)
                 phase = SharePhase.Ready
                 message = context.getString(R.string.share_share_failed)
+                return@launch
             }
+            if (removeAfterShare) {
+                try {
+                    outcome.items.forEach { library.delete(it.id) }
+                    jobs.delete(outcome.jobId)
+                    ShareCleanupWork.schedule(context, outcome.items.map { it.id })
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    errorReporter.reportWarning("ShareReceiver", "failed to clean up shared media", error)
+                }
+            }
+            onClose()
         }
     }
 
@@ -285,6 +329,10 @@ private fun ShareSheetHost(
             }
             if (phase == SharePhase.Ready || phase is SharePhase.Formats) {
                 MuteRow(muted = muted, onToggle = { muted = !muted })
+                DeleteAfterShareRow(
+                    checked = deleteAfterShare,
+                    onCheckedChange = ::setDeleteAfterShare,
+                )
             }
             when (val current = phase) {
                 SharePhase.Resolving -> LoadingRow(stringResource(R.string.share_resolving))
@@ -390,7 +438,7 @@ private fun MuteRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(
-            imageVector = Icons.Rounded.VolumeOff,
+            imageVector = Icons.AutoMirrored.Rounded.VolumeOff,
             contentDescription = null,
             tint = if (muted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -406,6 +454,28 @@ private fun MuteRow(
             )
         }
         Switch(checked = muted, onCheckedChange = { onToggle() })
+    }
+}
+
+@Composable
+private fun DeleteAfterShareRow(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable { onCheckedChange(!checked) }
+                .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+        Text(
+            text = stringResource(R.string.share_delete_after_share),
+            style = MaterialTheme.typography.bodyLarge,
+        )
     }
 }
 
