@@ -11,9 +11,14 @@ interface LibraryActions {
     suspend fun saveToGallery(media: DownloadedMedia): ExportResult
 
     fun share(
-        media: DownloadedMedia,
+        items: List<DownloadedMedia>,
         includeCaption: Boolean,
     ): Intent
+
+    fun share(
+        media: DownloadedMedia,
+        includeCaption: Boolean,
+    ): Intent = share(listOf(media), includeCaption)
 
     fun openOriginal(media: DownloadedMedia): Intent
 
@@ -31,9 +36,9 @@ class AndroidLibraryActions
         override suspend fun saveToGallery(media: DownloadedMedia): ExportResult = exporter.export(media)
 
         override fun share(
-            media: DownloadedMedia,
+            items: List<DownloadedMedia>,
             includeCaption: Boolean,
-        ): Intent = sharer.create(media, includeCaption)
+        ): Intent = sharer.create(items, includeCaption)
 
         override fun openOriginal(media: DownloadedMedia): Intent =
             Intent(Intent.ACTION_VIEW, Uri.parse(media.sourceUrl))

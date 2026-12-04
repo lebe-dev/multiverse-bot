@@ -248,10 +248,10 @@ class DownloadService(
             val metadata = prober.probe(item.filePath)
             val previewDirectory = File(storage.scratchDirectory(jobId), "preview-$index")
             val thumb =
-                if (item.type == MediaType.VIDEO || item.type == MediaType.ANIMATION) {
-                    previews.writeThumbnail(item.filePath, previewDirectory)
-                } else {
+                if (item.type == MediaType.AUDIO) {
                     null
+                } else {
+                    previews.writeThumbnail(item.filePath, previewDirectory)
                 }
             val draft =
                 PendingMedia(

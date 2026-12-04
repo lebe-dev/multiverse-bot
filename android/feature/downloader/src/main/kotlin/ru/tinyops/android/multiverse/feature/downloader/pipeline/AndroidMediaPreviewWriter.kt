@@ -14,7 +14,7 @@ class AndroidMediaPreviewWriter
         private val prober: AndroidMediaProber,
     ) : MediaPreviewWriter {
         override suspend fun writeThumbnail(
-            videoPath: String,
+            filePath: String,
             directory: File,
-        ): File? = prober.writeThumbnail(videoPath, directory)
+        ): File? = prober.writeThumbnail(filePath, directory)
     }

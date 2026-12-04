@@ -64,10 +64,10 @@ interface DownloadStorage {
     ): List<CommittedItem>
 }
 
-/** Writes a preview frame next to a downloaded video so the library has a thumbnail. */
+/** Writes a preview image next to a downloaded item so the library has a thumbnail. */
 fun interface MediaPreviewWriter {
     suspend fun writeThumbnail(
-        videoPath: String,
+        filePath: String,
         directory: File,
     ): File?
 }

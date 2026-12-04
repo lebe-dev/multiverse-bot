@@ -318,21 +318,22 @@ private fun ViewerTopBar(
                     color = Color.White.copy(alpha = 0.7f),
                 )
             }
-            IconButton(onClick = { callbacks.onShare(current) }) {
-                Icon(
-                    Icons.Rounded.Share,
-                    contentDescription = stringResource(R.string.library_action_share),
-                    tint = Color.White,
-                )
-            }
-            val captionsAvailable =
-                current.mediaType == MediaType.VIDEO &&
-                    captionControls.mediaId == current.id &&
-                    captionControls.hasTracks
-            if (current.mediaType == MediaType.VIDEO) {
-                SubtitlesButton(available = captionsAvailable, captionControls = captionControls)
-            } else {
-                PinButton(current = current, onClick = { callbacks.onTogglePin(current) })
+            if (current.mediaType != MediaType.PHOTO) {
+                IconButton(onClick = { callbacks.onShare(current) }) {
+                    Icon(
+                        Icons.Rounded.Share,
+                        contentDescription = stringResource(R.string.library_action_share),
+                        tint = Color.White,
+                    )
+                }
+                if (current.mediaType == MediaType.VIDEO) {
+                    val captionsAvailable =
+                        captionControls.mediaId == current.id &&
+                            captionControls.hasTracks
+                    SubtitlesButton(available = captionsAvailable, captionControls = captionControls)
+                } else {
+                    PinButton(current = current, onClick = { callbacks.onTogglePin(current) })
+                }
             }
             IconButton(onClick = { callbacks.onOpenOriginal(current) }) {
                 Icon(

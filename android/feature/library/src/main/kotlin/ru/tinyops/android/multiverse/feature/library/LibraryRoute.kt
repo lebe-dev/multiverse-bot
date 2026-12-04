@@ -54,15 +54,27 @@ fun LibraryRoute(
     val scope = rememberCoroutineScope()
 
     var viewerRequest by remember { mutableStateOf<ViewerRequest?>(null) }
-    var pendingDelete by remember { mutableStateOf<DownloadedMedia?>(null) }
+    var pendingDelete by remember { mutableStateOf<List<DownloadedMedia>?>(null) }
+
+    fun groupOf(media: DownloadedMedia): List<DownloadedMedia> {
+        val groupId = media.groupId ?: return listOf(media)
+        return state.items.filter { it.groupId == groupId }.ifEmpty { listOf(media) }
+    }
 
     suspend fun saveToGallery(media: DownloadedMedia) {
         try {
-            when (actions.saveToGallery(media)) {
-                is ExportResult.Exported -> snackbar.showSnackbar(context.getString(R.string.library_exported))
-                ExportResult.SourceMissing, is ExportResult.Failed ->
-                    snackbar.showSnackbar(context.getString(R.string.library_export_failed))
+            var allExported = true
+            groupOf(media).forEach { item ->
+                when (actions.saveToGallery(item)) {
+                    is ExportResult.Exported -> Unit
+                    ExportResult.SourceMissing, is ExportResult.Failed -> allExported = false
+                }
             }
+            snackbar.showSnackbar(
+                context.getString(
+                    if (allExported) R.string.library_exported else R.string.library_export_failed,
+                ),
+            )
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -103,12 +115,16 @@ fun LibraryRoute(
 
     fun share(media: DownloadedMedia) {
         try {
-            val send = actions.share(media, state.includeCaptionOnShare)
+            val send = actions.share(groupOf(media), state.includeCaptionOnShare)
             context.startActivity(Intent.createChooser(send, context.getString(R.string.library_share_chooser)))
         } catch (error: Exception) {
             errorReporter.reportError("LibraryRoute", "failed to share media", error)
             scope.launch { snackbar.showSnackbar(context.getString(R.string.library_operation_failed)) }
         }
+    }
+
+    fun markSeen(media: DownloadedMedia) {
+        viewModel.markSeen(groupOf(media))
     }
 
     fun openOriginal(media: DownloadedMedia) {
@@ -142,12 +158,12 @@ fun LibraryRoute(
         LibraryCallbacks(
             onFilter = viewModel::setFilter,
             onLayout = viewModel::setLayout,
-            onSeen = viewModel::markSeen,
+            onSeen = ::markSeen,
             onOpen = ::openMedia,
             onShare = ::share,
             onSaveToGallery = { media -> scope.launch { saveToGallery(media) } },
-            onTogglePin = viewModel::togglePinned,
-            onDelete = { pendingDelete = it },
+            onTogglePin = { media -> viewModel.togglePinned(groupOf(media)) },
+            onDelete = { media -> pendingDelete = groupOf(media) },
             onOpenOriginal = ::openOriginal,
             onCleanExpired = viewModel::cleanExpired,
             onDeleteAllVideos = viewModel::deleteAllVideos,
@@ -178,10 +194,12 @@ fun LibraryRoute(
 
     val deleteRequest = pendingDelete
     if (deleteRequest != null) {
+        val first = deleteRequest.first()
         DeleteMediaDialog(
-            media = deleteRequest,
+            media = first,
+            count = deleteRequest.size,
             onConfirm = {
-                viewModel.deleteNow(deleteRequest)
+                viewModel.deleteItems(deleteRequest)
                 pendingDelete = null
             },
             onDismiss = { pendingDelete = null },

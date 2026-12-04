@@ -45,6 +45,8 @@
     <string name="library_nothing_to_clean">Nothing to clean</string>
     <string name="library_delete_title">Delete this item?</string>
     <string name="library_delete_body">%1$s will be removed from your library. This cannot be undone.</string>
+    <string name="library_delete_album_title">Delete this album?</string>
+    <string name="library_delete_album_body">All %1$d items from this download will be removed from your library. This cannot be undone.</string>
     <string name="library_delete_all_videos">Delete all videos</string>
     <string name="library_delete_all_videos_title">Delete all videos?</string>
     <string name="library_delete_all_videos_body">All videos, including pinned ones, will be removed from your library. This cannot be undone.</string>
@@ -58,5 +60,6 @@
     <string name="library_operation_failed">Something went wrong</string>
     <string name="library_open_failed">Could not open the link</string>
     <string name="library_thumbnail">Preview</string>
+    <string name="library_album_items">%1$d items</string>
     <string name="library_unseen">Not viewed yet</string>
 </resources>

@@ -109,7 +109,7 @@ fun LibraryScreen(
 ) {
     var storageSheetOpen by remember { mutableStateOf(false) }
     var deleteAllVideosOpen by remember { mutableStateOf(false) }
-    var actionMedia by remember { mutableStateOf<DownloadedMedia?>(null) }
+    var actionEntry by remember { mutableStateOf<LibraryEntry?>(null) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -152,13 +152,13 @@ fun LibraryScreen(
                 LibraryGrid(
                     state = state,
                     callbacks = callbacks,
-                    onMore = { actionMedia = it },
+                    onMore = { actionEntry = it },
                 )
             } else {
                 LibraryList(
                     state = state,
                     callbacks = callbacks,
-                    onMore = { actionMedia = it },
+                    onMore = { actionEntry = it },
                 )
             }
         }
@@ -189,11 +189,11 @@ fun LibraryScreen(
         )
     }
 
-    actionMedia?.let { media ->
+    actionEntry?.let { entry ->
         MediaActionsSheet(
-            media = media,
+            entry = entry,
             callbacks = callbacks,
-            onDismiss = { actionMedia = null },
+            onDismiss = { actionEntry = null },
         )
     }
 }
@@ -345,7 +345,7 @@ private fun FilterChips(
 private fun LibraryGrid(
     state: LibraryUiState,
     callbacks: LibraryCallbacks,
-    onMore: (DownloadedMedia) -> Unit,
+    onMore: (LibraryEntry) -> Unit,
 ) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 164.dp),
@@ -354,17 +354,17 @@ private fun LibraryGrid(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(state.visibleItems, key = { it.id }) { media ->
+        items(state.visibleEntries, key = { it.id }) { entry ->
             LibraryGridCard(
-                media = media,
+                entry = entry,
                 now = state.now,
                 onOpen = {
-                    callbacks.onSeen(media)
-                    callbacks.onOpen(media)
+                    callbacks.onSeen(entry.primary)
+                    callbacks.onOpen(entry.primary)
                 },
                 onMore = {
-                    callbacks.onSeen(media)
-                    onMore(media)
+                    callbacks.onSeen(entry.primary)
+                    onMore(entry)
                 },
             )
         }
@@ -375,24 +375,24 @@ private fun LibraryGrid(
 private fun LibraryList(
     state: LibraryUiState,
     callbacks: LibraryCallbacks,
-    onMore: (DownloadedMedia) -> Unit,
+    onMore: (LibraryEntry) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(state.visibleItems, key = { it.id }) { media ->
+        items(state.visibleEntries, key = { it.id }) { entry ->
             LibraryListCard(
-                media = media,
+                entry = entry,
                 now = state.now,
                 onOpen = {
-                    callbacks.onSeen(media)
-                    callbacks.onOpen(media)
+                    callbacks.onSeen(entry.primary)
+                    callbacks.onOpen(entry.primary)
                 },
                 onMore = {
-                    callbacks.onSeen(media)
-                    onMore(media)
+                    callbacks.onSeen(entry.primary)
+                    onMore(entry)
                 },
             )
         }
@@ -401,11 +401,12 @@ private fun LibraryList(
 
 @Composable
 internal fun LibraryGridCard(
-    media: DownloadedMedia,
+    entry: LibraryEntry,
     now: Instant,
     onOpen: () -> Unit,
     onMore: () -> Unit,
 ) {
+    val media = entry.primary
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f),
@@ -440,7 +441,13 @@ internal fun LibraryGridCard(
                         )
                     }
                 }
-                if (media.showsSeenDot()) {
+                if (entry.isAlbum) {
+                    AlbumCountBadge(
+                        count = entry.count,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
+                    )
+                }
+                if (entry.showsSeenDot) {
                     SeenDot(modifier = Modifier.align(Alignment.TopEnd).padding(8.dp))
                 }
             }
@@ -472,7 +479,7 @@ internal fun LibraryGridCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "${media.platform.label()} · ${formatBytes(media.sizeBytes)}",
+                        text = "${media.platform.label()} · ${formatBytes(entry.sizeBytes)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -488,11 +495,12 @@ internal fun LibraryGridCard(
 
 @Composable
 internal fun LibraryListCard(
-    media: DownloadedMedia,
+    entry: LibraryEntry,
     now: Instant,
     onOpen: () -> Unit,
     onMore: () -> Unit,
 ) {
+    val media = entry.primary
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f),
@@ -530,7 +538,13 @@ internal fun LibraryListCard(
                         )
                     }
                 }
-                if (media.showsSeenDot()) {
+                if (entry.isAlbum) {
+                    AlbumCountBadge(
+                        count = entry.count,
+                        modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+                    )
+                }
+                if (entry.showsSeenDot) {
                     SeenDot(modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
                 }
             }
@@ -551,7 +565,7 @@ internal fun LibraryListCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        text = "${media.platform.label()} · ${formatBytes(media.sizeBytes)}",
+                        text = "${media.platform.label()} · ${formatBytes(entry.sizeBytes)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -588,10 +602,12 @@ private fun LibraryThumbnail(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        val thumbPath = media.thumbPath
-        if (thumbPath != null) {
+        val model =
+            media.thumbPath?.let(::File)
+                ?: File(media.filePath).takeIf { media.mediaType == MediaType.PHOTO }
+        if (model != null) {
             AsyncImage(
-                model = File(thumbPath),
+                model = model,
                 contentDescription = stringResource(R.string.library_thumbnail),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -604,6 +620,25 @@ private fun LibraryThumbnail(
                 modifier = Modifier.size(28.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun AlbumCountBadge(
+    count: Int,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = CircleShape,
+        color = Color.Black.copy(alpha = 0.68f),
+        contentColor = Color.White,
+        modifier = modifier,
+    ) {
+        Text(
+            text = stringResource(R.string.library_album_items, count),
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+        )
     }
 }
 
@@ -765,18 +800,29 @@ internal fun DeleteAllVideosDialog(
 @Composable
 internal fun DeleteMediaDialog(
     media: DownloadedMedia,
+    count: Int = 1,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.library_delete_title)) },
-        text = {
+        title = {
             Text(
                 stringResource(
-                    R.string.library_delete_body,
-                    media.title.ifBlank { displayLink(media.sourceUrl) },
+                    if (count > 1) R.string.library_delete_album_title else R.string.library_delete_title,
                 ),
+            )
+        },
+        text = {
+            Text(
+                if (count > 1) {
+                    stringResource(R.string.library_delete_album_body, count)
+                } else {
+                    stringResource(
+                        R.string.library_delete_body,
+                        media.title.ifBlank { displayLink(media.sourceUrl) },
+                    )
+                },
             )
         },
         confirmButton = {
@@ -795,10 +841,11 @@ internal fun DeleteMediaDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MediaActionsSheet(
-    media: DownloadedMedia,
+    entry: LibraryEntry,
     callbacks: LibraryCallbacks,
     onDismiss: () -> Unit,
 ) {
+    val media = entry.primary
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
@@ -811,7 +858,12 @@ private fun MediaActionsSheet(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "${media.platform.label()} · ${formatBytes(media.sizeBytes)}",
+                text =
+                    listOfNotNull(
+                        media.platform.label(),
+                        formatBytes(entry.sizeBytes),
+                        stringResource(R.string.library_album_items, entry.count).takeIf { entry.isAlbum },
+                    ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -834,7 +886,7 @@ private fun MediaActionsSheet(
                 callbacks.onSaveToGallery(media)
             }
             SheetActionRow(
-                if (media.pinned) R.string.library_action_unpin else R.string.library_action_pin,
+                if (entry.pinned) R.string.library_action_unpin else R.string.library_action_pin,
                 Icons.Rounded.PushPin,
             ) {
                 onDismiss()
@@ -919,8 +971,6 @@ private fun EmptyLibrary(
         )
     }
 }
-
-private fun DownloadedMedia.showsSeenDot(): Boolean = mediaType == MediaType.VIDEO && !seen
 
 private fun DownloadedMedia.kindIcon(): ImageVector =
     when (mediaType) {

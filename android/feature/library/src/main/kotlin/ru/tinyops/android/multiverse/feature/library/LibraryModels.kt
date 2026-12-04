@@ -36,6 +36,44 @@ enum class LibraryLayout {
     LIST,
 }
 
+/**
+ * One card of the library.
+ *
+ * A download that produced several files (for example an Instagram carousel) is shown as a
+ * single album entry; the full-screen viewer pages through [items] with horizontal swipes.
+ */
+data class LibraryEntry(
+    val items: List<DownloadedMedia>,
+) {
+    init {
+        require(items.isNotEmpty()) { "a library entry needs at least one item" }
+    }
+
+    val primary: DownloadedMedia get() = items.first()
+
+    val id: String get() = primary.groupId?.let { "group:$it" } ?: "item:${primary.id}"
+
+    val count: Int get() = items.size
+
+    val isAlbum: Boolean get() = items.size > 1
+
+    val sizeBytes: Long get() = items.sumOf { it.sizeBytes }
+
+    val pinned: Boolean get() = items.all { it.pinned }
+
+    val showsSeenDot: Boolean get() = items.any { it.mediaType == MediaType.VIDEO && !it.seen }
+}
+
+/** Groups the flat library rows by download, preserving the store order. */
+fun groupLibraryItems(items: List<DownloadedMedia>): List<LibraryEntry> {
+    val groups = linkedMapOf<String, MutableList<DownloadedMedia>>()
+    items.forEach { media ->
+        val key = media.groupId?.let { "group:$it" } ?: "item:${media.id}"
+        groups.getOrPut(key) { mutableListOf() } += media
+    }
+    return groups.values.map(::LibraryEntry)
+}
+
 /** Remaining retention time shown on a library card. */
 sealed interface TtlBadge {
     data object Pinned : TtlBadge
@@ -66,7 +104,15 @@ data class LibraryUiState(
 ) {
     /** Items matching the active filter. */
     val visibleItems: List<DownloadedMedia>
-        get() = items.filter { filter.matches(it) }
+        get() = visibleEntries.flatMap { it.items }
+
+    /** Downloads represented as one card each. */
+    val entries: List<LibraryEntry>
+        get() = groupLibraryItems(items)
+
+    /** Entries with at least one item matching the active filter. */
+    val visibleEntries: List<LibraryEntry>
+        get() = entries.filter { entry -> entry.items.any { filter.matches(it) } }
 
     val isEmpty: Boolean
         get() = items.isEmpty()

@@ -99,6 +99,17 @@ class DownloadServiceTest {
         }
 
     @Test
+    fun `instagram uses the fan-out instead of the quality path`() =
+        runTest {
+            val fixture = fixture(platform = Platform.INSTAGRAM)
+
+            fixture.service.download(DownloadRequest(url = "https://www.instagram.com/p/ABC/"))
+
+            assertEquals(null, fixture.quality.requestedQuality)
+            assertEquals(1, fixture.composite.calls)
+        }
+
+    @Test
     fun `mute removes the audio track before storing`() =
         runTest {
             val fixture = fixture()
