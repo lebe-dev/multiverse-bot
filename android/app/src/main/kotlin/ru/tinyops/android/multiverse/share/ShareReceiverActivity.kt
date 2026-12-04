@@ -346,6 +346,7 @@ private fun ShareSheetHost(
                     )
                 SharePhase.Ready ->
                     QuickActions(
+                        platform = platform,
                         quality = quality,
                         onDownload = { start(DownloadMode.VIDEO, quality) },
                         onShare = { shareFile() },
@@ -398,6 +399,7 @@ private fun openChooser(
 
 @Composable
 private fun QuickActions(
+    platform: Platform,
     quality: Quality,
     onDownload: () -> Unit,
     onShare: () -> Unit,
@@ -407,7 +409,14 @@ private fun QuickActions(
     Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) {
         Icon(imageVector = Icons.Rounded.Download, contentDescription = null)
         Spacer(modifier = Modifier.size(8.dp))
-        Text(stringResource(R.string.share_download, quality.label))
+        Text(
+            text =
+                if (platform == Platform.INSTAGRAM) {
+                    stringResource(R.string.share_download_plain)
+                } else {
+                    stringResource(R.string.share_download, quality.label)
+                },
+        )
     }
     OutlinedButton(onClick = onShare, modifier = Modifier.fillMaxWidth()) {
         Icon(imageVector = Icons.Rounded.Share, contentDescription = null)
@@ -419,10 +428,12 @@ private fun QuickActions(
         Spacer(modifier = Modifier.size(8.dp))
         Text(stringResource(R.string.share_audio))
     }
-    OutlinedButton(onClick = onChooseQuality, modifier = Modifier.fillMaxWidth()) {
-        Icon(imageVector = Icons.Rounded.Tune, contentDescription = null)
-        Spacer(modifier = Modifier.size(8.dp))
-        Text(stringResource(R.string.share_choose_quality))
+    if (platform != Platform.INSTAGRAM) {
+        OutlinedButton(onClick = onChooseQuality, modifier = Modifier.fillMaxWidth()) {
+            Icon(imageVector = Icons.Rounded.Tune, contentDescription = null)
+            Spacer(modifier = Modifier.size(8.dp))
+            Text(stringResource(R.string.share_choose_quality))
+        }
     }
 }
 

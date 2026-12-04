@@ -11,6 +11,7 @@ enum class DownloadBackendKind {
     THREADS_DIRECT,
     GIPHY,
     REDDIT,
+    INSTAGRAM,
     SAVEVIDS,
     YTDLP,
 }
@@ -18,8 +19,8 @@ enum class DownloadBackendKind {
 /**
  * Backend registration order for the current settings.
  *
- * Mirrors the bot wiring: the Threads engine comes first, then GIPHY and Reddit, the optional
- * savevids engine sits before yt-dlp.
+ * Mirrors the bot wiring: the Threads engine comes first, then GIPHY, Reddit, and the native
+ * Instagram scraper, the optional savevids engine sits before yt-dlp.
  */
 object DownloadBackendPlanner {
     fun plan(settings: AppSettings): List<DownloadBackendKind> =
@@ -34,6 +35,7 @@ object DownloadBackendPlanner {
             }
             add(DownloadBackendKind.GIPHY)
             add(DownloadBackendKind.REDDIT)
+            add(DownloadBackendKind.INSTAGRAM)
             if (settings.youtubeEngine == YouTubeEngine.SAVEVIDS) {
                 add(DownloadBackendKind.SAVEVIDS)
             }

@@ -198,7 +198,13 @@ class DownloadService(
     private fun prefersQuality(
         settings: AppSettings,
         platform: Platform,
-    ): Boolean = platform != Platform.YOUTUBE || settings.youtubeEngine == YouTubeEngine.DEFAULT
+    ): Boolean =
+        when (platform) {
+            // Instagram is served by the native scraper, which returns every carousel slide.
+            Platform.INSTAGRAM -> false
+            Platform.YOUTUBE -> settings.youtubeEngine == YouTubeEngine.DEFAULT
+            else -> true
+        }
 
     /** Rewrites every downloaded video without its audio track, keeping the original file path. */
     private suspend fun muteVideos(

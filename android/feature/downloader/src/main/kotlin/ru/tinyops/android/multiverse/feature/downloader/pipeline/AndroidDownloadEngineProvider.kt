@@ -18,6 +18,7 @@ import ru.tinyops.android.multiverse.core.usecase.download.platformGate
 import ru.tinyops.android.multiverse.feature.downloader.composite.CompositeDownloader
 import ru.tinyops.android.multiverse.feature.downloader.detector.RegexPlatformDetector
 import ru.tinyops.android.multiverse.feature.downloader.giphy.GiphyDownloader
+import ru.tinyops.android.multiverse.feature.downloader.instagram.InstagramDownloader
 import ru.tinyops.android.multiverse.feature.downloader.lovethreads.LoveThreadsDownloader
 import ru.tinyops.android.multiverse.feature.downloader.reddit.RedditDownloader
 import ru.tinyops.android.multiverse.feature.downloader.savevids.SaveVidsDownloader
@@ -50,6 +51,10 @@ class AndroidDownloadEngineProvider
     ) : DownloadEngineProvider {
         private val threadsEngine: HttpEngine by lazy {
             HttpEngines.create(context, ThreadsUrl.DEFAULT_USER_AGENT)
+        }
+
+        private val instagramEngine: HttpEngine by lazy {
+            HttpEngines.create(context, AppSettings.DEFAULT_BROWSER_USER_AGENT)
         }
 
         private val apiEngine: HttpEngine by lazy { HttpEngines.okHttp() }
@@ -133,6 +138,12 @@ class AndroidDownloadEngineProvider
                         apiClient = redditApiClient,
                         cdnClient = redditCdnClient,
                         tempDirectoryFactory = { directory(scratch, "reddit") },
+                    )
+                DownloadBackendKind.INSTAGRAM ->
+                    InstagramDownloader(
+                        engine = instagramEngine,
+                        cookieMaterializer = cookieMaterializer,
+                        workDir = directory(scratch, "instagram"),
                     )
                 DownloadBackendKind.SAVEVIDS ->
                     SaveVidsDownloader(
