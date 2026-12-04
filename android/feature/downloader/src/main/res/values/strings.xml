@@ -34,6 +34,9 @@
     <string name="home_queue_title">In progress</string>
     <string name="home_downloaded_title">Downloaded</string>
     <string name="home_clear_history">Clear</string>
+    <string name="home_clear_history_title">Clear downloaded list?</string>
+    <string name="home_clear_history_body">Completed downloads will be removed from this list. Files in the library stay untouched.</string>
+    <string name="home_clear_history_confirm">Clear</string>
     <string name="home_history_cleared">Downloaded list cleared</string>
     <string name="home_downloaded_item">Downloaded · %1$s</string>
     <string name="home_copy_link">Copy link</string>

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -199,6 +200,8 @@ private fun HomeContent(
     callbacks: HomeCallbacks,
     snackbarHostState: SnackbarHostState,
 ) {
+    var confirmClearHistory by remember { mutableStateOf(false) }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = Color.Transparent,
@@ -231,7 +234,11 @@ private fun HomeContent(
                 FailedJobsSection(jobs = state.failedJobs, callbacks = callbacks)
             }
             if (state.recentJobs.isNotEmpty()) {
-                RecentDownloadsSection(jobs = state.recentJobs, callbacks = callbacks)
+                RecentDownloadsSection(
+                    jobs = state.recentJobs,
+                    callbacks = callbacks,
+                    onClearHistory = { confirmClearHistory = true },
+                )
             }
             if (state.activeJobs.isEmpty() && state.failedJobs.isEmpty() && state.recentJobs.isEmpty()) {
                 Text(
@@ -247,6 +254,29 @@ private fun HomeContent(
 
     state.sheet?.let { sheet ->
         FormatSheet(sheet = sheet, callbacks = callbacks)
+    }
+
+    if (confirmClearHistory) {
+        AlertDialog(
+            onDismissRequest = { confirmClearHistory = false },
+            title = { Text(stringResource(R.string.home_clear_history_title)) },
+            text = { Text(stringResource(R.string.home_clear_history_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmClearHistory = false
+                        callbacks.onClearHistory()
+                    },
+                ) {
+                    Text(stringResource(R.string.home_clear_history_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearHistory = false }) {
+                    Text(stringResource(R.string.download_cancel))
+                }
+            },
+        )
     }
 }
 
@@ -741,6 +771,7 @@ private fun FailedJobsSection(
 private fun RecentDownloadsSection(
     jobs: List<DownloadJob>,
     callbacks: HomeCallbacks,
+    onClearHistory: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -755,7 +786,7 @@ private fun RecentDownloadsSection(
                 fontWeight = FontWeight.Bold,
                 color = scheme.onSurfaceVariant,
             )
-            TextButton(onClick = callbacks.onClearHistory) {
+            TextButton(onClick = onClearHistory) {
                 Text(stringResource(R.string.home_clear_history))
             }
         }

@@ -13,7 +13,7 @@ In dark mode, the Download screen draws up to three ships behind the controls us
 
 ## Android library and download history
 
-The Library storage sheet offers a destructive "Delete all videos" action. A confirmation states that the operation cannot be undone; confirming removes every video from the library, including pinned ones, along with its files. The Download screen keeps the last ten completed jobs in a "Downloaded" section, and its "Clear" action removes those history entries. Downloaded files stay in the library.
+The Library storage sheet offers a destructive "Delete all videos" action. A confirmation states that the operation cannot be undone; confirming removes every video from the library, including pinned ones, along with its files. The Download screen keeps the last ten completed jobs in a "Downloaded" section, and its "Clear" action asks for confirmation before removing those history entries. Downloaded files stay in the library.
 
 ## Android media viewer
 
