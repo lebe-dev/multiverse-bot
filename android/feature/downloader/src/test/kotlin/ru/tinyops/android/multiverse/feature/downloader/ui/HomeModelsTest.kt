@@ -24,6 +24,13 @@ class HomeModelsTest {
     fun `download needs a url and a detected platform`() {
         assertFalse(HomeUiState().canDownload)
         assertFalse(HomeUiState(url = "https://youtu.be/x").canDownload)
+        assertFalse(
+            HomeUiState(
+                url = "https://vimeo.com/1",
+                platform = Platform.UNKNOWN,
+                unsupported = true,
+            ).canDownload,
+        )
         assertTrue(
             HomeUiState(
                 url = "https://youtu.be/x",

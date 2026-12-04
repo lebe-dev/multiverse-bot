@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -76,6 +77,43 @@ class HomeViewModelTest {
 
             assertEquals(Platform.YOUTUBE, viewModel.uiState.value.platform)
             assertTrue(viewModel.uiState.value.canDownload)
+        }
+
+    @Test
+    fun `setUrl accepts a link without a scheme`() =
+        runTest(mainRule.dispatcher) {
+            val viewModel = createViewModel()
+            viewModel.setUrl("youtu.be/dQw4w9WgXcQ")
+            advanceTimeBy(300)
+            advanceUntilIdle()
+
+            assertEquals("youtu.be/dQw4w9WgXcQ", viewModel.uiState.value.url)
+            assertEquals(Platform.YOUTUBE, viewModel.uiState.value.platform)
+            assertFalse(viewModel.uiState.value.unsupported)
+        }
+
+    @Test
+    fun `setUrl drops text that is not part of a link`() =
+        runTest(mainRule.dispatcher) {
+            val viewModel = createViewModel()
+            viewModel.setUrl("Смотрите https://youtu.be/abc сейчас")
+            advanceUntilIdle()
+
+            assertEquals("https://youtu.be/abc", viewModel.uiState.value.url)
+        }
+
+    @Test
+    fun `unsupported link is reported after detection`() =
+        runTest(mainRule.dispatcher) {
+            val viewModel = createViewModel()
+            viewModel.setUrl("https://vimeo.com/123")
+            advanceTimeBy(300)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(Platform.UNKNOWN, state.platform)
+            assertTrue(state.unsupported)
+            assertFalse(state.canDownload)
         }
 
     @Test

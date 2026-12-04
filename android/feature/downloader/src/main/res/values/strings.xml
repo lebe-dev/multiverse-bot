@@ -25,6 +25,7 @@
     <string name="home_clear">Clear</string>
     <string name="home_clipboard">Paste from clipboard</string>
     <string name="home_ready">Ready for link</string>
+    <string name="home_unsupported">Not supported</string>
     <string name="home_active_count">%1$d active</string>
     <string name="home_download">Download</string>
     <string name="home_formats">Formats</string>
@@ -40,6 +41,6 @@
     <string name="home_format_size_unknown">size unknown</string>
     <string name="home_duration">%1$s long</string>
     <string name="home_start_failed">Could not start the download.</string>
-    <string name="home_invalid_link">This text has no supported link.</string>
+    <string name="home_invalid_link">No link found in this text.</string>
 
 </resources>

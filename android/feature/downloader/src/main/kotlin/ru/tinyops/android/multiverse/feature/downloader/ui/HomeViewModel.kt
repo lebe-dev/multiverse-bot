@@ -52,24 +52,42 @@ class HomeViewModel
         private val message = MutableStateFlow<String?>(null)
         private val sheet = MutableStateFlow<FormatSheetState?>(null)
 
-        private val platformFlow =
+        private data class LinkDetection(
+            val input: String = "",
+            val platform: Platform = Platform.UNKNOWN,
+            val unsupported: Boolean = false,
+        )
+
+        private val detectionFlow =
             url
                 .debounce(DETECT_DEBOUNCE_MS)
                 .mapLatest { value ->
-                    if (value.isBlank()) Platform.UNKNOWN else detector.detect(value)
-                }.stateIn(viewModelScope, SharingStarted.Eagerly, Platform.UNKNOWN)
+                    val target = UrlInput.normalize(value)
+                    if (target.isBlank() || !UrlInput.looksLikeUrl(target)) {
+                        LinkDetection(input = value)
+                    } else {
+                        val platform = detector.detect(target)
+                        LinkDetection(
+                            input = value,
+                            platform = platform,
+                            unsupported = platform == Platform.UNKNOWN,
+                        )
+                    }
+                }.stateIn(viewModelScope, SharingStarted.Eagerly, LinkDetection())
 
         private val baseState =
             combine(
                 url,
-                platformFlow,
+                detectionFlow,
                 clipboardUrl,
                 jobs.observeAll(),
                 settings.settings,
-            ) { value, platform, clipboard, allJobs, appSettings ->
+            ) { value, detection, clipboard, allJobs, appSettings ->
+                val current = detection.input == value
                 HomeUiState(
                     url = value,
-                    platform = platform,
+                    platform = detection.platform.takeIf { current } ?: Platform.UNKNOWN,
+                    unsupported = current && detection.unsupported,
                     clipboardUrl = clipboard,
                     defaultQuality = appSettings.defaultQuality,
                     activeJobs =
@@ -91,16 +109,16 @@ class HomeViewModel
             )
 
         fun setUrl(value: String) {
-            url.value = value.trim()
+            url.value = UrlInput.sanitizeInput(value)
             message.value = null
         }
 
         fun paste() {
             viewModelScope.launch {
                 val text = clipboardText() ?: return@launch
-                val supported = detector.firstSupportedUrl(text)
-                if (supported != null) {
-                    url.value = supported
+                val candidate = UrlInput.extract(text)
+                if (candidate != null) {
+                    setUrl(UrlInput.normalize(candidate))
                 } else {
                     message.value = context.getString(R.string.home_invalid_link)
                 }
@@ -109,17 +127,18 @@ class HomeViewModel
 
         fun refreshClipboard() {
             viewModelScope.launch {
-                val text =
-                    clipboardText() ?: run {
+                val candidate =
+                    clipboardText()?.let(UrlInput::extract) ?: run {
                         clipboardUrl.value = null
                         return@launch
                     }
-                clipboardUrl.value = detector.firstSupportedUrl(text)
+                val normalized = UrlInput.normalize(candidate)
+                clipboardUrl.value = normalized.takeIf { detector.detect(it) != Platform.UNKNOWN }
             }
         }
 
         fun useClipboard() {
-            clipboardUrl.value?.let { url.value = it }
+            clipboardUrl.value?.let { setUrl(it) }
         }
 
         fun downloadDefault() {
@@ -131,7 +150,7 @@ class HomeViewModel
         }
 
         fun inspectFormats() {
-            val target = url.value
+            val target = UrlInput.normalize(url.value)
             if (target.isBlank()) return
             sheet.value = FormatSheetState(url = target, platform = uiState.value.platform, loading = true)
             viewModelScope.launch {
@@ -162,7 +181,7 @@ class HomeViewModel
 
         fun downloadFormat(height: Int) {
             val quality = qualityForHeight(height)
-            val target = sheet.value?.url ?: url.value
+            val target = UrlInput.normalize(sheet.value?.url ?: url.value)
             sheet.value = null
             enqueue(url = target, mode = DownloadMode.VIDEO, quality = quality)
         }
@@ -218,14 +237,15 @@ class HomeViewModel
             quality: Quality?,
             jobId: String? = null,
         ) {
-            if (url.isBlank()) return
+            val target = UrlInput.normalize(url)
+            if (target.isBlank()) return
             viewModelScope.launch {
                 try {
                     val request =
                         if (jobId == null) {
-                            DownloadRequest(url = url, mode = mode, quality = quality)
+                            DownloadRequest(url = target, mode = mode, quality = quality)
                         } else {
-                            DownloadRequest(url = url, mode = mode, quality = quality, jobId = jobId)
+                            DownloadRequest(url = target, mode = mode, quality = quality, jobId = jobId)
                         }
                     enqueuer.enqueue(request)
                     message.value = null

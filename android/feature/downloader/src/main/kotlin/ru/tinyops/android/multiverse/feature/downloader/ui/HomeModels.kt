@@ -22,6 +22,8 @@ data class FormatSheetState(
 data class HomeUiState(
     val url: String = "",
     val platform: Platform = Platform.UNKNOWN,
+    /** True when a typed link looks like a URL but belongs to an unsupported service. */
+    val unsupported: Boolean = false,
     val clipboardUrl: String? = null,
     val defaultQuality: Quality = Quality.default,
     val activeJobs: List<DownloadJob> = emptyList(),

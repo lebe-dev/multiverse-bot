@@ -375,21 +375,27 @@ private fun LinkComposerCard(
                                 .size(8.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (state.platform != Platform.UNKNOWN) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.outline
+                                    when {
+                                        state.unsupported -> MaterialTheme.colorScheme.error
+                                        state.platform != Platform.UNKNOWN -> MaterialTheme.colorScheme.primary
+                                        else -> MaterialTheme.colorScheme.outline
                                     },
                                 ),
                     )
                     Text(
                         text =
-                            if (state.platform != Platform.UNKNOWN) {
-                                platformLabel(state.platform)
-                            } else {
-                                stringResource(R.string.home_ready)
+                            when {
+                                state.unsupported -> stringResource(R.string.home_unsupported)
+                                state.platform != Platform.UNKNOWN -> platformLabel(state.platform)
+                                else -> stringResource(R.string.home_ready)
                             },
                         style = MaterialTheme.typography.labelLarge,
+                        color =
+                            if (state.unsupported) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
                     )
                 }
 
