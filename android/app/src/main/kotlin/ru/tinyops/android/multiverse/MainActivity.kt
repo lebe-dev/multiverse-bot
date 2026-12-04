@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.StateFlow
 import ru.tinyops.android.multiverse.feature.downloader.ui.HomeRoute
 import ru.tinyops.android.multiverse.feature.downloader.worker.DownloadNotifications
 import ru.tinyops.android.multiverse.feature.library.LibraryRoute
+import ru.tinyops.android.multiverse.feature.settings.CookieHighlightRequest
 import ru.tinyops.android.multiverse.feature.settings.SettingsRoute
 import ru.tinyops.android.multiverse.feature.updater.notify.AndroidUpdateNotifier
 import ru.tinyops.android.multiverse.feature.watchers.notify.WatcherNotifications
@@ -120,6 +121,8 @@ private fun MultiverseApp(
     val flightScene = if (darkTheme) rememberSpaceFlightScene() else null
     var openUpdater by rememberSaveable { mutableStateOf(false) }
     var settingsHubResets by remember { mutableStateOf(0) }
+    var highlightCookie by remember { mutableStateOf<CookieHighlightRequest?>(null) }
+    var cookieHighlightNonce by remember { mutableStateOf(0) }
     val request by launchRequest.collectAsStateWithLifecycle()
 
     LaunchedEffect(request) {
@@ -168,6 +171,13 @@ private fun MultiverseApp(
                     background = { jobs ->
                         if (flightScene != null) SpaceDownloadFlights(jobs, flightScene)
                     },
+                    onOpenCookieSettings = { platform ->
+                        cookieHighlightNonce++
+                        highlightCookie = CookieHighlightRequest(platform = platform, nonce = cookieHighlightNonce)
+                        navController.navigate(AppDestination.SETTINGS.route) {
+                            launchSingleTop = true
+                        }
+                    },
                 )
             AppDestination.LIBRARY ->
                 LibraryRoute(
@@ -184,6 +194,8 @@ private fun MultiverseApp(
                     openUpdater = openUpdater,
                     onUpdaterOpened = { openUpdater = false },
                     resetHubKey = settingsHubResets,
+                    highlightCookie = highlightCookie,
+                    onHighlightCookieShown = { highlightCookie = null },
                     header = header,
                 )
         }

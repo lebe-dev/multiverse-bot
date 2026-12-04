@@ -56,6 +56,27 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `cookie highlight request opens the engines subpage and is consumed`() {
+        var shown = 0
+        compose.setContent {
+            MaterialTheme {
+                SettingsScreen(
+                    state = SettingsUiState(),
+                    header = {},
+                    appVersion = "0.16.0",
+                    gitHash = "9eb9afb",
+                    highlightCookie = CookieHighlightRequest(Platform.REDDIT, nonce = 1),
+                    onHighlightCookieShown = { shown++ },
+                )
+            }
+        }
+
+        compose.onNodeWithTag(SettingsTestTags.SUBPAGE_BACK).assertIsDisplayed()
+        compose.onNodeWithTag(SettingsTestTags.cookie(Platform.REDDIT)).assertExists()
+        assertEquals(1, shown)
+    }
+
+    @Test
     fun `clean install shows the default toggle states across hub and subpages`() {
         setContent()
 

@@ -27,6 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import ru.tinyops.android.multiverse.core.domain.AppSettings
+import ru.tinyops.android.multiverse.core.domain.CookieStore
 import ru.tinyops.android.multiverse.core.domain.DownloadError
 import ru.tinyops.android.multiverse.core.domain.DownloadJob
 import ru.tinyops.android.multiverse.core.domain.DownloadJobStore
@@ -168,6 +169,66 @@ class HomeViewModelTest {
         }
 
     @Test
+    fun `pasted reddit link without cookies offers the cookie settings`() =
+        runTest(mainRule.dispatcher) {
+            val viewModel = createViewModel()
+            viewModel.setUrl("https://www.reddit.com/r/golang/comments/1abc2de/my_post/")
+            advanceTimeBy(300)
+            advanceUntilIdle()
+
+            assertEquals(
+                HomeMessageAction.OpenCookieSettings(Platform.REDDIT),
+                viewModel.uiState.value.messageAction,
+            )
+        }
+
+    @Test
+    fun `reddit download without cookies offers the cookie settings`() =
+        runTest(mainRule.dispatcher) {
+            val viewModel = createViewModel()
+            viewModel.setUrl("https://www.reddit.com/r/golang/comments/1abc2de/my_post/")
+            advanceTimeBy(300)
+            advanceUntilIdle()
+
+            viewModel.downloadDefault()
+            advanceUntilIdle()
+
+            assertEquals(
+                HomeMessageAction.OpenCookieSettings(Platform.REDDIT),
+                viewModel.uiState.value.messageAction,
+            )
+            assertNotNull(viewModel.uiState.value.message)
+        }
+
+    @Test
+    fun `direct reddit media needs no cookie hint`() =
+        runTest(mainRule.dispatcher) {
+            val viewModel = createViewModel()
+            viewModel.setUrl("https://i.redd.it/abcdef123456.gif")
+            advanceTimeBy(300)
+            advanceUntilIdle()
+
+            viewModel.downloadDefault()
+            advanceUntilIdle()
+
+            assertNull(viewModel.uiState.value.messageAction)
+        }
+
+    @Test
+    fun `reddit download with cookies has no cookie hint`() =
+        runTest(mainRule.dispatcher) {
+            val viewModel = createViewModel(cookies = FakeHomeCookieStore(mutableSetOf(Platform.REDDIT)))
+            viewModel.setUrl("https://www.reddit.com/r/golang/comments/1abc2de/my_post/")
+            advanceTimeBy(300)
+            advanceUntilIdle()
+
+            viewModel.downloadDefault()
+            advanceUntilIdle()
+
+            assertNull(viewModel.uiState.value.messageAction)
+        }
+
+    @Test
     fun `clearHistory removes completed jobs and keeps failures`() =
         runTest(mainRule.dispatcher) {
             val jobs = FakeHomeJobStore()
@@ -256,6 +317,7 @@ class HomeViewModelTest {
         library: FakeHomeLibraryStore = FakeHomeLibraryStore(),
         analyzeError: Throwable? = null,
         errorReporter: ErrorReporter = RecordingHomeErrorReporter(),
+        cookies: CookieStore = FakeHomeCookieStore(),
     ): HomeViewModel {
         val context = RuntimeEnvironment.getApplication()
         val settings = FakeHomeSettingsRepository()
@@ -328,9 +390,31 @@ class HomeViewModelTest {
             library = library,
             settings = settings,
             detector = linkDetector,
+            cookies = cookies,
             errorReporter = errorReporter,
         )
     }
+}
+
+private class FakeHomeCookieStore(
+    private val stored: MutableSet<Platform> = mutableSetOf(),
+) : CookieStore {
+    override suspend fun save(
+        platform: Platform,
+        data: ByteArray,
+    ) {
+        stored += platform
+    }
+
+    override suspend fun get(platform: Platform): ByteArray? = if (platform in stored) ByteArray(0) else null
+
+    override suspend fun delete(platform: Platform) {
+        stored -= platform
+    }
+
+    override suspend fun storedPlatforms(): List<Platform> = stored.toList()
+
+    override suspend fun lastUpdated(platform: Platform): Instant? = if (platform in stored) Instant.EPOCH else null
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

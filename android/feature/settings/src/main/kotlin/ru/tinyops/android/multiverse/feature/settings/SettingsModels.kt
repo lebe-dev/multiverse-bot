@@ -51,6 +51,15 @@ data class CookiePlatformStatus(
     val updatedAt: Instant?,
 )
 
+/**
+ * Request to open the Engines subpage and briefly highlight the cookie row of [platform].
+ * [nonce] makes repeated requests for the same platform distinct.
+ */
+data class CookieHighlightRequest(
+    val platform: Platform,
+    val nonce: Int,
+)
+
 /** Snapshot rendered by the Settings screen. */
 data class SettingsUiState(
     val settings: AppSettings = AppSettings(),

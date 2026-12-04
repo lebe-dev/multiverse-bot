@@ -34,6 +34,8 @@ data class HomeUiState(
     val libraryUrls: Set<String> = emptySet(),
     val sheet: FormatSheetState? = null,
     val message: String? = null,
+    /** Action offered next to [message], for example a shortcut to the cookie settings. */
+    val messageAction: HomeMessageAction? = null,
     internal val allJobs: List<DownloadJob> = emptyList(),
 ) {
     val canDownload: Boolean
@@ -59,7 +61,16 @@ data class HomeCallbacks(
     val onClearHistory: () -> Unit = {},
     val onDismissMessage: () -> Unit = {},
     val onDismissSheet: () -> Unit = {},
+    val onMessageAction: (HomeMessageAction) -> Unit = {},
 )
+
+/** Action attached to a Home message. */
+sealed interface HomeMessageAction {
+    /** Opens Settings on the cookie row of [platform]. */
+    data class OpenCookieSettings(
+        val platform: Platform,
+    ) : HomeMessageAction
+}
 
 /** Quality bucket for a resolution shown in the format picker. */
 fun qualityForHeight(height: Int): Quality =

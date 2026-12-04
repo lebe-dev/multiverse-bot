@@ -51,8 +51,10 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
@@ -103,6 +105,7 @@ fun HomeRoute(
     initialUrl: String? = null,
     viewModel: HomeViewModel = hiltViewModel(),
     background: @Composable (List<DownloadJob>) -> Unit = {},
+    onOpenCookieSettings: (Platform) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -164,6 +167,11 @@ fun HomeRoute(
                 onClearHistory = viewModel::clearHistory,
                 onDismissMessage = viewModel::dismissMessage,
                 onDismissSheet = viewModel::dismissSheet,
+                onMessageAction = { action ->
+                    when (action) {
+                        is HomeMessageAction.OpenCookieSettings -> onOpenCookieSettings(action.platform)
+                    }
+                },
             ),
     )
 }
@@ -178,9 +186,25 @@ fun HomeScreen(
     background: @Composable () -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
-    state.message?.let { message ->
-        LaunchedEffect(message) {
-            snackbarHostState.showSnackbar(message)
+    val message = state.message
+    if (message != null) {
+        val action = state.messageAction
+        val actionLabel =
+            when (action) {
+                is HomeMessageAction.OpenCookieSettings -> stringResource(R.string.home_message_settings)
+                null -> null
+            }
+        LaunchedEffect(message, action) {
+            val result =
+                snackbarHostState.showSnackbar(
+                    message = message,
+                    actionLabel = actionLabel,
+                    withDismissAction = action != null,
+                    duration = if (action != null) SnackbarDuration.Long else SnackbarDuration.Short,
+                )
+            if (result == SnackbarResult.ActionPerformed) {
+                action?.let(callbacks.onMessageAction)
+            }
             callbacks.onDismissMessage()
         }
     }

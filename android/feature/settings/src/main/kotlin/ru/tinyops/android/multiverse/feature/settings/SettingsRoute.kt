@@ -60,6 +60,8 @@ fun SettingsRoute(
     openUpdater: Boolean = false,
     onUpdaterOpened: () -> Unit = {},
     resetHubKey: Int = 0,
+    highlightCookie: CookieHighlightRequest? = null,
+    onHighlightCookieShown: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     updater: UpdaterViewModel = hiltViewModel(),
 ) {
@@ -168,6 +170,8 @@ fun SettingsRoute(
         gitHash = gitHash,
         modifier = modifier,
         resetHubKey = resetHubKey,
+        highlightCookie = highlightCookie,
+        onHighlightCookieShown = onHighlightCookieShown,
         snackbarHostState = snackbar,
         header = header,
         callbacks =

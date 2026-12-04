@@ -1,6 +1,8 @@
 package ru.tinyops.android.multiverse.feature.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -65,6 +68,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import ru.tinyops.android.multiverse.core.domain.AppSettings
 import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.domain.PlayerMode
@@ -97,8 +101,11 @@ fun SettingsScreen(
     callbacks: SettingsCallbacks = SettingsCallbacks(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     resetHubKey: Int = 0,
+    highlightCookie: CookieHighlightRequest? = null,
+    onHighlightCookieShown: () -> Unit = {},
 ) {
     var activeSubpage by rememberSaveable { mutableStateOf<SettingsSubpage?>(null) }
+    var pendingCookieHighlight by remember { mutableStateOf<CookieHighlightRequest?>(null) }
     var pendingRetention by remember { mutableStateOf<Long?>(null) }
     var userAgentDialog by remember { mutableStateOf(false) }
     var pasteCookiePlatform by remember { mutableStateOf<Platform?>(null) }
@@ -111,6 +118,7 @@ fun SettingsScreen(
     LaunchedEffect(resetHubKey) {
         if (resetHubKey > 0) {
             activeSubpage = null
+            pendingCookieHighlight = null
             pendingRetention = null
             userAgentDialog = false
             pasteCookiePlatform = null
@@ -120,6 +128,13 @@ fun SettingsScreen(
             confirmInstagramWatchers = false
             intervalEditor = null
         }
+    }
+
+    LaunchedEffect(highlightCookie?.nonce) {
+        val request = highlightCookie ?: return@LaunchedEffect
+        activeSubpage = SettingsSubpage.ENGINES
+        pendingCookieHighlight = request
+        onHighlightCookieShown()
     }
 
     BackHandler(enabled = activeSubpage != null) {
@@ -186,6 +201,8 @@ fun SettingsScreen(
                     EnginesSubpage(
                         state = state,
                         callbacks = callbacks,
+                        highlightCookie = pendingCookieHighlight,
+                        onHighlightFinished = { pendingCookieHighlight = null },
                         onEditUserAgent = { userAgentDialog = true },
                         onPasteCookie = { pasteCookiePlatform = it },
                         onEnableInstagramWatchers = { confirmInstagramWatchers = true },
@@ -562,11 +579,26 @@ private fun DownloadsSubpage(
 private fun EnginesSubpage(
     state: SettingsUiState,
     callbacks: SettingsCallbacks,
+    highlightCookie: CookieHighlightRequest?,
+    onHighlightFinished: () -> Unit,
     onEditUserAgent: () -> Unit,
     onPasteCookie: (Platform) -> Unit,
     onEnableInstagramWatchers: () -> Unit,
 ) {
+    val listState = rememberLazyListState()
+    var highlightedPlatform by remember { mutableStateOf<Platform?>(null) }
+
+    LaunchedEffect(highlightCookie?.nonce) {
+        val request = highlightCookie ?: return@LaunchedEffect
+        listState.animateScrollToItem(COOKIE_SECTION_ITEM)
+        highlightedPlatform = request.platform
+        delay(COOKIE_HIGHLIGHT_MILLIS)
+        highlightedPlatform = null
+        onHighlightFinished()
+    }
+
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize().testTag(SettingsTestTags.LIST),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -644,6 +676,7 @@ private fun EnginesSubpage(
                         {
                             CookieRow(
                                 status = status,
+                                highlighted = highlightedPlatform == status.platform,
                                 onImport = { callbacks.onCookieImport(status.platform) },
                                 onPaste = { onPasteCookie(status.platform) },
                                 onDelete = { callbacks.onCookieDelete(status.platform) },
@@ -1125,11 +1158,26 @@ private fun ChipSelector(
 @Composable
 private fun CookieRow(
     status: CookiePlatformStatus,
+    highlighted: Boolean,
     onImport: () -> Unit,
     onPaste: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val highlight by
+        animateColorAsState(
+            targetValue =
+                if (highlighted) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                } else {
+                    Color.Transparent
+                },
+            animationSpec = tween(durationMillis = COOKIE_HIGHLIGHT_FADE_MILLIS),
+            label = "cookieHighlight",
+        )
+    Column(
+        modifier = Modifier.fillMaxWidth().background(highlight, RoundedCornerShape(12.dp)),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -1363,6 +1411,15 @@ private fun cookieLabel(platform: Platform): Int =
 
 @Composable
 private fun cookieName(platform: Platform): String = stringResource(cookieLabel(platform))
+
+/** Item index of the cookie section inside the Engines subpage. */
+private const val COOKIE_SECTION_ITEM: Int = 2
+
+/** How long the requested cookie row stays highlighted. */
+private const val COOKIE_HIGHLIGHT_MILLIS: Long = 3_000
+
+/** Fade duration of the cookie row highlight. */
+private const val COOKIE_HIGHLIGHT_FADE_MILLIS: Int = 450
 
 private val COOKIE_TIME: DateTimeFormatter =
     DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.getDefault())

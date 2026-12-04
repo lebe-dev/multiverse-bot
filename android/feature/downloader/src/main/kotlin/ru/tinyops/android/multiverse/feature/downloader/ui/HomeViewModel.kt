@@ -13,12 +13,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import ru.tinyops.android.multiverse.core.domain.CookieStore
 import ru.tinyops.android.multiverse.core.domain.DownloadJob
 import ru.tinyops.android.multiverse.core.domain.DownloadJobStore
 import ru.tinyops.android.multiverse.core.domain.DownloadMode
@@ -34,7 +36,9 @@ import ru.tinyops.android.multiverse.core.usecase.download.isReportable
 import ru.tinyops.android.multiverse.feature.downloader.R
 import ru.tinyops.android.multiverse.feature.downloader.detector.SharedLinkDetector
 import ru.tinyops.android.multiverse.feature.downloader.downloadErrorText
+import ru.tinyops.android.multiverse.feature.downloader.reddit.RedditUrl
 import ru.tinyops.android.multiverse.feature.downloader.worker.DownloadEnqueuer
+import java.net.URI
 import javax.inject.Inject
 
 /** State holder of the Home screen: URL entry, live detection, queue, and format picker. */
@@ -50,13 +54,16 @@ class HomeViewModel
         private val library: MediaLibraryStore,
         settings: SettingsRepository,
         private val detector: SharedLinkDetector,
+        private val cookies: CookieStore,
         private val errorReporter: ErrorReporter = ErrorReporter.NOOP,
     ) : ViewModel() {
         private val url = MutableStateFlow("")
         private val clipboardUrl = MutableStateFlow<String?>(null)
         private val message = MutableStateFlow<String?>(null)
+        private val messageAction = MutableStateFlow<HomeMessageAction?>(null)
         private val sheet = MutableStateFlow<FormatSheetState?>(null)
         private var formatJob: Job? = null
+        private var promptedRedditUrl: String? = null
 
         private data class LinkDetection(
             val input: String = "",
@@ -116,17 +123,33 @@ class HomeViewModel
             }
 
         val uiState: StateFlow<HomeUiState> =
-            combine(baseState, message, sheet) { base, currentMessage, currentSheet ->
-                base.copy(message = currentMessage, sheet = currentSheet)
+            combine(baseState, message, messageAction, sheet) { base, currentMessage, currentAction, currentSheet ->
+                base.copy(message = currentMessage, messageAction = currentAction, sheet = currentSheet)
             }.stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.Eagerly,
                 initialValue = HomeUiState(),
             )
 
+        init {
+            viewModelScope.launch {
+                detectionFlow.collect { detection ->
+                    if (detection.platform != Platform.REDDIT) {
+                        promptedRedditUrl = null
+                        return@collect
+                    }
+                    if (detection.input == promptedRedditUrl) return@collect
+                    val target = UrlInput.normalize(detection.input)
+                    if (target.isBlank() || !redditNeedsCookies(target)) return@collect
+                    promptedRedditUrl = detection.input
+                    showRedditCookiePrompt()
+                }
+            }
+        }
+
         fun setUrl(value: String) {
             url.value = UrlInput.sanitizeInput(value)
-            message.value = null
+            dismissMessage()
         }
 
         fun paste() {
@@ -136,7 +159,7 @@ class HomeViewModel
                 if (candidate != null) {
                     setUrl(UrlInput.normalize(candidate))
                 } else {
-                    message.value = context.getString(R.string.home_invalid_link)
+                    showMessage(context.getString(R.string.home_invalid_link))
                 }
             }
         }
@@ -235,7 +258,7 @@ class HomeViewModel
         fun clearHistory() {
             launchJobAction("clear download history") {
                 jobs.deleteCompleted()
-                message.value = context.getString(R.string.home_history_cleared)
+                showMessage(context.getString(R.string.home_history_cleared))
             }
         }
 
@@ -245,7 +268,7 @@ class HomeViewModel
                 manager.setPrimaryClip(
                     ClipData.newPlainText(context.getString(R.string.home_link_label), job.sourceUrl),
                 )
-                message.value = context.getString(R.string.home_link_copied)
+                showMessage(context.getString(R.string.home_link_copied))
             } catch (error: Exception) {
                 errorReporter.reportWarning(TAG, "failed to copy link for ${job.id}", error)
             }
@@ -268,11 +291,20 @@ class HomeViewModel
 
         fun dismissMessage() {
             message.value = null
+            messageAction.value = null
         }
 
         fun dismissSheet() {
             formatJob?.cancel()
             sheet.value = null
+        }
+
+        private fun showMessage(
+            text: String,
+            action: HomeMessageAction? = null,
+        ) {
+            message.value = text
+            messageAction.value = action
         }
 
         private fun enqueue(
@@ -284,6 +316,10 @@ class HomeViewModel
             val target = UrlInput.normalize(url)
             if (target.isBlank()) return
             viewModelScope.launch {
+                val missingRedditCookies = redditNeedsCookies(target)
+                if (missingRedditCookies) {
+                    showRedditCookiePrompt()
+                }
                 try {
                     val request =
                         if (jobId == null) {
@@ -292,7 +328,9 @@ class HomeViewModel
                             DownloadRequest(url = target, mode = mode, quality = quality, jobId = jobId)
                         }
                     enqueuer.enqueue(request)
-                    message.value = null
+                    if (!missingRedditCookies) {
+                        dismissMessage()
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
@@ -301,9 +339,31 @@ class HomeViewModel
                     } else {
                         errorReporter.reportWarning(TAG, "rejected download link", error)
                     }
-                    message.value = downloadErrorText(context, error)
+                    showMessage(
+                        text = downloadErrorText(context, error),
+                        action =
+                            if (missingRedditCookies) {
+                                HomeMessageAction.OpenCookieSettings(Platform.REDDIT)
+                            } else {
+                                null
+                            },
+                    )
                 }
             }
+        }
+
+        private fun showRedditCookiePrompt() {
+            showMessage(
+                text = context.getString(R.string.home_reddit_cookies_needed),
+                action = HomeMessageAction.OpenCookieSettings(Platform.REDDIT),
+            )
+        }
+
+        private suspend fun redditNeedsCookies(target: String): Boolean {
+            if (detector.detect(target) != Platform.REDDIT) return false
+            val uri = runCatching { URI(target) }.getOrNull() ?: return false
+            if (RedditUrl.isDirectMediaHost(uri)) return false
+            return cookies.lastUpdated(Platform.REDDIT) == null
         }
 
         private fun clipboardText(): String? =
