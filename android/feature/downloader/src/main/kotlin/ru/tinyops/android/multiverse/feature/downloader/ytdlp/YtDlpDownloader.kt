@@ -107,12 +107,14 @@ class YtDlpDownloader(
                 )
 
             val result = runner.execute(request, onProgress)
-            if (!result.isSuccess) {
+            val mediaFile = findMediaFile(workDirectory)
+            // Subtitles are optional, and yt-dlp exits non-zero when only they fail.
+            if (!result.isSuccess && mediaFile == null) {
                 throw YtDlpErrorClassifier.classify(result.errorText)
             }
 
-            val mediaFile =
-                findMediaFile(workDirectory)
+            val downloaded =
+                mediaFile
                     ?: throw DownloadError.DownloadFailed("yt-dlp produced no file")
 
             produced = true
@@ -121,10 +123,10 @@ class YtDlpDownloader(
                     listOf(
                         MediaItem(
                             type = if (format == YtDlpFormat.Audio) MediaType.AUDIO else MediaType.VIDEO,
-                            filePath = mediaFile.absolutePath,
-                            size = mediaFile.length(),
+                            filePath = downloaded.absolutePath,
+                            size = downloaded.length(),
                             url = url,
-                            mimeType = mimeTypeOf(mediaFile.name),
+                            mimeType = mimeTypeOf(downloaded.name),
                             subtitlePaths =
                                 if (format == YtDlpFormat.Audio) {
                                     emptyList()

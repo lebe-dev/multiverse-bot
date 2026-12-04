@@ -54,6 +54,7 @@ class DomainModelsTest {
         assertTrue(DownloadError.NoMedia().isExpected)
         assertFalse(DownloadError.UnsupportedPlatform().isExpected)
         assertFalse(DownloadError.DownloadFailed().isExpected)
+        assertFalse(DownloadError.RateLimited().isExpected)
         assertFalse(DownloadError.NotImplemented().isExpected)
     }
 

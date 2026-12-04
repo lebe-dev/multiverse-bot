@@ -259,6 +259,43 @@ class YtDlpDownloaderTest {
     }
 
     @Test
+    fun `keeps the downloaded media when only subtitles fail`() =
+        runBlocking {
+            val runner =
+                FakeRunner { request ->
+                    writeOutput(request, "abc.mp4")
+                    YtDlpResult(
+                        stdout = "",
+                        stderr =
+                            "ERROR: Unable to download video subtitles for 'en': " +
+                                "HTTP Error 429: Too Many Requests",
+                        exitCode = 1,
+                    )
+                }
+
+            val result = downloader(runner).download("https://youtu.be/abc")
+
+            assertEquals("abc.mp4", File(result.items.single().filePath).name)
+            assertTrue(result.items.single().subtitlePaths.isEmpty())
+        }
+
+    @Test
+    fun `reports rate limiting when nothing was downloaded`() {
+        val runner =
+            FakeRunner {
+                YtDlpResult(
+                    stdout = "",
+                    stderr = "ERROR: [youtube] abc: HTTP Error 429: Too Many Requests",
+                    exitCode = 1,
+                )
+            }
+
+        assertThrows(DownloadError.RateLimited::class.java) {
+            runBlocking { downloader(runner).download("https://youtu.be/abc") }
+        }
+    }
+
+    @Test
     fun `forwards progress updates`() =
         runBlocking {
             val runner = FakeRunner { request -> writeOutput(request, "abc.mp4") }

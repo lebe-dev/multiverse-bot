@@ -25,6 +25,7 @@ fun downloadErrorText(
         "ContentUnavailable" -> context.getString(R.string.download_error_unavailable)
         "NoMedia" -> context.getString(R.string.download_error_no_media)
         "UnsupportedPlatform" -> context.getString(R.string.download_error_unsupported)
+        "RateLimited" -> context.getString(R.string.download_error_rate_limited)
         else -> context.getString(R.string.download_error_failed)
     }
 

@@ -57,6 +57,19 @@ class CompositeDownloaderTest {
         }
 
     @Test
+    fun `rate limiting wins over a later generic failure`() =
+        runTest {
+            val first = FailingBackend(DownloadError.RateLimited("too many requests"))
+            val last = FailingBackend(DownloadError.DownloadFailed("empty edges array"))
+            val composite = CompositeDownloader(FixedDetector(Platform.THREADS), first, last)
+
+            val error = runCatching { composite.download(URL) }.exceptionOrNull()
+
+            assertTrue(error is DownloadError.RateLimited)
+            assertTrue(error?.message.orEmpty().contains("empty edges array"))
+        }
+
+    @Test
     fun `single failure keeps a plain backend message`() =
         runTest {
             val composite =

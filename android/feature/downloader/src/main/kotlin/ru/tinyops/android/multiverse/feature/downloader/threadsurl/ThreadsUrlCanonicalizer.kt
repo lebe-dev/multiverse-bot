@@ -135,6 +135,7 @@ class ThreadsUrlCanonicalizer(
             is DownloadError.UnsupportedPlatform -> DownloadError.UnsupportedPlatform(message, this)
             is DownloadError.DownloadFailed -> DownloadError.DownloadFailed(message, this)
             is DownloadError.NotImplemented -> DownloadError.NotImplemented(message, this)
+            is DownloadError.RateLimited -> DownloadError.RateLimited(message, this)
         }
 
     private companion object {

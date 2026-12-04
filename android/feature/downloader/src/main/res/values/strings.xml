@@ -17,6 +17,7 @@
     <string name="download_error_unavailable">This post is unavailable or private.</string>
     <string name="download_error_no_media">This post has no downloadable media.</string>
     <string name="download_error_unsupported">This link is not supported.</string>
+    <string name="download_error_rate_limited">The service is limiting requests. Try again in a few minutes.</string>
     <string name="download_error_failed">Download failed. Try again.</string>
     <string name="home_subtitle">Paste a link or share one from another app</string>
     <string name="home_url_label">Link</string>

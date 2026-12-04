@@ -347,11 +347,12 @@ fun downloadErrorKind(error: Throwable): String =
         is DownloadError.NoMedia -> "NoMedia"
         is DownloadError.UnsupportedPlatform -> "UnsupportedPlatform"
         is DownloadError.NotImplemented -> "NotImplemented"
+        is DownloadError.RateLimited -> "RateLimited"
         else -> "DownloadFailed"
     }
 
 /**
  * True for failures worth reporting: unexpected exceptions and [DownloadError.DownloadFailed].
- * Content states and unsupported links are normal user outcomes and stay local.
+ * Content states, rate limits, and unsupported links are normal user outcomes and stay local.
  */
 fun isReportable(error: Throwable): Boolean = error !is DownloadError || error is DownloadError.DownloadFailed

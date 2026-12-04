@@ -3,8 +3,9 @@ package ru.tinyops.android.multiverse.core.domain
 /**
  * Failure taxonomy for downloads.
  *
- * [ContentUnavailable], [NoMedia], and [UnsupportedPlatform] describe expected outcomes and
- * stay local. [DownloadFailed] is unexpected and eligible for error reporting.
+ * [ContentUnavailable], [NoMedia], [UnsupportedPlatform], and [RateLimited] describe outcomes
+ * that are not a bug in the app, so they stay local. [DownloadFailed] is unexpected and eligible
+ * for error reporting.
  */
 sealed class DownloadError(
     message: String,
@@ -25,6 +26,12 @@ sealed class DownloadError(
     /** URL does not match any registered or enabled platform. */
     class UnsupportedPlatform(
         message: String = "unsupported platform",
+        cause: Throwable? = null,
+    ) : DownloadError(message, cause)
+
+    /** Source throttled the request; the same link usually works after a pause. */
+    class RateLimited(
+        message: String = "too many requests",
         cause: Throwable? = null,
     ) : DownloadError(message, cause)
 

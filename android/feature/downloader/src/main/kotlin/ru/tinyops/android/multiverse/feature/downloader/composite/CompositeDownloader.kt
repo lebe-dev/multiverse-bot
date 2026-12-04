@@ -21,8 +21,8 @@ interface MediaDownloader : Downloader {
  *
  * A failed backend never stops the fan-out. The combined error lists every backend
  * failure and keeps the class of the first definitive answer about the content
- * ([DownloadError.ContentUnavailable] or [DownloadError.NoMedia]), or of the last
- * backend otherwise.
+ * ([DownloadError.ContentUnavailable] or [DownloadError.NoMedia]), then of a
+ * [DownloadError.RateLimited] answer, or of the last backend otherwise.
  */
 class CompositeDownloader(
     private val detector: PlatformDetector,
@@ -79,6 +79,7 @@ private class BackendFailures {
     private val messages = mutableListOf<String>()
     private var last: Exception? = null
     private var definitive: DownloadError? = null
+    private var rateLimited: DownloadError? = null
 
     fun add(
         backend: String,
@@ -86,19 +87,23 @@ private class BackendFailures {
     ) {
         last = error
         messages += "$backend: ${error.message ?: error.javaClass.simpleName}"
-        if (definitive == null && error is DownloadError && error.isExpected) {
-            definitive = error
+        if (error is DownloadError) {
+            when {
+                definitive == null && error.isExpected -> definitive = error
+                rateLimited == null && error is DownloadError.RateLimited -> rateLimited = error
+            }
         }
     }
 
     fun error(): DownloadError? {
-        val deciding = definitive ?: last ?: return null
+        val deciding = definitive ?: rateLimited ?: last ?: return null
         val message = messages.joinToString("; ")
         return when (deciding) {
             is DownloadError.ContentUnavailable -> DownloadError.ContentUnavailable(message, deciding)
             is DownloadError.NoMedia -> DownloadError.NoMedia(message, deciding)
             is DownloadError.UnsupportedPlatform -> DownloadError.UnsupportedPlatform(message, deciding)
             is DownloadError.NotImplemented -> DownloadError.NotImplemented(message, deciding)
+            is DownloadError.RateLimited -> DownloadError.RateLimited(message, deciding)
             is DownloadError.DownloadFailed -> DownloadError.DownloadFailed(message, deciding)
             else -> DownloadError.DownloadFailed(message, deciding)
         }

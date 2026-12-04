@@ -40,6 +40,21 @@ class YtDlpErrorClassifierTest {
     }
 
     @Test
+    fun `classifies rate limiting as a retryable state`() {
+        val messages =
+            listOf(
+                "ERROR: Unable to download video subtitles for 'en': HTTP Error 429: Too Many Requests",
+                "ERROR: [youtube] abc: HTTP Error 429: Too Many Requests",
+            )
+
+        for (message in messages) {
+            val error = YtDlpErrorClassifier.classify(message)
+            assertTrue(message, error is DownloadError.RateLimited)
+            assertEquals(false, error.isExpected)
+        }
+    }
+
+    @Test
     fun `classifies everything else as a failure`() {
         val messages =
             listOf(

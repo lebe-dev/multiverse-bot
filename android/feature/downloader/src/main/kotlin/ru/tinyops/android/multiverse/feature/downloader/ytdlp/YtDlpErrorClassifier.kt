@@ -14,6 +14,13 @@ internal object YtDlpErrorClassifier {
             "no formats found",
         )
 
+    private val rateLimitedMarkers =
+        listOf(
+            "http error 429",
+            "too many requests",
+            "rate limit",
+        )
+
     private val contentUnavailableMarkers =
         listOf(
             "private video",
@@ -44,6 +51,7 @@ internal object YtDlpErrorClassifier {
 
         return when {
             noMediaMarkers.any(text::contains) -> DownloadError.NoMedia(summary)
+            rateLimitedMarkers.any(text::contains) -> DownloadError.RateLimited(summary)
             contentUnavailableMarkers.any(text::contains) -> DownloadError.ContentUnavailable(summary)
             else -> DownloadError.DownloadFailed(summary)
         }

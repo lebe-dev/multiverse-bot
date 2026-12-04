@@ -305,4 +305,5 @@ private fun DownloadError.withContext(suffix: String): DownloadError =
         is DownloadError.UnsupportedPlatform -> DownloadError.UnsupportedPlatform("$message$suffix", this)
         is DownloadError.DownloadFailed -> DownloadError.DownloadFailed("$message$suffix", this)
         is DownloadError.NotImplemented -> DownloadError.NotImplemented("$message$suffix", this)
+        is DownloadError.RateLimited -> DownloadError.RateLimited("$message$suffix", this)
     }

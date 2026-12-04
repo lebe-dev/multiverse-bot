@@ -180,6 +180,18 @@ class DownloadServiceTest {
         }
 
     @Test
+    fun `rate limiting stays local`() =
+        runTest {
+            val fixture = fixture(compositeError = DownloadError.RateLimited("too many requests"), withQuality = false)
+
+            val error = expectError(fixture, DownloadRequest(url = YOUTUBE_URL))
+
+            assertTrue(error is DownloadError.RateLimited)
+            assertTrue(fixture.reporter.errors.isEmpty())
+            assertEquals("RateLimited", fixture.jobs.all().single().errorKind)
+        }
+
+    @Test
     fun `unexpected exception is reported as download failure`() =
         runTest {
             val fixture = fixture(compositeError = IllegalStateException("boom"), withQuality = false)
