@@ -1,6 +1,7 @@
 # Architecture
 
 - [Android appearance](#android-appearance)
+- [Android media viewer](#android-media-viewer)
 - [Bot architecture](../architecture.md)
 
 ## Android appearance
@@ -8,3 +9,9 @@
 The app and share activity follow Android's light and dark appearance. The Settings screen offers System, Light, and Dark; the choice is stored with the app settings and applied to the whole process. The app shell supplies the main screen headers and download progress artwork through Compose content slots. Light mode uses bundled ship interiors and a solid navigation dock. Dark mode draws a starfield and marks the selected destination with a ringed planet.
 
 In dark mode, the Download screen draws up to three ships behind the controls using ten bundled sprites. Flights follow the job state and animate only during launch, progress changes, and successful departure. The app caps animation updates at 30 fps and suspends them off-screen, in Battery Saver, and when system animations are disabled.
+
+## Android media viewer
+
+The full-screen viewer uses Media3 with its stock controller disabled for video. The top bar and playback controls fade out after a short idle period and return on tap. Vertical drags change media volume with a side indicator, horizontal drags seek within a two-minute window and show the target position. The built-in delete action is not offered inside the viewer.
+
+yt-dlp downloads Russian and English subtitles, including automatic captions, as sidecar files next to the video. The viewer lists those files together with any text tracks embedded in the container. Subtitles are off until the user enables them, and a language menu selects a specific track. The viewer keeps the screen awake while it is open, and the Download screen does the same while a job is active.

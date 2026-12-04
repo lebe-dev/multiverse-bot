@@ -230,7 +230,13 @@ class DownloadService(
                     size = if (item.size > 0) item.size else mediaFile.length(),
                 )
             drafts += draft
-            staged += StagedItem(itemId = draft.itemId, mediaFile = mediaFile, thumbFile = thumb)
+            staged +=
+                StagedItem(
+                    itemId = draft.itemId,
+                    mediaFile = mediaFile,
+                    thumbFile = thumb,
+                    extraFiles = item.subtitlePaths.map(::File).filter { it.exists() },
+                )
         }
 
         val committed = storage.commitItems(jobId, staged)

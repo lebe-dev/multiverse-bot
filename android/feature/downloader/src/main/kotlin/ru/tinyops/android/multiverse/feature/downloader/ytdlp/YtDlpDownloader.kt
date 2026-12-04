@@ -90,6 +90,7 @@ class YtDlpDownloader(
                             add(YtDlpOption("--output", File(workDirectory, "%(id)s.%(ext)s").absolutePath))
                             add(YtDlpOption("--no-playlist"))
                             add(YtDlpOption("--no-warnings"))
+                            if (format != YtDlpFormat.Audio) addAll(subtitleOptions())
                             addAll(cookieOptions(platform))
                         },
                     rawArguments =
@@ -123,6 +124,12 @@ class YtDlpDownloader(
                             size = mediaFile.length(),
                             url = url,
                             mimeType = mimeTypeOf(mediaFile.name),
+                            subtitlePaths =
+                                if (format == YtDlpFormat.Audio) {
+                                    emptyList()
+                                } else {
+                                    findSubtitleFiles(workDirectory).map { it.absolutePath }
+                                },
                         ),
                     ),
                 title = readTitle(metadataFile),
@@ -148,6 +155,16 @@ class YtDlpDownloader(
         return platform
     }
 
+    /** Requests Russian and English subtitles, including automatic captions. */
+    private fun subtitleOptions(): List<YtDlpOption> =
+        listOf(
+            YtDlpOption("--write-subs"),
+            YtDlpOption("--write-auto-subs"),
+            YtDlpOption("--sub-langs", SUBTITLE_LANGUAGES),
+            YtDlpOption("--sub-format", "vtt/best"),
+            YtDlpOption("--convert-subs", "vtt"),
+        )
+
     private suspend fun cookieOptions(platform: Platform): List<YtDlpOption> {
         val materializer = cookieMaterializer ?: return emptyList()
         val cookieFile = runCatching { materializer.materialize(platform) }.getOrNull() ?: return emptyList()
@@ -159,6 +176,31 @@ class YtDlpDownloader(
             .listFiles()
             ?.filter { it.isFile && it.length() > 0 && it.extension.lowercase() in MEDIA_EXTENSIONS }
             ?.maxByOrNull { it.length() }
+
+    private fun findSubtitleFiles(directory: File): List<File> =
+        directory
+            .listFiles()
+            ?.filter { it.isFile && it.length() > 0 && it.extension.lowercase() in SUBTITLE_EXTENSIONS }
+            ?.sortedWith(compareBy({ subtitleLanguageRank(it) }, { it.name }))
+            ?.take(MAX_SUBTITLE_TRACKS)
+            .orEmpty()
+
+    /** Prefers the usual Russian and English tags over less common variations. */
+    private fun subtitleLanguageRank(file: File): Int {
+        val language = subtitleLanguage(file).orEmpty()
+        return when {
+            language.equals("ru", ignoreCase = true) -> 0
+            language.startsWith("ru", ignoreCase = true) -> 1
+            language.equals("en", ignoreCase = true) -> 2
+            language.startsWith("en", ignoreCase = true) -> 3
+            else -> 4
+        }
+    }
+
+    private fun subtitleLanguage(file: File): String? =
+        file.nameWithoutExtension
+            .substringAfterLast('.', "")
+            .takeIf { LANGUAGE_TAG.matches(it) }
 
     private fun readTitle(metadataFile: File): String =
         runCatching { metadataFile.readText().trim() }
@@ -185,6 +227,12 @@ class YtDlpDownloader(
 
         val MEDIA_EXTENSIONS =
             setOf("mp4", "mkv", "webm", "m4a", "mp3", "opus", "aac", "flv", "mov", "3gp", "ts")
+
+        val SUBTITLE_EXTENSIONS = setOf("vtt", "srt", "ass", "ssa")
+
+        const val SUBTITLE_LANGUAGES = "ru.*,en.*"
+        const val MAX_SUBTITLE_TRACKS = 6
+        val LANGUAGE_TAG = Regex("[A-Za-z]{2,3}(?:-[A-Za-z0-9]+)?")
 
         val MIME_TYPES =
             mapOf(

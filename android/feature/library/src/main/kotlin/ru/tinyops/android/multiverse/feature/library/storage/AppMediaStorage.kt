@@ -86,6 +86,7 @@ class AppMediaStorage
             val committed =
                 items.map { item ->
                     val target = libraryDirectory(item.itemId).apply { mkdirs() }
+                    item.extraFiles.forEach { moveInto(it, target) }
                     CommittedItem(
                         itemId = item.itemId,
                         mediaFile = moveInto(item.mediaFile, target),

@@ -9,6 +9,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import ru.tinyops.android.multiverse.core.usecase.download.StagedItem
 import ru.tinyops.android.multiverse.feature.library.storage.AppMediaStorage
 import java.io.File
 import java.time.Instant
@@ -45,6 +46,22 @@ class AppMediaStorageTest {
         assertEquals("video", File(directory, "video.mp4").readText())
         assertFalse(video.exists())
         assertFalse(scratch.exists())
+    }
+
+    @Test
+    fun `commits subtitle sidecars with the item`() {
+        val scratch = storage.scratchDirectory("job-subs")
+        val video = File(scratch, "video.mp4").apply { writeText("video") }
+        val subtitle = File(scratch, "video.ru.vtt").apply { writeText("WEBVTT") }
+
+        storage.commitItems(
+            "job-subs",
+            listOf(StagedItem(itemId = "item-subs", mediaFile = video, extraFiles = listOf(subtitle))),
+        )
+
+        val directory = storage.libraryDirectory("item-subs")
+        assertEquals("WEBVTT", File(directory, "video.ru.vtt").readText())
+        assertFalse(subtitle.exists())
     }
 
     @Test

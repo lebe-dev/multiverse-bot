@@ -95,6 +95,43 @@ class YtDlpDownloaderTest {
         }
 
     @Test
+    fun `downloads subtitles next to the video`() =
+        runBlocking {
+            val runner =
+                FakeRunner { request ->
+                    writeOutput(request, "abc.mp4")
+                    writeFile(request, "abc.ru.vtt")
+                    writeFile(request, "abc.en-orig.vtt")
+                    YtDlpResult("", "", 0)
+                }
+
+            val result = downloader(runner).download("https://youtu.be/abc")
+
+            val item = result.items.single()
+            assertEquals(
+                listOf("abc.ru.vtt", "abc.en-orig.vtt"),
+                item.subtitlePaths.map { File(it).name },
+            )
+            val request = runner.requests.single()
+            assertTrue(request.options.any { it.name == "--write-subs" })
+            assertTrue(request.options.any { it.name == "--write-auto-subs" })
+            assertEquals("ru.*,en.*", request.option("--sub-langs"))
+            assertEquals("vtt", request.option("--convert-subs"))
+        }
+
+    @Test
+    fun `does not request subtitles for audio`() =
+        runBlocking {
+            val runner = FakeRunner { request -> writeOutput(request, "abc.m4a") }
+
+            downloader(runner).downloadAudio("https://youtu.be/abc")
+
+            val request = runner.requests.single()
+            assertFalse(request.options.any { it.name == "--write-subs" })
+            assertFalse(request.options.any { it.name == "--write-auto-subs" })
+        }
+
+    @Test
     fun `downloads audio as an m4a track`() =
         runBlocking {
             val runner = FakeRunner { request -> writeOutput(request, "abc.m4a") }
@@ -257,6 +294,16 @@ class YtDlpDownloaderTest {
         )
 
     private fun YtDlpRequest.option(name: String): String? = options.firstOrNull { it.name == name }?.value
+
+    private fun writeFile(
+        request: YtDlpRequest,
+        fileName: String,
+    ) {
+        val template = request.option("--output") ?: error("missing output template")
+        val file = File(template.replace("%(id)s.%(ext)s", fileName))
+        file.parentFile?.mkdirs()
+        file.writeText("[00:00:00.000 --> 00:00:02.000] hello")
+    }
 
     private fun writeOutput(
         request: YtDlpRequest,

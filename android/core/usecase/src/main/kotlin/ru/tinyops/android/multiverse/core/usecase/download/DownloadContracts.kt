@@ -38,6 +38,8 @@ data class StagedItem(
     val itemId: String,
     val mediaFile: File,
     val thumbFile: File? = null,
+    /** Sidecar files that belong to the item, such as subtitles. */
+    val extraFiles: List<File> = emptyList(),
 )
 
 /** Staged item after it was moved into the library directory. */
