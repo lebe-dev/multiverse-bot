@@ -40,6 +40,7 @@ internal interface LibraryActionsEntryPoint {
 /** Library screen with local viewer and platform actions. */
 @Composable
 fun LibraryRoute(
+    header: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
@@ -174,6 +175,7 @@ fun LibraryRoute(
         modifier = modifier,
         callbacks = callbacks,
         snackbarHostState = snackbar,
+        header = header,
     )
 
     val request = viewerRequest

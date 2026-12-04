@@ -5,11 +5,13 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,42 +19,42 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,9 +63,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,6 +84,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.tinyops.android.multiverse.core.domain.DownloadJob
 import ru.tinyops.android.multiverse.core.domain.Platform
+import ru.tinyops.android.multiverse.core.domain.displayLink
 import ru.tinyops.android.multiverse.feature.downloader.R
 import ru.tinyops.android.multiverse.feature.downloader.downloadErrorText
 import ru.tinyops.android.multiverse.feature.downloader.platformLabel
@@ -82,6 +92,8 @@ import ru.tinyops.android.multiverse.feature.downloader.platformLabel
 /** Home screen entry point that owns the view model, clipboard refresh, and notification permission. */
 @Composable
 fun HomeRoute(
+    header: @Composable () -> Unit,
+    jobProgress: @Composable (Float) -> Unit,
     modifier: Modifier = Modifier,
     initialUrl: String? = null,
     viewModel: HomeViewModel = hiltViewModel(),
@@ -109,6 +121,8 @@ fun HomeRoute(
     HomeScreen(
         state = state,
         modifier = modifier,
+        header = header,
+        jobProgress = jobProgress,
         callbacks =
             HomeCallbacks(
                 onUrlChange = viewModel::setUrl,
@@ -143,6 +157,8 @@ fun HomeRoute(
 @Composable
 fun HomeScreen(
     state: HomeUiState,
+    header: @Composable () -> Unit,
+    jobProgress: @Composable (Float) -> Unit,
     modifier: Modifier = Modifier,
     callbacks: HomeCallbacks = HomeCallbacks(),
 ) {
@@ -156,23 +172,11 @@ fun HomeScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = stringResource(R.string.home_title),
-                            style = MaterialTheme.typography.headlineSmall,
-                        )
-                        Text(
-                            text = stringResource(R.string.home_subtitle),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
-            )
+            Box(Modifier.fillMaxWidth().statusBarsPadding()) { header() }
         },
     ) { contentPadding ->
         Column(
@@ -181,24 +185,30 @@ fun HomeScreen(
                     .padding(contentPadding)
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(horizontal = 18.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            UrlCard(state = state, callbacks = callbacks)
-            SplitDownloadButton(state = state, callbacks = callbacks)
+            if (state.canUseClipboard) {
+                ClipboardPill(
+                    clipboardUrl = state.clipboardUrl.orEmpty(),
+                    onClick = callbacks.onUseClipboard,
+                )
+            }
+            LinkComposerCard(state = state, callbacks = callbacks)
             if (state.activeJobs.isNotEmpty()) {
-                ActiveJobs(jobs = state.activeJobs, callbacks = callbacks)
-            } else {
+                ActiveQueueSection(jobs = state.activeJobs, callbacks = callbacks, jobProgress = jobProgress)
+            } else if (state.failedJobs.isEmpty()) {
                 Text(
                     text = stringResource(R.string.home_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                 )
             }
             if (state.failedJobs.isNotEmpty()) {
-                FailedJobs(jobs = state.failedJobs, callbacks = callbacks)
+                FailedJobsSection(jobs = state.failedJobs, callbacks = callbacks)
             }
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 
@@ -208,223 +218,459 @@ fun HomeScreen(
 }
 
 @Composable
-private fun UrlCard(
-    state: HomeUiState,
-    callbacks: HomeCallbacks,
+private fun ClipboardPill(
+    clipboardUrl: String,
+    onClick: () -> Unit,
 ) {
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OutlinedTextField(
-                value = state.url,
-                onValueChange = callbacks.onUrlChange,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .testTag("home_url"),
-                label = { Text(stringResource(R.string.home_url_label)) },
-                placeholder = { Text(stringResource(R.string.home_url_placeholder)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                trailingIcon = {
-                    IconButton(onClick = callbacks.onPaste) {
-                        Icon(
-                            imageVector = Icons.Rounded.ContentPaste,
-                            contentDescription = stringResource(R.string.home_paste),
-                        )
-                    }
-                },
+            Icon(
+                imageVector = Icons.Rounded.ContentPaste,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (state.platform != Platform.UNKNOWN) {
-                    PlatformPill(state.platform)
-                }
-                if (state.canUseClipboard) {
-                    AssistChip(
-                        onClick = callbacks.onUseClipboard,
-                        label = { Text(stringResource(R.string.home_clipboard)) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.ContentPaste,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
-                    )
-                }
-            }
+            Text(
+                text = stringResource(R.string.home_clipboard),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Text(
+                text = displayLink(clipboardUrl),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
 
 @Composable
-private fun PlatformPill(platform: Platform) {
+private fun LinkComposerCard(
+    state: HomeUiState,
+    callbacks: HomeCallbacks,
+) {
+    val scheme = MaterialTheme.colorScheme
     Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        shape = MaterialTheme.shapes.large,
+        color = scheme.primaryContainer,
+        contentColor = scheme.onSurface,
+        border = BorderStroke(1.dp, scheme.outline),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(
-            text = platformLabel(platform),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-        )
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = scheme.surfaceContainerLowest,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.fillMaxWidth().height(46.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(start = 14.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Link,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (state.url.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.home_url_placeholder),
+                                style =
+                                    MaterialTheme.typography.bodyMedium.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                    ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                maxLines = 1,
+                            )
+                        }
+                        BasicTextField(
+                            value = state.url,
+                            onValueChange = callbacks.onUrlChange,
+                            singleLine = true,
+                            textStyle =
+                                MaterialTheme.typography.bodyMedium.copy(
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontFamily = FontFamily.Monospace,
+                                ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                            modifier = Modifier.fillMaxWidth().testTag("home_url"),
+                        )
+                    }
+                    if (state.url.isNotBlank()) {
+                        IconButton(
+                            onClick = { callbacks.onUrlChange("") },
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.home_clear),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    } else {
+                        IconButton(
+                            onClick = callbacks.onPaste,
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ContentPaste,
+                                contentDescription = stringResource(R.string.home_paste),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (state.platform != Platform.UNKNOWN) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outline
+                                    },
+                                ),
+                    )
+                    Text(
+                        text =
+                            if (state.platform != Platform.UNKNOWN) {
+                                platformLabel(state.platform)
+                            } else {
+                                stringResource(R.string.home_ready)
+                            },
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+
+                Surface(
+                    onClick = callbacks.onInspectFormats,
+                    enabled = state.canDownload,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_formats),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = stringResource(R.string.home_inspect_formats),
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
+            }
+
+            SplitDownloadButton(state = state, callbacks = callbacks)
+        }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SplitDownloadButton(
     state: HomeUiState,
     callbacks: HomeCallbacks,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Button(
-            onClick = callbacks.onDownloadDefault,
-            enabled = state.canDownload,
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .height(56.dp)
-                    .testTag("home_download"),
-            shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp, topEnd = 4.dp, bottomEnd = 4.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp),
-        ) {
-            Icon(imageVector = Icons.Rounded.Download, contentDescription = null)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.home_download, state.defaultQuality.label),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val withKeyboardHidden = { action: () -> Unit ->
+        focusManager.clearFocus()
+        keyboard?.hide()
+        action()
+    }
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "split_chevron",
+    )
+    Box(modifier = Modifier.fillMaxWidth()) {
+        SplitButtonLayout(
+            modifier = Modifier.fillMaxWidth(),
+            leadingButton = {
+                SplitButtonDefaults.LeadingButton(
+                    onClick = { withKeyboardHidden(callbacks.onDownloadDefault) },
+                    enabled = state.canDownload,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("home_download"),
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            disabledContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            disabledContentColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.65f),
+                        ),
+                ) {
+                    Icon(imageVector = Icons.Rounded.Download, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.home_download),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            },
+            trailingButton = {
+                SplitButtonDefaults.TrailingButton(
+                    checked = expanded,
+                    onCheckedChange = { expanded = it },
+                    enabled = state.canDownload,
+                    modifier =
+                        Modifier
+                            .height(50.dp)
+                            .testTag("home_download_menu"),
+                    colors =
+                        ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            disabledContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
+                            disabledContentColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.65f),
+                        ),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ArrowDropDown,
+                        contentDescription = null,
+                        modifier = Modifier.graphicsLayer { rotationZ = rotation },
+                    )
+                }
+            },
+        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.home_audio_only)) },
+                leadingIcon = { Icon(Icons.Rounded.MusicNote, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    withKeyboardHidden(callbacks.onAudioOnly)
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.home_inspect_formats)) },
+                leadingIcon = { Icon(Icons.Rounded.Tune, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    withKeyboardHidden(callbacks.onInspectFormats)
+                },
             )
         }
-        Box {
-            FilledTonalButton(
-                onClick = { expanded = true },
-                enabled = state.canDownload,
-                modifier =
-                    Modifier
-                        .height(56.dp)
-                        .testTag("home_download_menu"),
-                shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 28.dp, bottomEnd = 28.dp),
-                contentPadding = PaddingValues(horizontal = 8.dp),
-            ) {
-                Icon(imageVector = Icons.Rounded.ArrowDropDown, contentDescription = null)
-            }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.home_audio_only)) },
-                    leadingIcon = { Icon(Icons.Rounded.MusicNote, contentDescription = null) },
-                    onClick = {
-                        expanded = false
-                        callbacks.onAudioOnly()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.home_inspect_formats)) },
-                    leadingIcon = { Icon(Icons.Rounded.Tune, contentDescription = null) },
-                    onClick = {
-                        expanded = false
-                        callbacks.onInspectFormats()
-                    },
-                )
-            }
-        }
     }
 }
 
 @Composable
-private fun ActiveJobs(
+private fun ActiveQueueSection(
     jobs: List<DownloadJob>,
     callbacks: HomeCallbacks,
+    jobProgress: @Composable (Float) -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = stringResource(R.string.home_queue_title),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        jobs.forEach { job ->
-            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = job.sourceUrl,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = jobStageText(job),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        LinearProgressIndicator(
-                            progress = { job.progress.coerceIn(0, 100) / 100f },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    IconButton(onClick = { callbacks.onCancel(job) }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Cancel,
-                            contentDescription = stringResource(R.string.download_cancel),
-                        )
-                    }
-                }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(R.string.home_queue_title),
+                style = typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = scheme.onSurface,
+            )
+            Text(
+                text = stringResource(R.string.home_active_count, jobs.size),
+                style = typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = scheme.tertiary,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            jobs.forEach { job ->
+                ActiveJobCard(
+                    job = job,
+                    onCancel = { callbacks.onCancel(job) },
+                    jobProgress = jobProgress,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun FailedJobs(
+private fun ActiveJobCard(
+    job: DownloadJob,
+    onCancel: () -> Unit,
+    jobProgress: @Composable (Float) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val percent = job.progress.coerceIn(0, 100)
+    val progress = percent / 100f
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = scheme.surfaceContainerLow.copy(alpha = 0.90f),
+        contentColor = scheme.onSurface,
+        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.4f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            jobProgress(progress)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = displayLink(job.sourceUrl),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = jobStageText(job),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+            if (percent > 0) {
+                Text(
+                    text = "$percent%",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.tertiary,
+                )
+            }
+            IconButton(onClick = onCancel, modifier = Modifier.size(32.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.download_cancel),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FailedJobsSection(
     jobs: List<DownloadJob>,
     callbacks: HomeCallbacks,
 ) {
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = stringResource(R.string.home_failed_title),
-            style = MaterialTheme.typography.titleMedium,
+            text = stringResource(R.string.home_failed_title).uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
         )
-        jobs.forEach { job ->
-            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = job.sourceUrl,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = downloadErrorText(context, job.errorKind),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { callbacks.onRetry(job) }) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            jobs.forEach { job ->
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.92f),
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.error.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Icon(
-                                imageVector = Icons.Rounded.Refresh,
+                                imageVector = Icons.Rounded.ErrorOutline,
                                 contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(18.dp),
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(stringResource(R.string.download_retry))
                         }
-                        TextButton(onClick = { callbacks.onDismiss(job) }) {
-                            Text(stringResource(R.string.download_dismiss))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = displayLink(job.sourceUrl),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = downloadErrorText(context, job.errorKind),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        IconButton(
+                            onClick = { callbacks.onRetry(job) },
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = stringResource(R.string.download_retry),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        IconButton(
+                            onClick = { callbacks.onDismiss(job) },
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.download_dismiss),
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
                     }
                 }
@@ -433,7 +679,7 @@ private fun FailedJobs(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FormatSheet(
     sheet: FormatSheetState,
@@ -445,14 +691,14 @@ private fun FormatSheet(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (sheet.loading) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                    LoadingIndicator(modifier = Modifier.size(32.dp))
                     Text(stringResource(R.string.home_formats_loading))
                 }
             } else if (sheet.error != null) {
@@ -471,7 +717,7 @@ private fun FormatSheetContent(
     callbacks: HomeCallbacks,
 ) {
     Text(
-        text = sheet.title.ifBlank { sheet.url },
+        text = sheet.title.ifBlank { displayLink(sheet.url) },
         style = MaterialTheme.typography.titleLarge,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
@@ -508,23 +754,40 @@ private fun FormatRow(
     size: String,
     onClick: () -> Unit,
 ) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
     ) {
-        Text(text = resolution, style = MaterialTheme.typography.bodyLarge)
-        if (size.isNotBlank()) {
-            Text(
-                text = size,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(text = resolution, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            if (size.isNotBlank()) {
+                Text(
+                    text = size,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
+    }
+}
+
+private fun segmentedItemShape(
+    index: Int,
+    count: Int,
+): RoundedCornerShape {
+    val outer = 24.dp
+    val inner = 8.dp
+    return when {
+        count <= 1 -> RoundedCornerShape(outer)
+        index == 0 -> RoundedCornerShape(topStart = outer, topEnd = outer, bottomStart = inner, bottomEnd = inner)
+        index == count - 1 ->
+            RoundedCornerShape(topStart = inner, topEnd = inner, bottomStart = outer, bottomEnd = outer)
+        else -> RoundedCornerShape(inner)
     }
 }
 
@@ -533,5 +796,5 @@ private fun jobStageText(job: DownloadJob): String =
     when {
         job.progress >= 95 -> stringResource(R.string.download_stage_muxing)
         job.progress <= 0 -> stringResource(R.string.download_stage_extracting)
-        else -> "${stringResource(R.string.download_stage_downloading)} ${job.progress}%"
+        else -> stringResource(R.string.download_stage_downloading)
     }

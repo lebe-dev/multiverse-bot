@@ -1,5 +1,7 @@
 package ru.tinyops.android.multiverse.feature.library
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -30,29 +33,25 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,8 +61,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,7 +76,9 @@ import coil3.compose.AsyncImage
 import ru.tinyops.android.multiverse.core.domain.DownloadedMedia
 import ru.tinyops.android.multiverse.core.domain.MediaType
 import ru.tinyops.android.multiverse.core.domain.Platform
+import ru.tinyops.android.multiverse.core.domain.displayLink
 import java.io.File
+import java.time.Instant
 
 /** Callbacks of the library screen. */
 data class LibraryCallbacks(
@@ -90,31 +97,39 @@ data class LibraryCallbacks(
 @Composable
 fun LibraryScreen(
     state: LibraryUiState,
+    header: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     callbacks: LibraryCallbacks = LibraryCallbacks(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
+    var storageSheetOpen by remember { mutableStateOf(false) }
+    var actionMedia by remember { mutableStateOf<DownloadedMedia?>(null) }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = stringResource(R.string.library_title),
-                            style = MaterialTheme.typography.headlineSmall,
+            Column(Modifier.fillMaxWidth().statusBarsPadding()) {
+                header()
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 18.dp, end = 6.dp, top = 8.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StoragePillButton(
+                            state = state,
+                            onClick = { storageSheetOpen = true },
                         )
-                        Text(
-                            text = stringResource(R.string.library_count, state.items.size),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        LayoutToggle(layout = state.layout, onLayout = callbacks.onLayout)
                     }
-                },
-                actions = {
-                    LayoutToggle(layout = state.layout, onLayout = callbacks.onLayout)
-                },
-            )
+                }
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { contentPadding ->
@@ -124,15 +139,88 @@ fun LibraryScreen(
                     .padding(contentPadding)
                     .fillMaxSize(),
         ) {
-            StorageBanner(state = state, onCleanExpired = callbacks.onCleanExpired)
             FilterChips(selected = state.filter, onFilter = callbacks.onFilter)
             if (state.visibleItems.isEmpty()) {
                 EmptyLibrary(retentionDays = state.retentionDays, modifier = Modifier.weight(1f))
             } else if (state.layout == LibraryLayout.GRID) {
-                LibraryGrid(state = state, callbacks = callbacks)
+                LibraryGrid(
+                    state = state,
+                    callbacks = callbacks,
+                    onMore = { actionMedia = it },
+                )
             } else {
-                LibraryList(state = state, callbacks = callbacks)
+                LibraryList(
+                    state = state,
+                    callbacks = callbacks,
+                    onMore = { actionMedia = it },
+                )
             }
+        }
+    }
+
+    if (storageSheetOpen) {
+        StorageBottomSheet(
+            state = state,
+            onCleanExpired = {
+                storageSheetOpen = false
+                callbacks.onCleanExpired()
+            },
+            onDismiss = { storageSheetOpen = false },
+        )
+    }
+
+    actionMedia?.let { media ->
+        MediaActionsSheet(
+            media = media,
+            callbacks = callbacks,
+            onDismiss = { actionMedia = null },
+        )
+    }
+}
+
+@Composable
+private fun StoragePillButton(
+    state: LibraryUiState,
+    onClick: () -> Unit,
+) {
+    val fraction =
+        if (state.maxBytes <= 0) 0f else (state.usedBytes.toFloat() / state.maxBytes).coerceIn(0f, 1f)
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val trackColor = MaterialTheme.colorScheme.outlineVariant
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.86f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.testTag("library_storage_pill"),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Canvas(modifier = Modifier.size(14.dp)) {
+                val stroke = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                drawArc(
+                    color = trackColor,
+                    startAngle = 0f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    style = stroke,
+                )
+                drawArc(
+                    color = primaryColor,
+                    startAngle = -90f,
+                    sweepAngle = (360f * fraction).coerceAtLeast(if (state.usedBytes > 0) 12f else 0f),
+                    useCenter = false,
+                    style = stroke,
+                )
+            }
+            Text(
+                text = formatBytes(state.usedBytes),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+            )
         }
     }
 }
@@ -142,93 +230,60 @@ private fun LayoutToggle(
     layout: LibraryLayout,
     onLayout: (LibraryLayout) -> Unit,
 ) {
-    Row(modifier = Modifier.padding(end = 8.dp)) {
-        IconToggleButton(
-            checked = layout == LibraryLayout.GRID,
-            onCheckedChange = { if (it) onLayout(LibraryLayout.GRID) },
+    val gridDesc = stringResource(R.string.library_layout_grid)
+    val listDesc = stringResource(R.string.library_layout_list)
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.90f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(end = 12.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            val tint =
-                if (layout == LibraryLayout.GRID) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            Icon(
-                imageVector = Icons.Rounded.GridView,
-                contentDescription = stringResource(R.string.library_layout_grid),
-                tint = tint,
+            LayoutTogglePill(
+                selected = layout == LibraryLayout.GRID,
+                icon = Icons.Rounded.GridView,
+                description = gridDesc,
+                onClick = { onLayout(LibraryLayout.GRID) },
             )
-        }
-        IconToggleButton(
-            checked = layout == LibraryLayout.LIST,
-            onCheckedChange = { if (it) onLayout(LibraryLayout.LIST) },
-        ) {
-            val tint =
-                if (layout == LibraryLayout.LIST) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ViewList,
-                contentDescription = stringResource(R.string.library_layout_list),
-                tint = tint,
+            LayoutTogglePill(
+                selected = layout == LibraryLayout.LIST,
+                icon = Icons.AutoMirrored.Rounded.ViewList,
+                description = listDesc,
+                onClick = { onLayout(LibraryLayout.LIST) },
             )
         }
     }
 }
 
 @Composable
-private fun StorageBanner(
-    state: LibraryUiState,
-    onCleanExpired: () -> Unit,
+private fun LayoutTogglePill(
+    selected: Boolean,
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
 ) {
-    val fraction =
-        if (state.maxBytes <= 0) 0f else (state.usedBytes.toFloat() / state.maxBytes).coerceIn(0f, 1f)
-    ElevatedCard(
+    val bg = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
+    val tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+    Box(
         modifier =
             Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .size(width = 34.dp, height = 28.dp)
+                .clip(CircleShape)
+                .background(bg)
+                .semantics { contentDescription = description }
+                .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Rounded.Storage,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text =
-                            stringResource(
-                                R.string.library_storage_usage,
-                                formatBytes(state.usedBytes),
-                                formatBytes(state.maxBytes),
-                            ),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Text(
-                        text = stringResource(R.string.library_retention_days, state.retentionDays),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                TextButton(onClick = onCleanExpired) {
-                    Text(text = stringResource(R.string.library_clean_expired))
-                }
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            LinearProgressIndicator(
-                progress = { fraction },
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(CircleShape),
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(16.dp),
+        )
     }
 }
 
@@ -238,14 +293,29 @@ private fun FilterChips(
     onFilter: (LibraryFilter) -> Unit,
 ) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         items(LibraryFilter.entries) { filter ->
+            val isSelected = filter == selected
             FilterChip(
-                selected = filter == selected,
+                selected = isSelected,
                 onClick = { onFilter(filter) },
-                label = { Text(text = stringResource(filter.labelRes)) },
+                label = {
+                    Text(
+                        text = stringResource(filter.labelRes),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                },
+                shape = if (isSelected) CircleShape else RoundedCornerShape(12.dp),
+                colors =
+                    FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f),
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                border = null,
             )
         }
     }
@@ -255,16 +325,22 @@ private fun FilterChips(
 private fun LibraryGrid(
     state: LibraryUiState,
     callbacks: LibraryCallbacks,
+    onMore: (DownloadedMedia) -> Unit,
 ) {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 168.dp),
+        columns = GridCells.Adaptive(minSize = 164.dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(state.visibleItems, key = { it.id }) { media ->
-            LibraryGridCard(media = media, now = state.now, callbacks = callbacks)
+            LibraryGridCard(
+                media = media,
+                now = state.now,
+                onOpen = { callbacks.onOpen(media) },
+                onMore = { onMore(media) },
+            )
         }
     }
 }
@@ -273,14 +349,20 @@ private fun LibraryGrid(
 private fun LibraryList(
     state: LibraryUiState,
     callbacks: LibraryCallbacks,
+    onMore: (DownloadedMedia) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(state.visibleItems, key = { it.id }) { media ->
-            LibraryListCard(media = media, now = state.now, callbacks = callbacks)
+            LibraryListCard(
+                media = media,
+                now = state.now,
+                onOpen = { callbacks.onOpen(media) },
+                onMore = { onMore(media) },
+            )
         }
     }
 }
@@ -288,14 +370,20 @@ private fun LibraryList(
 @Composable
 internal fun LibraryGridCard(
     media: DownloadedMedia,
-    now: java.time.Instant,
-    callbacks: LibraryCallbacks,
+    now: Instant,
+    onOpen: () -> Unit,
+    onMore: () -> Unit,
 ) {
-    ElevatedCard(
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable { callbacks.onOpen(media) },
+                .clip(RoundedCornerShape(22.dp))
+                .clickable(onClick = onOpen),
     ) {
         Column {
             Box {
@@ -304,45 +392,60 @@ internal fun LibraryGridCard(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .aspectRatio(1.4f),
+                            .aspectRatio(1.45f),
                 )
-                PlatformBadge(
-                    platform = media.platform,
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopStart)
-                            .padding(8.dp),
-                )
-                ItemMenu(
-                    media = media,
-                    callbacks = callbacks,
-                    modifier = Modifier.align(Alignment.TopEnd),
-                )
-                TtlBadgeChip(
-                    media = media,
-                    now = now,
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(8.dp),
-                )
+                thumbCornerLabel(media)?.let { label ->
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.68f),
+                        contentColor = Color.White,
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
+                    }
+                }
             }
-            Column(modifier = Modifier.padding(12.dp)) {
-                Text(
-                    text = media.title.ifBlank { media.sourceUrl },
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = metaLine(media),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Column(
+                modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Text(
+                        text = media.title.ifBlank { displayLink(media.sourceUrl) },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = onMore, modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreHoriz,
+                            contentDescription = stringResource(R.string.library_action_more),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(end = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "${media.platform.label()} · ${formatBytes(media.sizeBytes)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TtlBadgeText(media = media, now = now)
+                }
             }
         }
     }
@@ -351,14 +454,20 @@ internal fun LibraryGridCard(
 @Composable
 internal fun LibraryListCard(
     media: DownloadedMedia,
-    now: java.time.Instant,
-    callbacks: LibraryCallbacks,
+    now: Instant,
+    onOpen: () -> Unit,
+    onMore: () -> Unit,
 ) {
-    ElevatedCard(
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable { callbacks.onOpen(media) },
+                .clip(RoundedCornerShape(22.dp))
+                .clickable(onClick = onOpen),
     ) {
         Row(
             modifier = Modifier.padding(8.dp),
@@ -369,40 +478,58 @@ internal fun LibraryListCard(
                     media = media,
                     modifier =
                         Modifier
-                            .size(width = 112.dp, height = 80.dp)
-                            .clip(RoundedCornerShape(12.dp)),
+                            .size(width = 104.dp, height = 74.dp)
+                            .clip(RoundedCornerShape(16.dp)),
                 )
-                PlatformBadge(
-                    platform = media.platform,
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopStart)
-                            .padding(6.dp),
-                )
+                thumbCornerLabel(media)?.let { label ->
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.68f),
+                        contentColor = Color.White,
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                }
             }
             Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 Text(
-                    text = media.title.ifBlank { media.sourceUrl },
+                    text = media.title.ifBlank { displayLink(media.sourceUrl) },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     Text(
-                        text = metaLine(media),
+                        text = "${media.platform.label()} · ${formatBytes(media.sizeBytes)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    TtlBadgeChip(media = media, now = now)
+                    TtlBadgeText(media = media, now = now)
                 }
             }
-            ItemMenu(media = media, callbacks = callbacks)
+            IconButton(onClick = onMore) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreHoriz,
+                    contentDescription = stringResource(R.string.library_action_more),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -416,9 +543,9 @@ private fun LibraryThumbnail(
         modifier =
             modifier.background(
                 when (media.mediaType) {
-                    MediaType.VIDEO, MediaType.ANIMATION -> MaterialTheme.colorScheme.secondaryContainer
+                    MediaType.VIDEO, MediaType.ANIMATION -> MaterialTheme.colorScheme.primaryContainer
                     MediaType.AUDIO -> MaterialTheme.colorScheme.tertiaryContainer
-                    MediaType.PHOTO -> MaterialTheme.colorScheme.surfaceVariant
+                    MediaType.PHOTO -> MaterialTheme.colorScheme.secondaryContainer
                 },
             ),
         contentAlignment = Alignment.Center,
@@ -436,119 +563,200 @@ private fun LibraryThumbnail(
                 imageVector = media.kindIcon(),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(28.dp),
             )
         }
     }
 }
 
 @Composable
-private fun TtlBadgeChip(
+private fun TtlBadgeText(
     media: DownloadedMedia,
-    now: java.time.Instant,
-    modifier: Modifier = Modifier,
+    now: Instant,
 ) {
-    val badge = ttlBadge(media, now)
-    val text =
-        when (badge) {
-            TtlBadge.Pinned -> stringResource(R.string.library_ttl_pinned)
-            TtlBadge.NoLimit -> return
-            TtlBadge.ExpiresSoon -> stringResource(R.string.library_ttl_expires_soon)
-            is TtlBadge.DaysLeft -> stringResource(R.string.library_ttl_days_left, badge.days)
-        }
-    val container =
-        when (badge) {
-            TtlBadge.Pinned -> MaterialTheme.colorScheme.tertiaryContainer
-            TtlBadge.ExpiresSoon -> MaterialTheme.colorScheme.errorContainer
-            else -> MaterialTheme.colorScheme.surfaceContainerHighest
-        }
-    Surface(
-        modifier = modifier,
-        shape = CircleShape,
-        color = container,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        )
+    when (val badge = ttlBadge(media, now)) {
+        TtlBadge.Pinned ->
+            Icon(
+                imageVector = Icons.Rounded.PushPin,
+                contentDescription = stringResource(R.string.library_ttl_pinned),
+                tint = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.size(14.dp),
+            )
+        TtlBadge.NoLimit -> Unit
+        TtlBadge.ExpiresSoon ->
+            TtlBadgeLabel(
+                text = stringResource(R.string.library_ttl_expires_soon),
+                color = MaterialTheme.colorScheme.error,
+            )
+        is TtlBadge.DaysLeft ->
+            TtlBadgeLabel(
+                text = stringResource(R.string.library_ttl_days_left, badge.days),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
     }
 }
 
 @Composable
-private fun PlatformBadge(
-    platform: Platform,
-    modifier: Modifier = Modifier,
+private fun TtlBadgeLabel(
+    text: String,
+    color: Color,
 ) {
-    Surface(
-        modifier = modifier,
-        shape = CircleShape,
-        color = Color.Black.copy(alpha = 0.55f),
-        contentColor = Color.White,
-    ) {
-        Text(
-            text = platform.label(),
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        )
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = color,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StorageBottomSheet(
+    state: LibraryUiState,
+    onCleanExpired: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val fraction =
+        if (state.maxBytes <= 0) 0f else (state.usedBytes.toFloat() / state.maxBytes).coerceIn(0f, 1f)
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.library_storage_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Text(
+                text = stringResource(R.string.library_retention_days, state.retentionDays),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text =
+                            stringResource(
+                                R.string.library_storage_usage,
+                                formatBytes(state.usedBytes),
+                                formatBytes(state.maxBytes),
+                            ),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    LinearProgressIndicator(
+                        progress = { fraction },
+                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+                    )
+                }
+            }
+            Button(
+                onClick = onCleanExpired,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = CircleShape,
+            ) {
+                Text(text = stringResource(R.string.library_clean_expired))
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+        }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ItemMenu(
+private fun MediaActionsSheet(
     media: DownloadedMedia,
     callbacks: LibraryCallbacks,
-    modifier: Modifier = Modifier,
+    onDismiss: () -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    Box(modifier = modifier) {
-        IconButton(onClick = { expanded = true }) {
-            Icon(
-                imageVector = Icons.Rounded.MoreVert,
-                contentDescription = stringResource(R.string.library_action_more),
-                tint = MaterialTheme.colorScheme.onSurface,
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = media.title.ifBlank { displayLink(media.sourceUrl) },
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            MenuItem(R.string.library_action_share, Icons.Rounded.Share) {
-                expanded = false
+            Text(
+                text = "${media.platform.label()} · ${formatBytes(media.sizeBytes)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            SheetActionRow(R.string.library_action_share, Icons.Rounded.Share) {
+                onDismiss()
                 callbacks.onShare(media)
             }
-            MenuItem(R.string.library_action_save_gallery, Icons.Rounded.Download) {
-                expanded = false
+            SheetActionRow(R.string.library_action_save_gallery, Icons.Rounded.Download) {
+                onDismiss()
                 callbacks.onSaveToGallery(media)
             }
-            MenuItem(
+            SheetActionRow(
                 if (media.pinned) R.string.library_action_unpin else R.string.library_action_pin,
                 Icons.Rounded.PushPin,
             ) {
-                expanded = false
+                onDismiss()
                 callbacks.onTogglePin(media)
             }
-            MenuItem(R.string.library_action_open_original, Icons.AutoMirrored.Rounded.OpenInNew) {
-                expanded = false
+            SheetActionRow(R.string.library_action_open_original, Icons.AutoMirrored.Rounded.OpenInNew) {
+                onDismiss()
                 callbacks.onOpenOriginal(media)
             }
-            MenuItem(R.string.library_action_delete, Icons.Rounded.Delete) {
-                expanded = false
+            SheetActionRow(
+                label = R.string.library_action_delete,
+                icon = Icons.Rounded.Delete,
+                destructive = true,
+            ) {
+                onDismiss()
                 callbacks.onDelete(media)
             }
+            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 }
 
 @Composable
-private fun MenuItem(
+private fun SheetActionRow(
     label: Int,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
+    destructive: Boolean = false,
     onClick: () -> Unit,
 ) {
-    DropdownMenuItem(
-        text = { Text(text = stringResource(label)) },
+    val container =
+        if (destructive) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer
+    val content =
+        if (destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface
+    Surface(
         onClick = onClick,
-        leadingIcon = { Icon(imageVector = icon, contentDescription = null) },
-    )
+        shape = RoundedCornerShape(16.dp),
+        color = container,
+        contentColor = content,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Text(
+                text = stringResource(label),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+    }
 }
 
 @Composable
@@ -565,7 +773,7 @@ private fun EmptyLibrary(
             imageVector = Icons.Rounded.Movie,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(44.dp),
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
@@ -581,27 +789,19 @@ private fun EmptyLibrary(
     }
 }
 
-private fun DownloadedMedia.kindIcon(): androidx.compose.ui.graphics.vector.ImageVector =
+private fun DownloadedMedia.kindIcon(): ImageVector =
     when (mediaType) {
         MediaType.VIDEO, MediaType.ANIMATION -> Icons.Rounded.Movie
         MediaType.AUDIO -> Icons.Rounded.MusicNote
         MediaType.PHOTO -> Icons.Rounded.Image
     }
 
-private fun metaLine(media: DownloadedMedia): String {
-    val size = formatBytes(media.sizeBytes)
-    return when (media.mediaType) {
-        MediaType.VIDEO, MediaType.ANIMATION -> {
-            if (media.durationMs > 0) "$size · ${formatDuration(media.durationMs)}" else size
-        }
-        MediaType.AUDIO -> {
-            if (media.durationMs > 0) "$size · ${formatDuration(media.durationMs)}" else size
-        }
-        MediaType.PHOTO -> {
-            if (media.width > 0 && media.height > 0) "$size · ${media.width}x${media.height}" else size
-        }
+private fun thumbCornerLabel(media: DownloadedMedia): String? =
+    when (media.mediaType) {
+        MediaType.VIDEO, MediaType.AUDIO -> if (media.durationMs > 0) formatDuration(media.durationMs) else null
+        MediaType.ANIMATION -> "GIF"
+        MediaType.PHOTO -> if (media.width > 0 && media.height > 0) "${media.width}x${media.height}" else null
     }
-}
 
 private fun Platform.label(): String =
     when (this) {

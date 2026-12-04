@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="watchers_title">Watchers</string>
     <string name="watchers_refresh">Check now</string>
     <string name="watchers_add_subscription">Add subscription</string>
     <string name="watchers_add">Add</string>
@@ -11,6 +10,8 @@
     <string name="watchers_cancel">Cancel</string>
     <string name="watchers_subscriptions">Subscriptions</string>
     <string name="watchers_recent">Recent</string>
+    <string name="watchers_mode_feed">Feed</string>
+    <string name="watchers_mode_sources">Sources</string>
     <string name="watchers_empty_subscriptions">No subscriptions yet</string>
     <string name="watchers_empty_recent">Nothing new yet</string>
     <string name="watchers_last_checked">Last checked %1$s</string>

@@ -37,7 +37,6 @@ fun buildDiagnosticsLog(
         appendLine("App: $appVersion ($gitHash)")
         appendLine("Android: ${device.androidRelease} (SDK ${device.sdk})")
         appendLine("Device: ${device.manufacturer} ${device.model}")
-        appendLine("Theme: ${settings.themeMode.value}, dynamic color: ${onOff(settings.dynamicColor)}")
         appendLine(
             "Downloads: quality=${settings.defaultQuality.apiValue}, " +
                 "player=${settings.playerMode.value}, " +

@@ -50,6 +50,7 @@ internal interface BackupDocumentEntryPoint {
 fun SettingsRoute(
     appVersion: String,
     gitHash: String,
+    header: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     openUpdater: Boolean = false,
     onUpdaterOpened: () -> Unit = {},
@@ -157,10 +158,9 @@ fun SettingsRoute(
         gitHash = gitHash,
         modifier = modifier,
         snackbarHostState = snackbar,
+        header = header,
         callbacks =
             SettingsCallbacks(
-                onThemeMode = viewModel::setThemeMode,
-                onDynamicColor = viewModel::setDynamicColor,
                 onDefaultQuality = viewModel::setDefaultQuality,
                 onPlayerMode = viewModel::setPlayerMode,
                 onIncludeCaption = viewModel::setIncludeCaption,

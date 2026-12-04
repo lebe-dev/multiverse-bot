@@ -4,8 +4,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
@@ -22,7 +24,7 @@ class LibraryScreenTest {
     val compose = createComposeRule()
 
     @Test
-    fun `shows ttl badges storage usage and pinned items`() {
+    fun `shows ttl badges storage pill and pinned items`() {
         val state =
             LibraryUiState(
                 items =
@@ -38,7 +40,9 @@ class LibraryScreenTest {
         setContent(state)
 
         compose.onNodeWithText("6d left").assertIsDisplayed()
-        compose.onAllNodesWithText("Pinned").assertCountEquals(2)
+        compose.onAllNodesWithText("Pinned").assertCountEquals(1)
+        compose.onAllNodesWithContentDescription("Pinned").assertCountEquals(1)
+        compose.onNodeWithTag("library_storage_pill").performClick()
         compose.onNodeWithText("1 KB of 2 KB").assertIsDisplayed()
     }
 
@@ -69,13 +73,14 @@ class LibraryScreenTest {
     }
 
     @Test
-    fun `clean expired button reports the action`() {
+    fun `clean expired button inside storage sheet reports the action`() {
         var cleaned = false
         setContent(
             LibraryUiState(items = listOf(testMedia("a")), now = testNow),
             callbacks = LibraryCallbacks(onCleanExpired = { cleaned = true }),
         )
 
+        compose.onNodeWithTag("library_storage_pill").performClick()
         compose.onNodeWithText("Clean expired").performClick()
 
         assertEquals(true, cleaned)
@@ -95,7 +100,7 @@ class LibraryScreenTest {
     ) {
         compose.setContent {
             MaterialTheme {
-                LibraryScreen(state = state, callbacks = callbacks)
+                LibraryScreen(state = state, header = {}, callbacks = callbacks)
             }
         }
     }

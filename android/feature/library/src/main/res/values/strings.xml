@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="library_title">Library</string>
     <string name="library_count">%1$d items</string>
     <string name="library_empty_title">Nothing here yet</string>
     <string name="library_empty_body">Downloads you keep appear here for %1$d days.</string>
     <string name="library_clean_expired">Clean expired</string>
+    <string name="library_storage_title">Library storage</string>
     <string name="library_storage_usage">%1$s of %2$s</string>
     <string name="library_retention_days">Kept for %1$d days</string>
     <string name="library_filter_all">All</string>

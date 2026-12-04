@@ -22,7 +22,6 @@ import org.robolectric.annotation.Config
 import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.domain.PlayerMode
 import ru.tinyops.android.multiverse.core.domain.Quality
-import ru.tinyops.android.multiverse.core.domain.ThemeMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp")
@@ -31,19 +30,30 @@ class SettingsScreenTest {
     val compose = createComposeRule()
 
     @Test
-    fun `clean install shows the default toggle states`() {
+    fun `clean install shows the default toggle states across hub and subpages`() {
         setContent()
 
-        scrollTo(SettingsTestTags.DYNAMIC_COLOR)
-        compose.onNodeWithTag(SettingsTestTags.DYNAMIC_COLOR).assertIsOn()
+        compose.onNodeWithText("Theme").assertDoesNotExist()
+        compose.onNodeWithText("Starfield").assertDoesNotExist()
+
+        openHub(SettingsTestTags.HUB_DOWNLOADS)
         scrollTo(SettingsTestTags.INCLUDE_CAPTION)
         compose.onNodeWithTag(SettingsTestTags.INCLUDE_CAPTION).assertIsOn()
         scrollTo(SettingsTestTags.WIFI_ONLY)
         compose.onNodeWithTag(SettingsTestTags.WIFI_ONLY).assertIsOff()
+        goBack()
+
+        openHub(SettingsTestTags.HUB_ENGINES)
         scrollTo(SettingsTestTags.INSTAGRAM)
         compose.onNodeWithTag(SettingsTestTags.INSTAGRAM).assertIsOff()
+        goBack()
+
+        openHub(SettingsTestTags.HUB_STORAGE)
         scrollTo(SettingsTestTags.WATCH_AUTO_DOWNLOAD)
         compose.onNodeWithTag(SettingsTestTags.WATCH_AUTO_DOWNLOAD).assertIsOff()
+        goBack()
+
+        openHub(SettingsTestTags.HUB_SYSTEM)
         scrollTo(SettingsTestTags.AUTO_UPDATE)
         compose.onNodeWithTag(SettingsTestTags.AUTO_UPDATE).assertIsOff()
         scrollTo(SettingsTestTags.BETA_CHANNEL)
@@ -56,9 +66,12 @@ class SettingsScreenTest {
     fun `clean install selects the default quality and retention`() {
         setContent()
 
+        openHub(SettingsTestTags.HUB_DOWNLOADS)
         scrollTo(SettingsTestTags.quality(Quality.P720))
         compose.onNodeWithTag(SettingsTestTags.quality(Quality.P720)).assertIsSelected()
+        goBack()
 
+        openHub(SettingsTestTags.HUB_STORAGE)
         scrollTo(SettingsTestTags.retention(7))
         compose.onNodeWithTag(SettingsTestTags.retention(7)).assertIsSelected()
     }
@@ -67,6 +80,7 @@ class SettingsScreenTest {
     fun `clean install selects the built-in player`() {
         setContent()
 
+        openHub(SettingsTestTags.HUB_DOWNLOADS)
         scrollTo(SettingsTestTags.player(PlayerMode.BUILT_IN))
         compose.onNodeWithTag(SettingsTestTags.player(PlayerMode.BUILT_IN)).assertIsSelected()
     }
@@ -76,6 +90,7 @@ class SettingsScreenTest {
         val changes = mutableListOf<String>()
         setContent(callbacks = SettingsCallbacks(onPlayerMode = { changes += "player=${it.value}" }))
 
+        openHub(SettingsTestTags.HUB_DOWNLOADS)
         scrollTo(SettingsTestTags.player(PlayerMode.SYSTEM_CHOOSER))
         compose.onNodeWithTag(SettingsTestTags.player(PlayerMode.SYSTEM_CHOOSER)).performClick()
 
@@ -86,6 +101,7 @@ class SettingsScreenTest {
     fun `update section exposes only the stable yt-dlp channel`() {
         setContent()
 
+        openHub(SettingsTestTags.HUB_SYSTEM)
         scrollTo(SettingsTestTags.YTDLP_CHANNEL)
 
         compose.onNodeWithText("Channel: Stable").assertIsDisplayed()
@@ -97,6 +113,7 @@ class SettingsScreenTest {
     fun `instagram cookie row is hidden while the toggle is off`() {
         setContent()
 
+        openHub(SettingsTestTags.HUB_ENGINES)
         scrollTo(SettingsTestTags.cookie(Platform.YOUTUBE))
 
         compose.onAllNodesWithText("Instagram").assertCountEquals(0)
@@ -108,6 +125,7 @@ class SettingsScreenTest {
             state = SettingsUiState(settings = SettingsUiState().settings.copy(instagramFeaturesEnabled = true)),
         )
 
+        openHub(SettingsTestTags.HUB_ENGINES)
         scrollTo(SettingsTestTags.cookie(Platform.INSTAGRAM))
         compose.onNodeWithTag(SettingsTestTags.cookie(Platform.INSTAGRAM)).assertIsDisplayed()
         compose.onNodeWithText("Instagram").assertIsDisplayed()
@@ -124,8 +142,12 @@ class SettingsScreenTest {
                 ),
         )
 
+        openHub(SettingsTestTags.HUB_ENGINES)
         scrollTo(SettingsTestTags.INSTAGRAM)
         compose.onNodeWithTag(SettingsTestTags.INSTAGRAM).performClick()
+        goBack()
+
+        openHub(SettingsTestTags.HUB_STORAGE)
         scrollTo(SettingsTestTags.WATCH_AUTO_DOWNLOAD)
         compose.onNodeWithTag(SettingsTestTags.WATCH_AUTO_DOWNLOAD).performClick()
 
@@ -133,23 +155,24 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `quality and theme selections report the requested value`() {
-        val changes = mutableListOf<String>()
-        setContent(
-            callbacks =
-                SettingsCallbacks(
-                    onDefaultQuality = { changes += "quality=${it.apiValue}" },
-                    onThemeMode = { changes += "theme=${it.value}" },
-                ),
-        )
+    fun `selecting a download quality reports the requested value`() {
+        val changes = mutableListOf<Quality>()
+        setContent(callbacks = SettingsCallbacks(onDefaultQuality = { changes += it }))
 
+        openHub(SettingsTestTags.HUB_DOWNLOADS)
         scrollTo(SettingsTestTags.quality(Quality.P1080))
         compose.onNodeWithTag(SettingsTestTags.quality(Quality.P1080)).performClick()
 
-        scrollTo(SettingsTestTags.theme(ThemeMode.DARK.value))
-        compose.onNodeWithTag(SettingsTestTags.theme(ThemeMode.DARK.value)).performClick()
+        assertEquals(listOf(Quality.P1080), changes)
+    }
 
-        assertEquals(listOf("quality=1080p", "theme=dark"), changes)
+    private fun openHub(tag: String) {
+        scrollTo(tag)
+        compose.onNodeWithTag(tag).performClick()
+    }
+
+    private fun goBack() {
+        compose.onNodeWithTag(SettingsTestTags.SUBPAGE_BACK).performClick()
     }
 
     private fun scrollTo(tag: String) {
@@ -164,6 +187,7 @@ class SettingsScreenTest {
             MaterialTheme {
                 SettingsScreen(
                     state = state,
+                    header = {},
                     appVersion = "0.16.0",
                     gitHash = "9eb9afb",
                     callbacks = callbacks,

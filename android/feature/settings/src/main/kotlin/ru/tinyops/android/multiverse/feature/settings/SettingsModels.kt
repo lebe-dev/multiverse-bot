@@ -5,7 +5,6 @@ import ru.tinyops.android.multiverse.core.domain.ImportResult
 import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.domain.PlayerMode
 import ru.tinyops.android.multiverse.core.domain.Quality
-import ru.tinyops.android.multiverse.core.domain.ThemeMode
 import ru.tinyops.android.multiverse.core.domain.ThreadsEngine
 import ru.tinyops.android.multiverse.core.domain.YouTubeEngine
 import java.time.Instant
@@ -72,8 +71,6 @@ data class SettingsUiState(
 
 /** Callbacks of the Settings screen. */
 data class SettingsCallbacks(
-    val onThemeMode: (ThemeMode) -> Unit = {},
-    val onDynamicColor: (Boolean) -> Unit = {},
     val onDefaultQuality: (Quality) -> Unit = {},
     val onPlayerMode: (PlayerMode) -> Unit = {},
     val onIncludeCaption: (Boolean) -> Unit = {},
@@ -114,18 +111,20 @@ object SettingsTestTags {
     const val BETA_CHANNEL: String = "settings_toggle_beta_channel"
     const val WATCH_AUTO_DOWNLOAD: String = "settings_toggle_watch_auto_download"
     const val SENTRY: String = "settings_toggle_sentry"
-    const val DYNAMIC_COLOR: String = "settings_toggle_dynamic_color"
     const val INCLUDE_CAPTION: String = "settings_toggle_include_caption"
     const val WIFI_ONLY: String = "settings_toggle_wifi_only"
     const val YTDLP_CHANNEL: String = "settings_ytdlp_channel"
+    const val HUB_DOWNLOADS: String = "settings_hub_downloads"
+    const val HUB_ENGINES: String = "settings_hub_engines"
+    const val HUB_STORAGE: String = "settings_hub_storage"
+    const val HUB_SYSTEM: String = "settings_hub_system"
+    const val SUBPAGE_BACK: String = "settings_subpage_back"
 
     fun quality(quality: Quality): String = "settings_quality_${quality.apiValue}"
 
     fun player(mode: PlayerMode): String = "settings_player_${mode.value}"
 
     fun retention(days: Long): String = "settings_retention_$days"
-
-    fun theme(value: String): String = "settings_theme_$value"
 
     fun cookie(platform: Platform): String = "settings_cookie_${platform.key}"
 }

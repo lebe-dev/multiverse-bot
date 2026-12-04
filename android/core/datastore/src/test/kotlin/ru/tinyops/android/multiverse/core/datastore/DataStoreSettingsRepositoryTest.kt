@@ -25,7 +25,6 @@ import org.junit.runners.JUnit4
 import ru.tinyops.android.multiverse.core.domain.AppSettings
 import ru.tinyops.android.multiverse.core.domain.PlayerMode
 import ru.tinyops.android.multiverse.core.domain.Quality
-import ru.tinyops.android.multiverse.core.domain.ThemeMode
 import ru.tinyops.android.multiverse.core.domain.ThreadsEngine
 import ru.tinyops.android.multiverse.core.domain.YouTubeEngine
 import ru.tinyops.android.multiverse.core.domain.YtDlpChannel
@@ -81,8 +80,6 @@ class DataStoreSettingsRepositoryTest {
             assertFalse(settings.betaChannelEnabled)
             assertEquals(YtDlpChannel.STABLE, settings.ytdlpUpdateChannel)
             assertTrue(settings.sentryEnabled)
-            assertEquals(ThemeMode.SYSTEM, settings.themeMode)
-            assertTrue(settings.dynamicColor)
         }
 
     @Test
@@ -109,8 +106,6 @@ class DataStoreSettingsRepositoryTest {
                     betaChannelEnabled = true,
                     ytdlpUpdateChannel = YtDlpChannel.NIGHTLY,
                     sentryEnabled = false,
-                    themeMode = ThemeMode.DARK,
-                    dynamicColor = false,
                 )
 
             repository.update(updated)
@@ -134,14 +129,12 @@ class DataStoreSettingsRepositoryTest {
     fun `falls back to defaults for unknown enum values`() =
         runTest {
             dataStore.edit { preferences ->
-                preferences[SettingsKeys.themeMode] = "neon"
                 preferences[SettingsKeys.youtubeEngine] = "unknown"
                 preferences[SettingsKeys.defaultQuality] = "4320p"
                 preferences[SettingsKeys.playerMode] = "streaming-service"
             }
 
             val settings = repository.current()
-            assertEquals(ThemeMode.SYSTEM, settings.themeMode)
             assertEquals(YouTubeEngine.DEFAULT, settings.youtubeEngine)
             assertEquals(Quality.P720, settings.defaultQuality)
             assertEquals(PlayerMode.BUILT_IN, settings.playerMode)

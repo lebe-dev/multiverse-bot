@@ -30,7 +30,7 @@ docker compose up -d
 
 ## Документация
 
-- [Архитектура](docs/architecture.md) — слои, загрузчики, хранилище и обработка ошибок
+- [Архитектура](docs/architecture/README.md) — слои, загрузчики, хранилище и обработка ошибок
 - [Конфигурация](docs/configuration.md) — все переменные окружения и команды бота
 - [Cookies для YouTube](docs/cookies.md) — обязательно для серверного деплоя (загружаются через бота)
 - [Cookies для Instagram](docs/instagram-cookies.md) — для закрытых постов, Reels и сторис (загружаются через бота)

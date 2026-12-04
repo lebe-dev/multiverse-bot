@@ -23,6 +23,7 @@ import ru.tinyops.android.multiverse.feature.watchers.R
 /** Watchers screen entry point with navigation and link handling. */
 @Composable
 fun WatchersRoute(
+    header: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: WatchersViewModel = hiltViewModel(),
 ) {
@@ -43,6 +44,7 @@ fun WatchersRoute(
         state = state,
         modifier = modifier,
         snackbarHostState = snackbar,
+        header = header,
         callbacks =
             WatchersCallbacks(
                 onSelectKind = viewModel::selectKind,

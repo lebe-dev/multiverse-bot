@@ -24,7 +24,6 @@ import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.domain.PlayerMode
 import ru.tinyops.android.multiverse.core.domain.Quality
 import ru.tinyops.android.multiverse.core.domain.SettingsRepository
-import ru.tinyops.android.multiverse.core.domain.ThemeMode
 import ru.tinyops.android.multiverse.core.domain.ThreadsEngine
 import ru.tinyops.android.multiverse.core.domain.YouTubeEngine
 import ru.tinyops.android.multiverse.core.domain.YtDlpChannel
@@ -94,10 +93,6 @@ class SettingsViewModel
         fun dismissImportResult() {
             extras.update { it.copy(importResult = null) }
         }
-
-        fun setThemeMode(value: ThemeMode) = mutate { it.copy(themeMode = value) }
-
-        fun setDynamicColor(value: Boolean) = mutate { it.copy(dynamicColor = value) }
 
         fun setDefaultQuality(value: Quality) = mutate { it.copy(defaultQuality = value) }
 

@@ -36,18 +36,6 @@ enum class YtDlpChannel(val value: String) {
     }
 }
 
-/** App color mode. */
-enum class ThemeMode(val value: String) {
-    SYSTEM("system"),
-    LIGHT("light"),
-    DARK("dark"),
-    ;
-
-    companion object {
-        fun fromValue(value: String): ThemeMode = entries.firstOrNull { it.value == value } ?: SYSTEM
-    }
-}
-
 /** How the library opens videos for playback. */
 enum class PlayerMode(val value: String) {
     BUILT_IN("built_in"),
@@ -96,8 +84,6 @@ data class AppSettings(
     val betaChannelEnabled: Boolean = false,
     val ytdlpUpdateChannel: YtDlpChannel = YtDlpChannel.STABLE,
     val sentryEnabled: Boolean = true,
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val dynamicColor: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_COBALT_API_URL = "https://api.cobalt.tools"

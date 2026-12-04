@@ -1,6 +1,12 @@
 package ru.tinyops.android.multiverse.feature.settings
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,61 +15,88 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ru.tinyops.android.multiverse.core.domain.AppSettings
 import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.domain.PlayerMode
 import ru.tinyops.android.multiverse.core.domain.Quality
-import ru.tinyops.android.multiverse.core.domain.ThemeMode
 import ru.tinyops.android.multiverse.core.domain.ThreadsEngine
 import ru.tinyops.android.multiverse.core.domain.YouTubeEngine
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Stateless Settings screen. */
+private enum class SettingsSubpage(
+    val titleRes: Int,
+) {
+    DOWNLOADS(R.string.settings_hub_downloads),
+    ENGINES(R.string.settings_hub_engines),
+    STORAGE(R.string.settings_hub_storage),
+    SYSTEM(R.string.settings_hub_system),
+}
+
+/** Stateless Settings screen organized as a clean hub with focused category subpages. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     state: SettingsUiState,
     appVersion: String,
     gitHash: String,
+    header: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     callbacks: SettingsCallbacks = SettingsCallbacks(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
+    var activeSubpage by rememberSaveable { mutableStateOf<SettingsSubpage?>(null) }
     var pendingRetention by remember { mutableStateOf<Long?>(null) }
     var cobaltDialog by remember { mutableStateOf(false) }
     var userAgentDialog by remember { mutableStateOf(false) }
@@ -71,321 +104,90 @@ fun SettingsScreen(
     var cacheQuotaDialog by remember { mutableStateOf(false) }
     var intervalEditor by remember { mutableStateOf<IntervalEditor?>(null) }
 
+    BackHandler(enabled = activeSubpage != null) {
+        activeSubpage = null
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
-            TopAppBar(
-                title = {
+            val subpage = activeSubpage
+            if (subpage == null) {
+                Box(Modifier.statusBarsPadding()) { header() }
+            } else {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(
+                                start = 6.dp,
+                                end = 18.dp,
+                                top = 8.dp,
+                                bottom = 6.dp,
+                            ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    IconButton(
+                        onClick = { activeSubpage = null },
+                        modifier = Modifier.size(38.dp).testTag(SettingsTestTags.SUBPAGE_BACK),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.settings_back),
+                        )
+                    }
                     Text(
-                        text = stringResource(R.string.settings_title),
-                        style = MaterialTheme.typography.headlineSmall,
+                        text = stringResource(subpage.titleRes),
+                        style = MaterialTheme.typography.titleLarge,
                     )
-                },
-            )
+                }
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { contentPadding ->
-        LazyColumn(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(contentPadding)
-                    .testTag(SettingsTestTags.LIST),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item { SectionTitle(R.string.settings_section_appearance) }
-            item {
-                SettingsCard {
-                    Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleMedium)
-                    ChipSelector(
-                        options = themeOptions(),
-                        selected = state.settings.themeMode.value,
-                        onSelect = { value -> callbacks.onThemeMode(ThemeMode.fromValue(value)) },
-                        tagFor = SettingsTestTags::theme,
+        AnimatedContent(
+            targetState = activeSubpage,
+            modifier = Modifier.fillMaxSize().padding(contentPadding),
+            label = "settings_subpage",
+        ) { subpage ->
+            when (subpage) {
+                null ->
+                    SettingsHub(
+                        state = state,
+                        appVersion = appVersion,
+                        onOpenSubpage = { activeSubpage = it },
                     )
-                    SwitchRow(
-                        title = stringResource(R.string.settings_dynamic_color),
-                        subtitle = stringResource(R.string.settings_dynamic_color_summary),
-                        checked = state.settings.dynamicColor,
-                        tag = SettingsTestTags.DYNAMIC_COLOR,
-                        onChange = callbacks.onDynamicColor,
+                SettingsSubpage.DOWNLOADS ->
+                    DownloadsSubpage(state = state, callbacks = callbacks)
+                SettingsSubpage.ENGINES ->
+                    EnginesSubpage(
+                        state = state,
+                        callbacks = callbacks,
+                        onEditCobalt = { cobaltDialog = true },
+                        onEditUserAgent = { userAgentDialog = true },
+                        onPasteCookie = { pasteCookiePlatform = it },
                     )
-                }
-            }
-
-            item { SectionTitle(R.string.settings_section_downloads) }
-            item {
-                SettingsCard {
-                    Text(
-                        text = stringResource(R.string.settings_default_quality),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    ChipSelector(
-                        options = Quality.entries.map { it.apiValue to it.label },
-                        selected = state.settings.defaultQuality.apiValue,
-                        onSelect = { value -> callbacks.onDefaultQuality(Quality.fromApiValue(value)) },
-                        tagFor = { value -> SettingsTestTags.quality(Quality.fromApiValue(value)) },
-                    )
-                    SwitchRow(
-                        title = stringResource(R.string.settings_include_caption),
-                        subtitle = stringResource(R.string.settings_include_caption_summary),
-                        checked = state.settings.includeCaptionOnShare,
-                        tag = SettingsTestTags.INCLUDE_CAPTION,
-                        onChange = callbacks.onIncludeCaption,
-                    )
-                    SwitchRow(
-                        title = stringResource(R.string.settings_wifi_only),
-                        subtitle = stringResource(R.string.settings_wifi_only_summary),
-                        checked = state.settings.wifiOnlyBackground,
-                        tag = SettingsTestTags.WIFI_ONLY,
-                        onChange = callbacks.onWifiOnly,
-                    )
-                }
-            }
-
-            item { SectionTitle(R.string.settings_section_playback) }
-            item {
-                SettingsCard {
-                    Text(
-                        text = stringResource(R.string.settings_video_player),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    ChipSelector(
-                        options = playerOptions(),
-                        selected = state.settings.playerMode.value,
-                        onSelect = { value -> callbacks.onPlayerMode(PlayerMode.fromValue(value)) },
-                        tagFor = { value -> SettingsTestTags.player(PlayerMode.fromValue(value)) },
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_video_player_summary),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            item { SectionTitle(R.string.settings_section_engines) }
-            item {
-                SettingsCard {
-                    Text(stringResource(R.string.settings_youtube_engine), style = MaterialTheme.typography.titleMedium)
-                    ChipSelector(
-                        options = youtubeEngineOptions(),
-                        selected = state.settings.youtubeEngine.value,
-                        onSelect = { value -> callbacks.onYoutubeEngine(YouTubeEngine.fromValue(value)) },
-                    )
-                    Text(stringResource(R.string.settings_threads_engine), style = MaterialTheme.typography.titleMedium)
-                    ChipSelector(
-                        options = threadsEngineOptions(),
-                        selected = state.settings.threadsEngine.value,
-                        onSelect = { value -> callbacks.onThreadsEngine(ThreadsEngine.fromValue(value)) },
-                    )
-                    ValueRow(
-                        title = stringResource(R.string.settings_cobalt_url),
-                        value = state.settings.cobaltApiUrl,
-                        actionLabel = stringResource(R.string.settings_edit),
-                        onAction = { cobaltDialog = true },
-                    )
-                    ValueRow(
-                        title = stringResource(R.string.settings_browser_user_agent),
-                        value = state.settings.browserUserAgent,
-                        actionLabel = stringResource(R.string.settings_edit),
-                        onAction = { userAgentDialog = true },
-                    )
-                    SwitchRow(
-                        title = stringResource(R.string.settings_instagram_features),
-                        subtitle = stringResource(R.string.settings_instagram_features_summary),
-                        checked = state.settings.instagramFeaturesEnabled,
-                        tag = SettingsTestTags.INSTAGRAM,
-                        onChange = callbacks.onInstagramFeatures,
-                    )
-                }
-            }
-
-            item { SectionTitle(R.string.settings_section_watchers) }
-            item {
-                SettingsCard {
-                    SwitchRow(
-                        title = stringResource(R.string.settings_watch_auto_download),
-                        subtitle = stringResource(R.string.settings_watch_auto_download_summary),
-                        checked = state.settings.watchAutoDownload,
-                        tag = SettingsTestTags.WATCH_AUTO_DOWNLOAD,
-                        onChange = callbacks.onWatchAutoDownload,
-                    )
-                    ValueRow(
-                        title = stringResource(R.string.settings_youtube_interval),
-                        value = intervalLabel(state.settings.watchYoutubeIntervalMinutes, minutes = true),
-                        actionLabel = stringResource(R.string.settings_edit),
-                        onAction = { intervalEditor = IntervalEditor.YOUTUBE },
-                    )
-                    if (state.settings.instagramFeaturesEnabled) {
-                        ValueRow(
-                            title = stringResource(R.string.settings_stories_interval),
-                            value = intervalLabel(state.settings.watchInstagramStoriesIntervalHours, minutes = false),
-                            actionLabel = stringResource(R.string.settings_edit),
-                            onAction = { intervalEditor = IntervalEditor.STORIES },
-                        )
-                        ValueRow(
-                            title = stringResource(R.string.settings_posts_interval),
-                            value = intervalLabel(state.settings.watchInstagramPostsIntervalHours, minutes = false),
-                            actionLabel = stringResource(R.string.settings_edit),
-                            onAction = { intervalEditor = IntervalEditor.POSTS },
-                        )
-                    }
-                    ValueRow(
-                        title = stringResource(R.string.settings_battery),
-                        value = stringResource(R.string.settings_battery_summary),
-                        actionLabel = stringResource(R.string.settings_open),
-                        onAction = callbacks.onBatteryOptimization,
-                    )
-                }
-            }
-
-            item { SectionTitle(R.string.settings_section_storage) }
-            item {
-                SettingsCard {
-                    Text(stringResource(R.string.settings_retention), style = MaterialTheme.typography.titleMedium)
-                    ChipSelector(
-                        options = retentionDays.map { it.toString() to retentionLabel(it) },
-                        selected = state.settings.retentionDays.toString(),
-                        onSelect = { value ->
-                            value.toLongOrNull()?.let { days ->
-                                if (days != state.settings.retentionDays) pendingRetention = days
-                            }
+                SettingsSubpage.STORAGE ->
+                    StorageSubpage(
+                        state = state,
+                        callbacks = callbacks,
+                        onRequestRetention = { days ->
+                            if (days != state.settings.retentionDays) pendingRetention = days
                         },
-                        tagFor = { value -> SettingsTestTags.retention(value.toLong()) },
+                        onEditCacheQuota = { cacheQuotaDialog = true },
+                        onEditInterval = { intervalEditor = it },
                     )
-                    ValueRow(
-                        title = stringResource(R.string.settings_cache_quota),
-                        value = formatBytes(state.settings.maxCacheBytes),
-                        actionLabel = stringResource(R.string.settings_edit),
-                        onAction = { cacheQuotaDialog = true },
+                SettingsSubpage.SYSTEM ->
+                    SystemSubpage(
+                        state = state,
+                        appVersion = appVersion,
+                        gitHash = gitHash,
+                        callbacks = callbacks,
                     )
-                    Text(
-                        text =
-                            stringResource(
-                                R.string.settings_cache_usage,
-                                formatBytes(state.usedBytes),
-                                formatBytes(state.settings.maxCacheBytes),
-                            ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = callbacks.onCleanExpired) {
-                            Text(stringResource(R.string.settings_clean_expired))
-                        }
-                        TextButton(onClick = callbacks.onClearUnpinned) {
-                            Text(stringResource(R.string.settings_clear_unpinned))
-                        }
-                    }
-                }
-            }
-
-            item { SectionTitle(R.string.settings_section_cookies) }
-            item {
-                SettingsCard {
-                    state.visibleCookies.forEachIndexed { index, status ->
-                        if (index > 0) HorizontalDivider()
-                        CookieRow(
-                            status = status,
-                            onImport = { callbacks.onCookieImport(status.platform) },
-                            onPaste = { pasteCookiePlatform = status.platform },
-                            onDelete = { callbacks.onCookieDelete(status.platform) },
-                        )
-                    }
-                }
-            }
-
-            item { SectionTitle(R.string.settings_section_backup) }
-            item {
-                SettingsCard {
-                    Text(
-                        text = stringResource(R.string.settings_backup_summary),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = callbacks.onExportBackup) {
-                            Text(stringResource(R.string.settings_export))
-                        }
-                        TextButton(onClick = callbacks.onImportBackup) {
-                            Text(stringResource(R.string.settings_import))
-                        }
-                    }
-                }
-            }
-
-            item { SectionTitle(R.string.settings_section_updates) }
-            item {
-                SettingsCard {
-                    SwitchRow(
-                        title = stringResource(R.string.settings_auto_update),
-                        subtitle = stringResource(R.string.settings_auto_update_summary),
-                        checked = state.settings.autoUpdateEnabled,
-                        tag = SettingsTestTags.AUTO_UPDATE,
-                        onChange = callbacks.onAutoUpdate,
-                    )
-                    SwitchRow(
-                        title = stringResource(R.string.settings_beta_channel),
-                        subtitle = stringResource(R.string.settings_beta_channel_summary),
-                        checked = state.settings.betaChannelEnabled,
-                        tag = SettingsTestTags.BETA_CHANNEL,
-                        onChange = callbacks.onBetaChannel,
-                    )
-                    TextButton(onClick = callbacks.onCheckUpdates) {
-                        Text(stringResource(R.string.settings_check_updates))
-                    }
-                    HorizontalDivider()
-                    ValueRow(
-                        title = stringResource(R.string.settings_installed_version),
-                        value = stringResource(R.string.settings_version, appVersion, gitHash),
-                    )
-                    Text(stringResource(R.string.settings_ytdlp), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text =
-                            stringResource(
-                                R.string.settings_ytdlp_version,
-                                state.ytdlpVersion ?: stringResource(R.string.settings_unknown),
-                            ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_ytdlp_channel),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.testTag(SettingsTestTags.YTDLP_CHANNEL),
-                    )
-                    TextButton(onClick = callbacks.onUpdateYtdlp, enabled = !state.ytdlpBusy) {
-                        Text(stringResource(R.string.settings_update_ytdlp))
-                    }
-                }
-            }
-
-            item { SectionTitle(R.string.settings_section_diagnostics) }
-            item {
-                SettingsCard {
-                    SwitchRow(
-                        title = stringResource(R.string.settings_sentry),
-                        subtitle = stringResource(R.string.settings_sentry_summary),
-                        checked = state.settings.sentryEnabled,
-                        tag = SettingsTestTags.SENTRY,
-                        onChange = callbacks.onSentryEnabled,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = callbacks.onCopyDiagnostics) {
-                            Text(stringResource(R.string.settings_copy_log))
-                        }
-                        TextButton(onClick = callbacks.onShareDiagnostics) {
-                            Text(stringResource(R.string.settings_share_log))
-                        }
-                    }
-                    Text(
-                        text = stringResource(R.string.settings_version, appVersion, gitHash),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
             }
         }
     }
@@ -490,6 +292,581 @@ fun SettingsScreen(
     }
 }
 
+@Composable
+private fun SettingsHub(
+    state: SettingsUiState,
+    appVersion: String,
+    onOpenSubpage: (SettingsSubpage) -> Unit,
+) {
+    val activeCookies = state.visibleCookies.count { it.updatedAt != null }
+    val playerLabel =
+        if (state.settings.playerMode == PlayerMode.BUILT_IN) {
+            stringResource(R.string.settings_player_built_in)
+        } else {
+            stringResource(R.string.settings_player_ask)
+        }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().testTag(SettingsTestTags.LIST),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            SegmentedGroup(
+                items =
+                    listOf(
+                        {
+                            HubCategoryRow(
+                                icon = Icons.Rounded.Download,
+                                iconContainer = MaterialTheme.colorScheme.primaryContainer,
+                                iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                title = stringResource(R.string.settings_hub_downloads),
+                                summary = "${state.settings.defaultQuality.label} · $playerLabel",
+                                tag = SettingsTestTags.HUB_DOWNLOADS,
+                                onClick = { onOpenSubpage(SettingsSubpage.DOWNLOADS) },
+                            )
+                        },
+                        {
+                            HubCategoryRow(
+                                icon = Icons.Rounded.Build,
+                                iconContainer = MaterialTheme.colorScheme.secondaryContainer,
+                                iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                title = stringResource(R.string.settings_hub_engines),
+                                summary =
+                                    "${stringResource(state.settings.youtubeEngine.labelRes())} · " +
+                                        "${stringResource(state.settings.threadsEngine.labelRes())} · " +
+                                        "$activeCookies cookies",
+                                tag = SettingsTestTags.HUB_ENGINES,
+                                onClick = { onOpenSubpage(SettingsSubpage.ENGINES) },
+                            )
+                        },
+                        {
+                            HubCategoryRow(
+                                icon = Icons.Rounded.Storage,
+                                iconContainer = MaterialTheme.colorScheme.secondaryContainer,
+                                iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                title = stringResource(R.string.settings_hub_storage),
+                                summary =
+                                    "${retentionLabel(state.settings.retentionDays)} · " +
+                                        "${formatBytes(state.usedBytes)} / " +
+                                        formatBytes(state.settings.maxCacheBytes),
+                                tag = SettingsTestTags.HUB_STORAGE,
+                                onClick = { onOpenSubpage(SettingsSubpage.STORAGE) },
+                            )
+                        },
+                        {
+                            HubCategoryRow(
+                                icon = Icons.Rounded.Info,
+                                iconContainer = MaterialTheme.colorScheme.tertiaryContainer,
+                                iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                title = stringResource(R.string.settings_hub_system),
+                                summary = "v$appVersion",
+                                tag = SettingsTestTags.HUB_SYSTEM,
+                                onClick = { onOpenSubpage(SettingsSubpage.SYSTEM) },
+                            )
+                        },
+                    ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DownloadsSubpage(
+    state: SettingsUiState,
+    callbacks: SettingsCallbacks,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().testTag(SettingsTestTags.LIST),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            SegmentedGroup(
+                items =
+                    listOf(
+                        {
+                            Text(
+                                text = stringResource(R.string.settings_default_quality),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            ChipSelector(
+                                options = Quality.entries.map { it.apiValue to it.label },
+                                selected = state.settings.defaultQuality.apiValue,
+                                onSelect = { value -> callbacks.onDefaultQuality(Quality.fromApiValue(value)) },
+                                tagFor = { value -> SettingsTestTags.quality(Quality.fromApiValue(value)) },
+                            )
+                        },
+                        {
+                            Text(
+                                text = stringResource(R.string.settings_video_player),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_video_player_summary),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            ChipSelector(
+                                options = playerOptions(),
+                                selected = state.settings.playerMode.value,
+                                onSelect = { value -> callbacks.onPlayerMode(PlayerMode.fromValue(value)) },
+                                tagFor = { value -> SettingsTestTags.player(PlayerMode.fromValue(value)) },
+                            )
+                        },
+                        {
+                            SwitchRow(
+                                title = stringResource(R.string.settings_include_caption),
+                                subtitle = stringResource(R.string.settings_include_caption_summary),
+                                checked = state.settings.includeCaptionOnShare,
+                                tag = SettingsTestTags.INCLUDE_CAPTION,
+                                onChange = callbacks.onIncludeCaption,
+                            )
+                        },
+                        {
+                            SwitchRow(
+                                title = stringResource(R.string.settings_wifi_only),
+                                subtitle = stringResource(R.string.settings_wifi_only_summary),
+                                checked = state.settings.wifiOnlyBackground,
+                                tag = SettingsTestTags.WIFI_ONLY,
+                                onChange = callbacks.onWifiOnly,
+                            )
+                        },
+                    ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun EnginesSubpage(
+    state: SettingsUiState,
+    callbacks: SettingsCallbacks,
+    onEditCobalt: () -> Unit,
+    onEditUserAgent: () -> Unit,
+    onPasteCookie: (Platform) -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().testTag(SettingsTestTags.LIST),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item { SectionTitle(R.string.settings_section_engines) }
+        item {
+            SegmentedGroup(
+                items =
+                    listOf(
+                        {
+                            Text(
+                                stringResource(R.string.settings_youtube_engine),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            ChipSelector(
+                                options = youtubeEngineOptions(),
+                                selected = state.settings.youtubeEngine.value,
+                                onSelect = { value -> callbacks.onYoutubeEngine(YouTubeEngine.fromValue(value)) },
+                            )
+                        },
+                        {
+                            Text(
+                                stringResource(R.string.settings_threads_engine),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            ChipSelector(
+                                options = threadsEngineOptions(),
+                                selected = state.settings.threadsEngine.value,
+                                onSelect = { value -> callbacks.onThreadsEngine(ThreadsEngine.fromValue(value)) },
+                            )
+                        },
+                        {
+                            SwitchRow(
+                                title = stringResource(R.string.settings_instagram_features),
+                                subtitle = stringResource(R.string.settings_instagram_features_summary),
+                                checked = state.settings.instagramFeaturesEnabled,
+                                tag = SettingsTestTags.INSTAGRAM,
+                                onChange = callbacks.onInstagramFeatures,
+                            )
+                        },
+                        {
+                            ValueRow(
+                                title = stringResource(R.string.settings_cobalt_url),
+                                value = state.settings.cobaltApiUrl,
+                                actionLabel = stringResource(R.string.settings_edit),
+                                onAction = onEditCobalt,
+                            )
+                        },
+                        {
+                            ValueRow(
+                                title = stringResource(R.string.settings_browser_user_agent),
+                                value = state.settings.browserUserAgent,
+                                actionLabel = stringResource(R.string.settings_edit),
+                                onAction = onEditUserAgent,
+                            )
+                        },
+                    ),
+            )
+        }
+
+        item { SectionTitle(R.string.settings_section_cookies) }
+        item {
+            SegmentedGroup(
+                items =
+                    state.visibleCookies.map { status ->
+                        {
+                            CookieRow(
+                                status = status,
+                                onImport = { callbacks.onCookieImport(status.platform) },
+                                onPaste = { onPasteCookie(status.platform) },
+                                onDelete = { callbacks.onCookieDelete(status.platform) },
+                            )
+                        }
+                    },
+            )
+        }
+    }
+}
+
+@Composable
+private fun StorageSubpage(
+    state: SettingsUiState,
+    callbacks: SettingsCallbacks,
+    onRequestRetention: (Long) -> Unit,
+    onEditCacheQuota: () -> Unit,
+    onEditInterval: (IntervalEditor) -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().testTag(SettingsTestTags.LIST),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item { SectionTitle(R.string.settings_section_storage) }
+        item {
+            SegmentedGroup(
+                items =
+                    listOf(
+                        {
+                            Text(
+                                stringResource(R.string.settings_retention),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            ChipSelector(
+                                options = retentionDays.map { it.toString() to retentionLabel(it) },
+                                selected = state.settings.retentionDays.toString(),
+                                onSelect = { value -> value.toLongOrNull()?.let(onRequestRetention) },
+                                tagFor = { value -> SettingsTestTags.retention(value.toLong()) },
+                            )
+                        },
+                        {
+                            ValueRow(
+                                title = stringResource(R.string.settings_cache_quota),
+                                value =
+                                    stringResource(
+                                        R.string.settings_cache_usage,
+                                        formatBytes(state.usedBytes),
+                                        formatBytes(state.settings.maxCacheBytes),
+                                    ),
+                                actionLabel = stringResource(R.string.settings_edit),
+                                onAction = onEditCacheQuota,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = callbacks.onCleanExpired) {
+                                    Text(stringResource(R.string.settings_clean_expired))
+                                }
+                                TextButton(onClick = callbacks.onClearUnpinned) {
+                                    Text(stringResource(R.string.settings_clear_unpinned))
+                                }
+                            }
+                        },
+                    ),
+            )
+        }
+
+        item { SectionTitle(R.string.settings_section_watchers) }
+        item {
+            val watcherItems =
+                buildList<@Composable () -> Unit> {
+                    add {
+                        SwitchRow(
+                            title = stringResource(R.string.settings_watch_auto_download),
+                            subtitle = stringResource(R.string.settings_watch_auto_download_summary),
+                            checked = state.settings.watchAutoDownload,
+                            tag = SettingsTestTags.WATCH_AUTO_DOWNLOAD,
+                            onChange = callbacks.onWatchAutoDownload,
+                        )
+                    }
+                    add {
+                        ValueRow(
+                            title = stringResource(R.string.settings_youtube_interval),
+                            value = intervalLabel(state.settings.watchYoutubeIntervalMinutes, minutes = true),
+                            actionLabel = stringResource(R.string.settings_edit),
+                            onAction = { onEditInterval(IntervalEditor.YOUTUBE) },
+                        )
+                    }
+                    if (state.settings.instagramFeaturesEnabled) {
+                        add {
+                            ValueRow(
+                                title = stringResource(R.string.settings_stories_interval),
+                                value =
+                                    intervalLabel(
+                                        state.settings.watchInstagramStoriesIntervalHours,
+                                        minutes = false,
+                                    ),
+                                actionLabel = stringResource(R.string.settings_edit),
+                                onAction = { onEditInterval(IntervalEditor.STORIES) },
+                            )
+                        }
+                        add {
+                            ValueRow(
+                                title = stringResource(R.string.settings_posts_interval),
+                                value =
+                                    intervalLabel(
+                                        state.settings.watchInstagramPostsIntervalHours,
+                                        minutes = false,
+                                    ),
+                                actionLabel = stringResource(R.string.settings_edit),
+                                onAction = { onEditInterval(IntervalEditor.POSTS) },
+                            )
+                        }
+                    }
+                    add {
+                        ValueRow(
+                            title = stringResource(R.string.settings_battery),
+                            value = stringResource(R.string.settings_battery_summary),
+                            actionLabel = stringResource(R.string.settings_open),
+                            onAction = callbacks.onBatteryOptimization,
+                        )
+                    }
+                }
+            SegmentedGroup(items = watcherItems)
+        }
+    }
+}
+
+@Composable
+private fun SystemSubpage(
+    state: SettingsUiState,
+    appVersion: String,
+    gitHash: String,
+    callbacks: SettingsCallbacks,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().testTag(SettingsTestTags.LIST),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item { SectionTitle(R.string.settings_section_updates) }
+        item {
+            SegmentedGroup(
+                items =
+                    listOf(
+                        {
+                            SwitchRow(
+                                title = stringResource(R.string.settings_auto_update),
+                                subtitle = stringResource(R.string.settings_auto_update_summary),
+                                checked = state.settings.autoUpdateEnabled,
+                                tag = SettingsTestTags.AUTO_UPDATE,
+                                onChange = callbacks.onAutoUpdate,
+                            )
+                        },
+                        {
+                            SwitchRow(
+                                title = stringResource(R.string.settings_beta_channel),
+                                subtitle = stringResource(R.string.settings_beta_channel_summary),
+                                checked = state.settings.betaChannelEnabled,
+                                tag = SettingsTestTags.BETA_CHANNEL,
+                                onChange = callbacks.onBetaChannel,
+                            )
+                        },
+                        {
+                            ValueRow(
+                                title = stringResource(R.string.settings_installed_version),
+                                value = stringResource(R.string.settings_version, appVersion, gitHash),
+                                actionLabel = stringResource(R.string.settings_check_updates),
+                                onAction = callbacks.onCheckUpdates,
+                            )
+                        },
+                        {
+                            Text(
+                                stringResource(R.string.settings_ytdlp),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                text =
+                                    stringResource(
+                                        R.string.settings_ytdlp_version,
+                                        state.ytdlpVersion ?: stringResource(R.string.settings_unknown),
+                                    ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_ytdlp_channel),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.testTag(SettingsTestTags.YTDLP_CHANNEL),
+                            )
+                            TextButton(onClick = callbacks.onUpdateYtdlp, enabled = !state.ytdlpBusy) {
+                                Text(stringResource(R.string.settings_update_ytdlp))
+                            }
+                        },
+                    ),
+            )
+        }
+
+        item { SectionTitle(R.string.settings_section_backup) }
+        item {
+            SegmentedGroup(
+                items =
+                    listOf(
+                        {
+                            Text(
+                                text = stringResource(R.string.settings_backup_summary),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = callbacks.onExportBackup) {
+                                    Text(stringResource(R.string.settings_export))
+                                }
+                                TextButton(onClick = callbacks.onImportBackup) {
+                                    Text(stringResource(R.string.settings_import))
+                                }
+                            }
+                        },
+                    ),
+            )
+        }
+
+        item { SectionTitle(R.string.settings_section_diagnostics) }
+        item {
+            SegmentedGroup(
+                items =
+                    listOf(
+                        {
+                            SwitchRow(
+                                title = stringResource(R.string.settings_sentry),
+                                subtitle = stringResource(R.string.settings_sentry_summary),
+                                checked = state.settings.sentryEnabled,
+                                tag = SettingsTestTags.SENTRY,
+                                onChange = callbacks.onSentryEnabled,
+                            )
+                        },
+                        {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = callbacks.onCopyDiagnostics) {
+                                    Text(stringResource(R.string.settings_copy_log))
+                                }
+                                TextButton(onClick = callbacks.onShareDiagnostics) {
+                                    Text(stringResource(R.string.settings_share_log))
+                                }
+                            }
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                            Text(
+                                text = stringResource(R.string.settings_version, appVersion, gitHash),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                    ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HubCategoryRow(
+    icon: ImageVector,
+    iconContainer: Color,
+    iconTint: Color,
+    title: String,
+    summary: String,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(iconContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun SegmentedGroup(items: List<@Composable () -> Unit>) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        items.forEachIndexed { index, itemContent ->
+            Surface(
+                shape = settingsSegmentedShape(index, items.size),
+                color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp)) {
+                    itemContent()
+                }
+            }
+        }
+    }
+}
+
+private fun settingsSegmentedShape(
+    index: Int,
+    count: Int,
+): RoundedCornerShape {
+    val outer = 24.dp
+    val inner = 8.dp
+    return when {
+        count <= 1 -> RoundedCornerShape(outer)
+        index == 0 -> RoundedCornerShape(topStart = outer, topEnd = outer, bottomStart = inner, bottomEnd = inner)
+        index == count - 1 ->
+            RoundedCornerShape(topStart = inner, topEnd = inner, bottomStart = outer, bottomEnd = outer)
+        else -> RoundedCornerShape(inner)
+    }
+}
+
 private enum class IntervalEditor(
     val titleRes: Int,
 ) {
@@ -509,22 +886,12 @@ private enum class IntervalEditor(
 @Composable
 private fun SectionTitle(resourceId: Int) {
     Text(
-        text = stringResource(resourceId),
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.primary,
+        text = stringResource(resourceId).uppercase(),
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
     )
-}
-
-@Composable
-private fun SettingsCard(content: @Composable () -> Unit) {
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            content()
-        }
-    }
 }
 
 @Composable
@@ -544,7 +911,7 @@ private fun SwitchRow(
             if (subtitle != null) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -553,7 +920,7 @@ private fun SwitchRow(
         Switch(
             checked = checked,
             onCheckedChange = onChange,
-            modifier = Modifier.testTag(tag),
+            modifier = Modifier.testTag(tag).semantics { contentDescription = title },
         )
     }
 }
@@ -573,7 +940,7 @@ private fun ValueRow(
             Text(text = title, style = MaterialTheme.typography.titleMedium)
             Text(
                 text = value,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -583,10 +950,6 @@ private fun ValueRow(
             Spacer(Modifier.width(8.dp))
             TextButton(onClick = onAction) {
                 Text(actionLabel)
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = null,
-                )
             }
         }
     }
@@ -599,18 +962,29 @@ private fun ChipSelector(
     onSelect: (String) -> Unit,
     tagFor: ((String) -> String)? = null,
 ) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         items(options) { (value, label) ->
+            val isSelected = value == selected
             FilterChip(
-                selected = value == selected,
+                selected = isSelected,
                 onClick = { onSelect(value) },
                 label = { Text(label) },
+                shape = if (isSelected) CircleShape else RoundedCornerShape(12.dp),
+                colors =
+                    FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                border = null,
                 leadingIcon =
-                    if (value == selected) {
+                    if (isSelected) {
                         {
                             Icon(
                                 imageVector = Icons.Rounded.Check,
                                 contentDescription = null,
+                                modifier = Modifier.size(16.dp),
                             )
                         }
                     } else {
@@ -650,7 +1024,7 @@ private fun CookieRow(
         }
         Text(
             text = cookieStatusLabel(status),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -774,14 +1148,6 @@ private fun playerOptions(): List<Pair<String, String>> =
     listOf(
         PlayerMode.BUILT_IN.value to stringResource(R.string.settings_player_built_in),
         PlayerMode.SYSTEM_CHOOSER.value to stringResource(R.string.settings_player_ask),
-    )
-
-@Composable
-private fun themeOptions(): List<Pair<String, String>> =
-    listOf(
-        ThemeMode.SYSTEM.value to stringResource(R.string.settings_theme_system),
-        ThemeMode.LIGHT.value to stringResource(R.string.settings_theme_light),
-        ThemeMode.DARK.value to stringResource(R.string.settings_theme_dark),
     )
 
 @Composable

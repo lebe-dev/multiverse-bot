@@ -3,8 +3,11 @@ package ru.tinyops.android.multiverse
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -15,13 +18,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.rememberNavController
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import ru.tinyops.android.multiverse.core.domain.AppSettings
-import ru.tinyops.android.multiverse.core.domain.SettingsRepository
 import ru.tinyops.android.multiverse.feature.downloader.ui.HomeRoute
 import ru.tinyops.android.multiverse.feature.downloader.worker.DownloadNotifications
 import ru.tinyops.android.multiverse.feature.library.LibraryRoute
@@ -34,35 +37,39 @@ import ru.tinyops.android.multiverse.ui.navigation.LaunchRequest
 import ru.tinyops.android.multiverse.ui.navigation.LaunchRequests
 import ru.tinyops.android.multiverse.ui.navigation.MultiverseNavHost
 import ru.tinyops.android.multiverse.ui.theme.MultiverseTheme
-import javax.inject.Inject
+import ru.tinyops.android.multiverse.ui.theme.SpaceJobProgress
+import ru.tinyops.android.multiverse.ui.theme.SpacePlanet
+import ru.tinyops.android.multiverse.ui.theme.SpaceScreenHeader
+import ru.tinyops.android.multiverse.ui.theme.SpaceStarfield
 
 /** Hosts the app shell with the four top-level destinations. */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    @Inject lateinit var settings: SettingsRepository
-
     private val launchRequest = MutableStateFlow<LaunchRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
         launchRequest.value = readLaunchRequest(intent)
         setContent {
-            val appSettings by settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
-            MultiverseTheme(
-                themeMode = appSettings.themeMode,
-                dynamicColor = appSettings.dynamicColor,
-            ) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background,
-                ) {
-                    MultiverseApp(
-                        appVersion = BuildConfig.VERSION_NAME,
-                        gitHash = BuildConfig.GIT_HASH,
-                        launchRequest = launchRequest,
-                        onLaunchHandled = { launchRequest.value = null },
-                    )
+            MultiverseTheme {
+                Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    SpaceStarfield()
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onBackground,
+                    ) {
+                        MultiverseApp(
+                            appVersion = BuildConfig.VERSION_NAME,
+                            gitHash = BuildConfig.GIT_HASH,
+                            launchRequest = launchRequest,
+                            onLaunchHandled = { launchRequest.value = null },
+                        )
+                    }
                 }
             }
         }
@@ -106,10 +113,18 @@ private fun MultiverseApp(
     }
 
     MultiverseNavHost(navController = navController) { destination, modifier ->
+        val header: @Composable () -> Unit = {
+            SpaceScreenHeader(stringResource(destination.labelRes), destination.spacePlanet())
+        }
         when (destination) {
-            AppDestination.DOWNLOAD -> HomeRoute(modifier)
-            AppDestination.LIBRARY -> LibraryRoute(modifier)
-            AppDestination.WATCHERS -> WatchersRoute(modifier)
+            AppDestination.DOWNLOAD ->
+                HomeRoute(
+                    modifier = modifier,
+                    header = header,
+                    jobProgress = { progress -> SpaceJobProgress(progress) },
+                )
+            AppDestination.LIBRARY -> LibraryRoute(modifier = modifier, header = header)
+            AppDestination.WATCHERS -> WatchersRoute(modifier = modifier, header = header)
             AppDestination.SETTINGS ->
                 SettingsRoute(
                     appVersion = appVersion,
@@ -117,7 +132,16 @@ private fun MultiverseApp(
                     modifier = modifier,
                     openUpdater = openUpdater,
                     onUpdaterOpened = { openUpdater = false },
+                    header = header,
                 )
         }
     }
 }
+
+private fun AppDestination.spacePlanet(): SpacePlanet =
+    when (this) {
+        AppDestination.DOWNLOAD -> SpacePlanet.DOWNLOAD
+        AppDestination.LIBRARY -> SpacePlanet.LIBRARY
+        AppDestination.WATCHERS -> SpacePlanet.WATCHERS
+        AppDestination.SETTINGS -> SpacePlanet.SETTINGS
+    }
