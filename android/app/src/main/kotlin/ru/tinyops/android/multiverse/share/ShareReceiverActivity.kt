@@ -347,7 +347,6 @@ private fun ShareSheetHost(
                 SharePhase.Ready ->
                     QuickActions(
                         platform = platform,
-                        quality = quality,
                         onDownload = { start(DownloadMode.VIDEO, quality) },
                         onShare = { shareFile() },
                         onAudio = { start(DownloadMode.AUDIO, null) },
@@ -400,7 +399,6 @@ private fun openChooser(
 @Composable
 private fun QuickActions(
     platform: Platform,
-    quality: Quality,
     onDownload: () -> Unit,
     onShare: () -> Unit,
     onAudio: () -> Unit,
@@ -409,14 +407,7 @@ private fun QuickActions(
     Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) {
         Icon(imageVector = Icons.Rounded.Download, contentDescription = null)
         Spacer(modifier = Modifier.size(8.dp))
-        Text(
-            text =
-                if (platform == Platform.INSTAGRAM) {
-                    stringResource(R.string.share_download_plain)
-                } else {
-                    stringResource(R.string.share_download, quality.label)
-                },
-        )
+        Text(stringResource(R.string.share_download))
     }
     OutlinedButton(onClick = onShare, modifier = Modifier.fillMaxWidth()) {
         Icon(imageVector = Icons.Rounded.Share, contentDescription = null)
