@@ -3,6 +3,7 @@ package ru.tinyops.android.multiverse.feature.settings
 import ru.tinyops.android.multiverse.core.domain.AppSettings
 import ru.tinyops.android.multiverse.core.domain.ImportResult
 import ru.tinyops.android.multiverse.core.domain.Platform
+import ru.tinyops.android.multiverse.core.domain.PlayerMode
 import ru.tinyops.android.multiverse.core.domain.Quality
 import ru.tinyops.android.multiverse.core.domain.ThemeMode
 import ru.tinyops.android.multiverse.core.domain.ThreadsEngine
@@ -74,6 +75,7 @@ data class SettingsCallbacks(
     val onThemeMode: (ThemeMode) -> Unit = {},
     val onDynamicColor: (Boolean) -> Unit = {},
     val onDefaultQuality: (Quality) -> Unit = {},
+    val onPlayerMode: (PlayerMode) -> Unit = {},
     val onIncludeCaption: (Boolean) -> Unit = {},
     val onWifiOnly: (Boolean) -> Unit = {},
     val onYoutubeEngine: (YouTubeEngine) -> Unit = {},
@@ -118,6 +120,8 @@ object SettingsTestTags {
     const val YTDLP_CHANNEL: String = "settings_ytdlp_channel"
 
     fun quality(quality: Quality): String = "settings_quality_${quality.apiValue}"
+
+    fun player(mode: PlayerMode): String = "settings_player_${mode.value}"
 
     fun retention(days: Long): String = "settings_retention_$days"
 

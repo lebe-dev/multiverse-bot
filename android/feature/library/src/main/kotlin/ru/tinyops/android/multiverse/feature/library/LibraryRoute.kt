@@ -24,6 +24,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import ru.tinyops.android.multiverse.core.domain.DownloadedMedia
 import ru.tinyops.android.multiverse.core.domain.ErrorReporter
+import ru.tinyops.android.multiverse.core.domain.MediaType
+import ru.tinyops.android.multiverse.core.domain.PlayerMode
 import ru.tinyops.android.multiverse.feature.library.storage.ExportResult
 import ru.tinyops.android.multiverse.feature.library.storage.LibraryActions
 
@@ -136,11 +138,29 @@ fun LibraryRoute(
         }
     }
 
+    fun openMedia(media: DownloadedMedia) {
+        if (state.playerMode == PlayerMode.SYSTEM_CHOOSER && media.mediaType == MediaType.VIDEO) {
+            try {
+                val intent = actions.openExternally(media)
+                context.startActivity(
+                    Intent
+                        .createChooser(intent, context.getString(R.string.library_player_chooser))
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                )
+            } catch (error: Exception) {
+                errorReporter.reportWarning("LibraryRoute", "failed to open media in a system player", error)
+                scope.launch { snackbar.showSnackbar(context.getString(R.string.library_player_open_failed)) }
+            }
+            return
+        }
+        viewerRequest = viewerFor(media, state.items)
+    }
+
     val callbacks =
         LibraryCallbacks(
             onFilter = viewModel::setFilter,
             onLayout = viewModel::setLayout,
-            onOpen = { media -> viewerRequest = viewerFor(media, state.items) },
+            onOpen = ::openMedia,
             onShare = ::share,
             onSaveToGallery = { media -> scope.launch { saveToGallery(media) } },
             onTogglePin = viewModel::togglePinned,

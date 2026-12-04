@@ -162,6 +162,7 @@ fun SettingsRoute(
                 onThemeMode = viewModel::setThemeMode,
                 onDynamicColor = viewModel::setDynamicColor,
                 onDefaultQuality = viewModel::setDefaultQuality,
+                onPlayerMode = viewModel::setPlayerMode,
                 onIncludeCaption = viewModel::setIncludeCaption,
                 onWifiOnly = viewModel::setWifiOnly,
                 onYoutubeEngine = viewModel::setYoutubeEngine,

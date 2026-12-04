@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import ru.tinyops.android.multiverse.core.domain.AppSettings
+import ru.tinyops.android.multiverse.core.domain.PlayerMode
 import ru.tinyops.android.multiverse.core.domain.Quality
 import ru.tinyops.android.multiverse.core.domain.ThemeMode
 import ru.tinyops.android.multiverse.core.domain.ThreadsEngine
@@ -14,6 +15,7 @@ import ru.tinyops.android.multiverse.core.domain.YtDlpChannel
 
 internal object SettingsKeys {
     val defaultQuality = stringPreferencesKey("default_quality")
+    val playerMode = stringPreferencesKey("player_mode")
     val includeCaptionOnShare = booleanPreferencesKey("include_caption_on_share")
     val wifiOnlyBackground = booleanPreferencesKey("wifi_only_background")
     val youtubeEngine = stringPreferencesKey("youtube_engine")
@@ -39,6 +41,7 @@ internal fun Preferences.toAppSettings(): AppSettings {
     val defaults = AppSettings()
     return AppSettings(
         defaultQuality = Quality.fromApiValue(this[SettingsKeys.defaultQuality] ?: defaults.defaultQuality.apiValue),
+        playerMode = PlayerMode.fromValue(this[SettingsKeys.playerMode] ?: defaults.playerMode.value),
         includeCaptionOnShare = this[SettingsKeys.includeCaptionOnShare] ?: defaults.includeCaptionOnShare,
         wifiOnlyBackground = this[SettingsKeys.wifiOnlyBackground] ?: defaults.wifiOnlyBackground,
         youtubeEngine = YouTubeEngine.fromValue(this[SettingsKeys.youtubeEngine] ?: defaults.youtubeEngine.value),
@@ -69,6 +72,7 @@ internal fun Preferences.toAppSettings(): AppSettings {
 
 internal fun MutablePreferences.writeAppSettings(settings: AppSettings) {
     this[SettingsKeys.defaultQuality] = settings.defaultQuality.apiValue
+    this[SettingsKeys.playerMode] = settings.playerMode.value
     this[SettingsKeys.includeCaptionOnShare] = settings.includeCaptionOnShare
     this[SettingsKeys.wifiOnlyBackground] = settings.wifiOnlyBackground
     this[SettingsKeys.youtubeEngine] = settings.youtubeEngine.value

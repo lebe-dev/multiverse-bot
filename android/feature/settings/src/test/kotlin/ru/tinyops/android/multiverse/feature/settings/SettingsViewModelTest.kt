@@ -28,6 +28,7 @@ import ru.tinyops.android.multiverse.core.domain.DownloadedMedia
 import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.core.domain.MediaLibraryStore
 import ru.tinyops.android.multiverse.core.domain.Platform
+import ru.tinyops.android.multiverse.core.domain.PlayerMode
 import ru.tinyops.android.multiverse.core.domain.ThemeMode
 import ru.tinyops.android.multiverse.core.domain.YtDlpChannel
 import ru.tinyops.android.multiverse.core.usecase.retention.LibraryFileStore
@@ -59,10 +60,12 @@ class SettingsViewModelTest {
             advanceUntilIdle()
 
             viewModel.setThemeMode(ThemeMode.DARK)
+            viewModel.setPlayerMode(PlayerMode.SYSTEM_CHOOSER)
             viewModel.setInstagramFeatures(true)
             advanceUntilIdle()
 
             assertEquals(ThemeMode.DARK, viewModel.uiState.value.settings.themeMode)
+            assertEquals(PlayerMode.SYSTEM_CHOOSER, viewModel.uiState.value.settings.playerMode)
             assertTrue(viewModel.uiState.value.settings.instagramFeaturesEnabled)
             assertTrue(backend.syncedCount >= 1)
         }

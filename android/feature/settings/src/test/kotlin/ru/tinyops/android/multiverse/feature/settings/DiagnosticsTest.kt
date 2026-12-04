@@ -38,6 +38,7 @@ class DiagnosticsTest {
         assertTrue(log.contains("App: 1.2.3 (abc1234)"))
         assertTrue(log.contains("Android: 15 (SDK 35)"))
         assertTrue(log.contains("Device: Google Pixel 9"))
+        assertTrue(log.contains("player=built_in"))
         assertTrue(log.contains("youtube=updated 2026-04-01T10:00:00"))
         assertTrue(log.contains("instagram=not imported"))
         assertTrue(log.contains("yt-dlp: 2026.03.01"))

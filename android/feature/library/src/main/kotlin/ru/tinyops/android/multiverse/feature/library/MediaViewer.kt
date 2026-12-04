@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -65,7 +67,7 @@ fun MediaViewer(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         Surface(modifier = Modifier.fillMaxSize(), color = Color.Black) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
                 ViewerTopBar(current = current, onDismiss = onDismiss, callbacks = callbacks)
                 HorizontalPager(
                     state = pagerState,
@@ -95,12 +97,14 @@ private fun ViewerTopBar(
     current: DownloadedMedia,
     onDismiss: () -> Unit,
     callbacks: LibraryCallbacks,
+    modifier: Modifier = Modifier,
 ) {
-    Surface(color = Color.Black.copy(alpha = 0.55f)) {
+    Surface(modifier = modifier.fillMaxWidth(), color = Color.Black.copy(alpha = 0.55f)) {
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .statusBarsPadding()
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

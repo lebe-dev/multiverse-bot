@@ -26,6 +26,8 @@
     <string name="library_action_delete">Delete now</string>
     <string name="library_action_open_original">Open original</string>
     <string name="library_share_chooser">Share media</string>
+    <string name="library_player_chooser">Open with</string>
+    <string name="library_player_open_failed">Could not open a video player</string>
     <string name="library_viewer_close">Close</string>
     <string name="library_exported">Saved to Gallery</string>
     <string name="library_export_failed">Could not save to Gallery</string>

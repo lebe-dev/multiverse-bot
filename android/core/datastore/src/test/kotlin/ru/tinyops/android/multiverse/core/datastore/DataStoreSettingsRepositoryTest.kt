@@ -23,6 +23,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 import ru.tinyops.android.multiverse.core.domain.AppSettings
+import ru.tinyops.android.multiverse.core.domain.PlayerMode
 import ru.tinyops.android.multiverse.core.domain.Quality
 import ru.tinyops.android.multiverse.core.domain.ThemeMode
 import ru.tinyops.android.multiverse.core.domain.ThreadsEngine
@@ -62,6 +63,7 @@ class DataStoreSettingsRepositoryTest {
             val settings = repository.current()
 
             assertEquals(Quality.P720, settings.defaultQuality)
+            assertEquals(PlayerMode.BUILT_IN, settings.playerMode)
             assertTrue(settings.includeCaptionOnShare)
             assertFalse(settings.wifiOnlyBackground)
             assertEquals(YouTubeEngine.DEFAULT, settings.youtubeEngine)
@@ -89,6 +91,7 @@ class DataStoreSettingsRepositoryTest {
             val updated =
                 AppSettings(
                     defaultQuality = Quality.P1080,
+                    playerMode = PlayerMode.SYSTEM_CHOOSER,
                     includeCaptionOnShare = false,
                     wifiOnlyBackground = true,
                     youtubeEngine = YouTubeEngine.SAVEVIDS,
@@ -134,12 +137,14 @@ class DataStoreSettingsRepositoryTest {
                 preferences[SettingsKeys.themeMode] = "neon"
                 preferences[SettingsKeys.youtubeEngine] = "unknown"
                 preferences[SettingsKeys.defaultQuality] = "4320p"
+                preferences[SettingsKeys.playerMode] = "streaming-service"
             }
 
             val settings = repository.current()
             assertEquals(ThemeMode.SYSTEM, settings.themeMode)
             assertEquals(YouTubeEngine.DEFAULT, settings.youtubeEngine)
             assertEquals(Quality.P720, settings.defaultQuality)
+            assertEquals(PlayerMode.BUILT_IN, settings.playerMode)
         }
 
     @Test

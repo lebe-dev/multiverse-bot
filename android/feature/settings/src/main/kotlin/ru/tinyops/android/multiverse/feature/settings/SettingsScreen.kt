@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ru.tinyops.android.multiverse.core.domain.AppSettings
 import ru.tinyops.android.multiverse.core.domain.Platform
+import ru.tinyops.android.multiverse.core.domain.PlayerMode
 import ru.tinyops.android.multiverse.core.domain.Quality
 import ru.tinyops.android.multiverse.core.domain.ThemeMode
 import ru.tinyops.android.multiverse.core.domain.ThreadsEngine
@@ -139,6 +140,27 @@ fun SettingsScreen(
                         checked = state.settings.wifiOnlyBackground,
                         tag = SettingsTestTags.WIFI_ONLY,
                         onChange = callbacks.onWifiOnly,
+                    )
+                }
+            }
+
+            item { SectionTitle(R.string.settings_section_playback) }
+            item {
+                SettingsCard {
+                    Text(
+                        text = stringResource(R.string.settings_video_player),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    ChipSelector(
+                        options = playerOptions(),
+                        selected = state.settings.playerMode.value,
+                        onSelect = { value -> callbacks.onPlayerMode(PlayerMode.fromValue(value)) },
+                        tagFor = { value -> SettingsTestTags.player(PlayerMode.fromValue(value)) },
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_video_player_summary),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -746,6 +768,13 @@ private fun <T> ChoiceDialog(
         },
     )
 }
+
+@Composable
+private fun playerOptions(): List<Pair<String, String>> =
+    listOf(
+        PlayerMode.BUILT_IN.value to stringResource(R.string.settings_player_built_in),
+        PlayerMode.SYSTEM_CHOOSER.value to stringResource(R.string.settings_player_ask),
+    )
 
 @Composable
 private fun themeOptions(): List<Pair<String, String>> =

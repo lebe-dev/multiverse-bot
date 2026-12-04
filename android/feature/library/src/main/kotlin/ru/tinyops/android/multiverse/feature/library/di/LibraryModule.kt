@@ -12,6 +12,7 @@ import ru.tinyops.android.multiverse.core.usecase.retention.LibraryFileStore
 import ru.tinyops.android.multiverse.core.usecase.retention.RetentionService
 import ru.tinyops.android.multiverse.feature.library.storage.AndroidLibraryActions
 import ru.tinyops.android.multiverse.feature.library.storage.AppMediaStorage
+import ru.tinyops.android.multiverse.feature.library.storage.ExternalMediaViewer
 import ru.tinyops.android.multiverse.feature.library.storage.FileProviderUriProvider
 import ru.tinyops.android.multiverse.feature.library.storage.LibraryActions
 import ru.tinyops.android.multiverse.feature.library.storage.MediaExporter
@@ -19,6 +20,7 @@ import ru.tinyops.android.multiverse.feature.library.storage.MediaFileUriProvide
 import ru.tinyops.android.multiverse.feature.library.storage.MediaGalleryExporter
 import ru.tinyops.android.multiverse.feature.library.storage.MediaShareIntentFactory
 import ru.tinyops.android.multiverse.feature.library.storage.MediaSharer
+import ru.tinyops.android.multiverse.feature.library.storage.MediaViewIntentFactory
 import java.time.Clock
 import javax.inject.Singleton
 
@@ -39,6 +41,9 @@ abstract class LibraryStorageModule {
 
     @Binds
     abstract fun bindShareIntentFactory(sharer: MediaSharer): MediaShareIntentFactory
+
+    @Binds
+    abstract fun bindViewIntentFactory(viewer: ExternalMediaViewer): MediaViewIntentFactory
 
     @Binds
     abstract fun bindLibraryActions(actions: AndroidLibraryActions): LibraryActions

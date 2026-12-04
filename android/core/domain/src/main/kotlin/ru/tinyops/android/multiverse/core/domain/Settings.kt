@@ -48,6 +48,17 @@ enum class ThemeMode(val value: String) {
     }
 }
 
+/** How the library opens videos for playback. */
+enum class PlayerMode(val value: String) {
+    BUILT_IN("built_in"),
+    SYSTEM_CHOOSER("system_chooser"),
+    ;
+
+    companion object {
+        fun fromValue(value: String): PlayerMode = entries.firstOrNull { it.value == value } ?: BUILT_IN
+    }
+}
+
 /** Retention periods offered to the user, in days. */
 enum class Retention(val days: Long) {
     DAYS_1(1),
@@ -67,6 +78,7 @@ enum class Retention(val days: Long) {
 /** User preferences that drive downloads, watchers, storage, and updates. */
 data class AppSettings(
     val defaultQuality: Quality = Quality.default,
+    val playerMode: PlayerMode = PlayerMode.BUILT_IN,
     val includeCaptionOnShare: Boolean = true,
     val wifiOnlyBackground: Boolean = false,
     val youtubeEngine: YouTubeEngine = YouTubeEngine.DEFAULT,

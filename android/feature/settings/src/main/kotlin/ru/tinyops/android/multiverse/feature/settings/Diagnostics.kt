@@ -40,6 +40,7 @@ fun buildDiagnosticsLog(
         appendLine("Theme: ${settings.themeMode.value}, dynamic color: ${onOff(settings.dynamicColor)}")
         appendLine(
             "Downloads: quality=${settings.defaultQuality.apiValue}, " +
+                "player=${settings.playerMode.value}, " +
                 "caption=${onOff(settings.includeCaptionOnShare)}, " +
                 "wifi only=${onOff(settings.wifiOnlyBackground)}",
         )

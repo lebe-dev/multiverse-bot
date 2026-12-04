@@ -3,6 +3,7 @@ package ru.tinyops.android.multiverse.feature.library
 import ru.tinyops.android.multiverse.core.domain.AppSettings
 import ru.tinyops.android.multiverse.core.domain.DownloadedMedia
 import ru.tinyops.android.multiverse.core.domain.MediaType
+import ru.tinyops.android.multiverse.core.domain.PlayerMode
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
@@ -55,6 +56,7 @@ data class LibraryUiState(
     val usedBytes: Long = 0,
     val maxBytes: Long = AppSettings.DEFAULT_MAX_CACHE_BYTES,
     val retentionDays: Long = 7,
+    val playerMode: PlayerMode = PlayerMode.BUILT_IN,
     val includeCaptionOnShare: Boolean = true,
     val now: Instant = Instant.EPOCH,
 ) {

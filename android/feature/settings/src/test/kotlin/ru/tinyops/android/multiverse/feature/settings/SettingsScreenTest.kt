@@ -20,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import ru.tinyops.android.multiverse.core.domain.Platform
+import ru.tinyops.android.multiverse.core.domain.PlayerMode
 import ru.tinyops.android.multiverse.core.domain.Quality
 import ru.tinyops.android.multiverse.core.domain.ThemeMode
 
@@ -60,6 +61,25 @@ class SettingsScreenTest {
 
         scrollTo(SettingsTestTags.retention(7))
         compose.onNodeWithTag(SettingsTestTags.retention(7)).assertIsSelected()
+    }
+
+    @Test
+    fun `clean install selects the built-in player`() {
+        setContent()
+
+        scrollTo(SettingsTestTags.player(PlayerMode.BUILT_IN))
+        compose.onNodeWithTag(SettingsTestTags.player(PlayerMode.BUILT_IN)).assertIsSelected()
+    }
+
+    @Test
+    fun `player selection reports the requested mode`() {
+        val changes = mutableListOf<String>()
+        setContent(callbacks = SettingsCallbacks(onPlayerMode = { changes += "player=${it.value}" }))
+
+        scrollTo(SettingsTestTags.player(PlayerMode.SYSTEM_CHOOSER))
+        compose.onNodeWithTag(SettingsTestTags.player(PlayerMode.SYSTEM_CHOOSER)).performClick()
+
+        assertEquals(listOf("player=system_chooser"), changes)
     }
 
     @Test

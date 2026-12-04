@@ -51,6 +51,7 @@ class LibraryViewModel
                     usedBytes = items.sumOf { it.sizeBytes },
                     maxBytes = appSettings.maxCacheBytes,
                     retentionDays = appSettings.retentionDays,
+                    playerMode = appSettings.playerMode,
                     includeCaptionOnShare = appSettings.includeCaptionOnShare,
                     now = clock.instant(),
                 )

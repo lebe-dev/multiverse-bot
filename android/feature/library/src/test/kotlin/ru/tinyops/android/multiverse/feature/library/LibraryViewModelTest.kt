@@ -11,6 +11,7 @@ import org.junit.Rule
 import org.junit.Test
 import ru.tinyops.android.multiverse.core.domain.AppSettings
 import ru.tinyops.android.multiverse.core.domain.MediaType
+import ru.tinyops.android.multiverse.core.domain.PlayerMode
 import ru.tinyops.android.multiverse.core.usecase.retention.RetentionService
 import java.time.Clock
 import java.time.ZoneOffset
@@ -137,16 +138,33 @@ class LibraryViewModelTest {
             job.cancel()
         }
 
-    private fun viewModel(store: FakeMediaLibraryStore): LibraryViewModel {
-        val settings = FakeSettingsRepository(AppSettings(maxCacheBytes = 1_000))
+    @Test
+    fun `exposes the configured player mode`() =
+        runTest(mainRule.dispatcher) {
+            val viewModel =
+                viewModel(
+                    FakeMediaLibraryStore(),
+                    settings = AppSettings(playerMode = PlayerMode.SYSTEM_CHOOSER),
+                )
+
+            advanceUntilIdle()
+
+            assertEquals(PlayerMode.SYSTEM_CHOOSER, viewModel.uiState.value.playerMode)
+        }
+
+    private fun viewModel(
+        store: FakeMediaLibraryStore,
+        settings: AppSettings = AppSettings(maxCacheBytes = 1_000),
+    ): LibraryViewModel {
+        val repository = FakeSettingsRepository(settings)
         val retention =
             RetentionService(
                 library = store,
-                settings = settings,
+                settings = repository,
                 files = FakeLibraryFileStore(),
                 clock = clock,
                 ioDispatcher = Dispatchers.Unconfined,
             )
-        return LibraryViewModel(store, retention, settings, clock)
+        return LibraryViewModel(store, retention, repository, clock)
     }
 }

@@ -17,6 +17,12 @@
     <string name="settings_wifi_only">Wi-Fi only background downloads</string>
     <string name="settings_wifi_only_summary">Wait for an unmetered connection</string>
 
+    <string name="settings_section_playback">Playback</string>
+    <string name="settings_video_player">Video player</string>
+    <string name="settings_video_player_summary">Ask opens the system app chooser for each video</string>
+    <string name="settings_player_built_in">Built-in</string>
+    <string name="settings_player_ask">Ask</string>
+
     <string name="settings_section_engines">Engines</string>
     <string name="settings_youtube_engine">YouTube engine</string>
     <string name="settings_threads_engine">Threads engine</string>

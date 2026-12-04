@@ -16,6 +16,8 @@ interface LibraryActions {
     ): Intent
 
     fun openOriginal(media: DownloadedMedia): Intent
+
+    fun openExternally(media: DownloadedMedia): Intent
 }
 
 @Singleton
@@ -24,6 +26,7 @@ class AndroidLibraryActions
     constructor(
         private val exporter: MediaGalleryExporter,
         private val sharer: MediaShareIntentFactory,
+        private val viewer: MediaViewIntentFactory,
     ) : LibraryActions {
         override suspend fun saveToGallery(media: DownloadedMedia): ExportResult = exporter.export(media)
 
@@ -34,4 +37,6 @@ class AndroidLibraryActions
 
         override fun openOriginal(media: DownloadedMedia): Intent =
             Intent(Intent.ACTION_VIEW, Uri.parse(media.sourceUrl))
+
+        override fun openExternally(media: DownloadedMedia): Intent = viewer.create(media)
     }
