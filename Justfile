@@ -102,6 +102,8 @@ deploy-android: build-android
     fi
 
     "$adb" -s "${devices[0]}" install -r "$apk"
+    # Precompile debug APK ahead-of-time so ART does not stutter in interpreter/JIT mode on launch.
+    "$adb" -s "${devices[0]}" shell cmd package compile -m speed -f ru.tinyops.android.multiverse
 
 # Save Android keystore and key passwords into macOS Keychain (run once)
 store-android-signing:
