@@ -21,6 +21,7 @@ import ru.tinyops.android.multiverse.core.domain.MediaItem
 import ru.tinyops.android.multiverse.core.domain.MediaLibraryStore
 import ru.tinyops.android.multiverse.core.domain.MediaMetadata
 import ru.tinyops.android.multiverse.core.domain.MediaProber
+import ru.tinyops.android.multiverse.core.domain.MediaProcessor
 import ru.tinyops.android.multiverse.core.domain.MediaResult
 import ru.tinyops.android.multiverse.core.domain.MediaType
 import ru.tinyops.android.multiverse.core.domain.Platform
@@ -93,6 +94,17 @@ class DownloadServiceTest {
 
             assertEquals(null, fixture.quality.requestedQuality)
             assertEquals(1, fixture.composite.calls)
+        }
+
+    @Test
+    fun `mute removes the audio track before storing`() =
+        runTest {
+            val fixture = fixture()
+
+            val outcome = fixture.service.download(DownloadRequest(url = YOUTUBE_URL, mute = true))
+
+            assertEquals(1, fixture.processor.removed.size)
+            assertEquals("silent", File(outcome.items.single().filePath).readText())
         }
 
     @Test
@@ -192,6 +204,7 @@ class DownloadServiceTest {
         val library = FakeLibrary()
         val jobs = FakeJobs()
         val reporter = FakeReporter()
+        val processor = FakeMediaProcessor()
         val settingsRepository = FakeSettings(settings)
         val fileStore =
             object : LibraryFileStore {
@@ -233,12 +246,13 @@ class DownloadServiceTest {
                 library = library,
                 jobs = jobs,
                 prober = FakeProber(),
+                processor = processor,
                 previews = { _, _ -> null },
                 retention = retention,
                 reporter = reporter,
                 clock = clock,
             )
-        return Fixture(service, storage, library, jobs, reporter, composite, quality)
+        return Fixture(service, storage, library, jobs, reporter, composite, quality, processor)
     }
 
     private fun mediaFile(name: String): File = File(temp.toFile(), name).apply { writeBytes(ByteArray(32)) }
@@ -251,6 +265,7 @@ class DownloadServiceTest {
         val reporter: FakeReporter,
         val composite: FakeDownloader,
         val quality: FakeQualityDownloader,
+        val processor: FakeMediaProcessor,
     )
 }
 
@@ -343,6 +358,36 @@ private class FakeReporter : DownloadErrorReporter {
 private class FakeProber : MediaProber {
     override suspend fun probe(filePath: String): MediaMetadata =
         MediaMetadata(width = 1280, height = 720, durationMs = 15_000, mimeType = "video/mp4")
+}
+
+private class FakeMediaProcessor : MediaProcessor {
+    val removed = mutableListOf<String>()
+
+    override suspend fun mux(
+        videoPath: String,
+        audioPath: String,
+        outputPath: String,
+    ): String = error("mux is not used by the download tests")
+
+    override suspend fun extractAudio(
+        inputPath: String,
+        outputPath: String,
+    ): String = error("extractAudio is not used by the download tests")
+
+    override suspend fun removeAudio(
+        inputPath: String,
+        outputPath: String,
+    ): String {
+        removed += inputPath
+        File(outputPath).writeText("silent")
+        return outputPath
+    }
+
+    override suspend fun downloadHls(
+        url: String,
+        outputPath: String,
+        headers: Map<String, String>,
+    ): String = error("downloadHls is not used by the download tests")
 }
 
 private class FakeStorage(

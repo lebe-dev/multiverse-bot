@@ -120,6 +120,23 @@ internal object FfmpegCommands {
             add(outputPath)
         }
 
+    fun removeAudio(
+        inputPath: String,
+        outputPath: String,
+    ): List<String> =
+        buildList {
+            addAll(BASE)
+            add("-i")
+            add(inputPath)
+            add("-map")
+            add("0:v:0")
+            add("-an")
+            add("-c:v")
+            add("copy")
+            addFaststart(outputPath)
+            add(outputPath)
+        }
+
     fun downloadHls(
         url: String,
         outputPath: String,
@@ -169,6 +186,11 @@ class FfmpegMediaProcessor(
         inputPath: String,
         outputPath: String,
     ): String = run(FfmpegCommands.extractAudio(inputPath, outputPath), outputPath)
+
+    override suspend fun removeAudio(
+        inputPath: String,
+        outputPath: String,
+    ): String = run(FfmpegCommands.removeAudio(inputPath, outputPath), outputPath)
 
     override suspend fun downloadHls(
         url: String,

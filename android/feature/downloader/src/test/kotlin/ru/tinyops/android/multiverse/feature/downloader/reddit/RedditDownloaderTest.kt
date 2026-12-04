@@ -543,6 +543,11 @@ class RedditDownloaderTest {
             outputPath: String,
         ): String = error("extractAudio is not used by the reddit tests")
 
+        override suspend fun removeAudio(
+            inputPath: String,
+            outputPath: String,
+        ): String = error("removeAudio is not used by the reddit tests")
+
         override suspend fun downloadHls(
             url: String,
             outputPath: String,

@@ -16,6 +16,7 @@ import ru.tinyops.android.multiverse.core.domain.FormatSummary
 import ru.tinyops.android.multiverse.core.domain.MediaItem
 import ru.tinyops.android.multiverse.core.domain.MediaLibraryStore
 import ru.tinyops.android.multiverse.core.domain.MediaProber
+import ru.tinyops.android.multiverse.core.domain.MediaProcessor
 import ru.tinyops.android.multiverse.core.domain.MediaResult
 import ru.tinyops.android.multiverse.core.domain.MediaType
 import ru.tinyops.android.multiverse.core.domain.Platform
@@ -41,6 +42,7 @@ class DownloadService(
     private val library: MediaLibraryStore,
     private val jobs: DownloadJobStore,
     private val prober: MediaProber,
+    private val processor: MediaProcessor,
     private val previews: MediaPreviewWriter,
     private val retention: RetentionService,
     private val reporter: DownloadErrorReporter,
@@ -123,9 +125,10 @@ class DownloadService(
             if (result.items.isEmpty()) {
                 throw DownloadError.NoMedia()
             }
+            val prepared = if (request.mute) muteVideos(result, scratch) else result
 
             onProgress(DownloadStage.MUXING, 95)
-            val saved = persist(request.jobId, platform, request.url, result)
+            val saved = persist(request.jobId, platform, request.url, prepared)
             onProgress(DownloadStage.MUXING, 100)
             val completed =
                 job.copy(
@@ -192,6 +195,27 @@ class DownloadService(
         settings: AppSettings,
         platform: Platform,
     ): Boolean = platform != Platform.YOUTUBE || settings.youtubeEngine == YouTubeEngine.DEFAULT
+
+    /** Rewrites every downloaded video without its audio track, keeping the original file path. */
+    private suspend fun muteVideos(
+        result: MediaResult,
+        scratch: File,
+    ): MediaResult {
+        val items =
+            result.items.mapIndexed { index, item ->
+                if (item.type != MediaType.VIDEO) {
+                    item
+                } else {
+                    val source = File(item.filePath)
+                    val silent = File(scratch, "muted-$index-${source.name}")
+                    processor.removeAudio(source.absolutePath, silent.absolutePath)
+                    silent.copyTo(source, overwrite = true)
+                    silent.delete()
+                    item.copy(size = source.length())
+                }
+            }
+        return result.copy(items = items)
+    }
 
     private suspend fun persist(
         jobId: String,

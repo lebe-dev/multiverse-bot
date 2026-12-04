@@ -55,6 +55,15 @@ class FfmpegCommandsTest {
     }
 
     @Test
+    fun `removes the audio track without re-encoding the video`() {
+        val command = FfmpegCommands.removeAudio("/work/in.mp4", "/work/out.mp4")
+
+        assertTrue(command.containsAll(listOf("-i", "/work/in.mp4", "-map", "0:v:0", "-an", "-c:v", "copy")))
+        assertTrue(command.containsAll(listOf("-movflags", "+faststart")))
+        assertEquals("/work/out.mp4", command.last())
+    }
+
+    @Test
     fun `passes the user agent and remaining headers to the hls download`() {
         val command =
             FfmpegCommands.downloadHls(

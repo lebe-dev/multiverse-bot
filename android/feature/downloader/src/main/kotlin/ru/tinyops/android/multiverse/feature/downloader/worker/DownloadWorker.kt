@@ -57,6 +57,7 @@ class DownloadWorker
                     url = url,
                     mode = mode(),
                     quality = inputData.getString(DownloadWork.KEY_QUALITY)?.let(Quality::fromApiValue),
+                    mute = inputData.getBoolean(DownloadWork.KEY_MUTE, false),
                 )
             val label = inputData.getString(DownloadWork.KEY_LABEL).orEmpty()
             val cancelIntent = WorkManager.getInstance(applicationContext).createCancelPendingIntent(id)

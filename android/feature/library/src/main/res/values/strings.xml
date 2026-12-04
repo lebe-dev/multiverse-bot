@@ -31,6 +31,8 @@
     <string name="library_viewer_close">Close</string>
     <string name="library_viewer_play">Play</string>
     <string name="library_viewer_pause">Pause</string>
+    <string name="library_viewer_mute">Mute</string>
+    <string name="library_viewer_unmute">Unmute</string>
     <string name="library_viewer_captions_on">Enable subtitles</string>
     <string name="library_viewer_captions_off">Disable subtitles</string>
     <string name="library_viewer_caption_language">Subtitle language</string>

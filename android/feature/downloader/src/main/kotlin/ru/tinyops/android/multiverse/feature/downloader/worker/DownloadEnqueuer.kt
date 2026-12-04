@@ -25,6 +25,7 @@ object DownloadWork {
     const val KEY_URL = "url"
     const val KEY_MODE = "mode"
     const val KEY_QUALITY = "quality"
+    const val KEY_MUTE = "mute"
     const val KEY_LABEL = "label"
 
     fun uniqueName(jobId: String): String = "download-$jobId"
@@ -100,6 +101,7 @@ class DownloadEnqueuer
                 DownloadWork.KEY_URL to request.url,
                 DownloadWork.KEY_MODE to request.mode.name,
                 DownloadWork.KEY_QUALITY to quality.apiValue,
+                DownloadWork.KEY_MUTE to request.mute,
                 DownloadWork.KEY_LABEL to label,
             )
 

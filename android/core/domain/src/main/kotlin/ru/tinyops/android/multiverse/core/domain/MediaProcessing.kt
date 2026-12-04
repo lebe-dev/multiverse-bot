@@ -32,6 +32,12 @@ interface MediaProcessor {
         outputPath: String,
     ): String
 
+    /** Copies the video stream into a silent file without re-encoding it. */
+    suspend fun removeAudio(
+        inputPath: String,
+        outputPath: String,
+    ): String
+
     /** Downloads an HLS playlist into a single local file. */
     suspend fun downloadHls(
         url: String,

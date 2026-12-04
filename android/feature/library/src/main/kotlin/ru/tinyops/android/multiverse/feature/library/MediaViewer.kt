@@ -332,6 +332,7 @@ private fun VideoPlayer(
     var scrubPositionMs by remember(player) { mutableLongStateOf(0L) }
     var volumeOverlay by remember(player) { mutableStateOf<Float?>(null) }
     var seekOverlay by remember(player) { mutableStateOf<SeekPreview?>(null) }
+    var muted by remember(player) { mutableStateOf(false) }
 
     DisposableEffect(player) {
         val listener =
@@ -391,7 +392,13 @@ private fun VideoPlayer(
                 player.seekTo(target)
                 positionMs = target
             },
-            onVolumePreview = { volumeOverlay = it },
+            onVolumePreview = { volume ->
+                volumeOverlay = volume
+                if (volume != null && volume > 0f && muted) {
+                    muted = false
+                    player.volume = 1f
+                }
+            },
         )
         AnimatedVisibility(
             visible = chromeVisible,
@@ -401,6 +408,7 @@ private fun VideoPlayer(
         ) {
             PlayerControls(
                 isPlaying = isPlaying,
+                muted = muted,
                 positionMs = if (scrubbing) scrubPositionMs else positionMs,
                 durationMs = durationMs,
                 captionTracks = captionTracks,
@@ -408,6 +416,11 @@ private fun VideoPlayer(
                 captionsMenuOpen = captionsMenuOpen,
                 onTogglePlay = {
                     if (player.isPlaying) player.pause() else player.play()
+                    onInteraction()
+                },
+                onToggleMute = {
+                    muted = !muted
+                    player.volume = if (muted) 0f else 1f
                     onInteraction()
                 },
                 onScrub = { value ->
@@ -564,12 +577,14 @@ private fun PlayerGestures(
 @Composable
 private fun PlayerControls(
     isPlaying: Boolean,
+    muted: Boolean,
     positionMs: Long,
     durationMs: Long,
     captionTracks: List<CaptionTrack>,
     captionsEnabled: Boolean,
     captionsMenuOpen: Boolean,
     onTogglePlay: () -> Unit,
+    onToggleMute: () -> Unit,
     onScrub: (Long) -> Unit,
     onScrubFinished: () -> Unit,
     onToggleCaptions: () -> Unit,
@@ -620,6 +635,16 @@ private fun PlayerControls(
                             if (isPlaying) R.string.library_viewer_pause else R.string.library_viewer_play,
                         ),
                     tint = Color.White,
+                )
+            }
+            IconButton(onClick = onToggleMute) {
+                Icon(
+                    if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                    contentDescription =
+                        stringResource(
+                            if (muted) R.string.library_viewer_unmute else R.string.library_viewer_mute,
+                        ),
+                    tint = if (muted) MaterialTheme.colorScheme.primary else Color.White,
                 )
             }
             Spacer(modifier = Modifier.weight(1f))

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -162,6 +164,7 @@ private fun ShareSheetHost(
     var url by remember { mutableStateOf<String?>(null) }
     var platform by remember { mutableStateOf(Platform.UNKNOWN) }
     var quality by remember { mutableStateOf(Quality.default) }
+    var muted by remember { mutableStateOf(false) }
     var phase by remember { mutableStateOf<SharePhase>(SharePhase.Resolving) }
     var message by remember { mutableStateOf<String?>(null) }
 
@@ -180,7 +183,7 @@ private fun ShareSheetHost(
         val target = url ?: return
         scope.launch {
             try {
-                enqueuer.enqueue(DownloadRequest(url = target, mode = mode, quality = selected))
+                enqueuer.enqueue(DownloadRequest(url = target, mode = mode, quality = selected, mute = muted))
                 ShareTargets.reportUsage(context)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -200,7 +203,7 @@ private fun ShareSheetHost(
             val outcome =
                 try {
                     service.download(
-                        DownloadRequest(url = target, mode = DownloadMode.VIDEO, quality = selected),
+                        DownloadRequest(url = target, mode = DownloadMode.VIDEO, quality = selected, mute = muted),
                     ) { _, percent ->
                         phase = SharePhase.Downloading(percent.coerceIn(0, 100))
                     }
@@ -279,6 +282,9 @@ private fun ShareSheetHost(
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium,
                 )
+            }
+            if (phase == SharePhase.Ready || phase is SharePhase.Formats) {
+                MuteRow(muted = muted, onToggle = { muted = !muted })
             }
             when (val current = phase) {
                 SharePhase.Resolving -> LoadingRow(stringResource(R.string.share_resolving))
@@ -366,6 +372,40 @@ private fun QuickActions(
         Icon(imageVector = Icons.Rounded.Tune, contentDescription = null)
         Spacer(modifier = Modifier.size(8.dp))
         Text(stringResource(R.string.share_choose_quality))
+    }
+}
+
+@Composable
+private fun MuteRow(
+    muted: Boolean,
+    onToggle: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggle)
+                .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.VolumeOff,
+            contentDescription = null,
+            tint = if (muted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.share_mute),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                text = stringResource(R.string.share_mute_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = muted, onCheckedChange = { onToggle() })
     }
 }
 

@@ -23,6 +23,8 @@ data class DownloadRequest(
     val url: String,
     val mode: DownloadMode = DownloadMode.VIDEO,
     val quality: Quality? = null,
+    /** Stores videos without their audio track. */
+    val mute: Boolean = false,
     val jobId: String = UUID.randomUUID().toString(),
 )
 
