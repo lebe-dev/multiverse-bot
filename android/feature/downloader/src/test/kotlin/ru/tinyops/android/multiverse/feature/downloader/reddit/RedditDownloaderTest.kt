@@ -475,12 +475,128 @@ class RedditDownloaderTest {
             assertEquals("NSFW GIF", result.title)
         }
 
+    @Test
+    fun `uses the embed page when the comments json is blocked`() =
+        runTest {
+            lateinit var base: String
+            lateinit var server: MockWebServer
+            server =
+                startServer { request ->
+                    when {
+                        request.url.encodedPath == "/r/test/s/ShareToken" ->
+                            MockResponse.Builder()
+                                .code(302)
+                                .setHeader("Location", "https://www.reddit.com/r/test/comments/1abc2de/")
+                                .build()
+                        request.url.encodedPath == "/comments/1abc2de.json" ->
+                            response(403, "<html>You've been blocked by network security.</html>")
+                        request.url.encodedPath == "/r/test/comments/1abc2de/" ->
+                            okResponse(embedPage("$base/v/clip.mp4", title = "Embedded Video"))
+                        request.url.encodedPath == "/v/clip.mp4" -> okResponse("EMBED-VIDEO")
+                        else -> notFoundResponse()
+                    }
+                }
+            base = server.url("/").toString().trimEnd('/')
+
+            val downloader = downloader(server)
+
+            val result = downloader.download("$base/r/test/s/ShareToken")
+
+            assertEquals("Embedded Video", result.title)
+            assertEquals(1, result.items.size)
+            assertEquals(MediaType.VIDEO, result.items[0].type)
+            assertEquals("EMBED-VIDEO".length.toLong(), result.items[0].size)
+        }
+
+    @Test
+    fun `uses the embed page for a canonical post when the json is blocked`() =
+        runTest {
+            lateinit var base: String
+            lateinit var server: MockWebServer
+            server =
+                startServer { request ->
+                    when {
+                        request.url.encodedPath == "/comments/1abc2de.json" ->
+                            response(403, "<html>blocked</html>")
+                        request.url.encodedPath == "/r/test/comments/1abc2de/" ->
+                            okResponse(embedPage("$base/v/clip.mp4", title = "Video"))
+                        request.url.encodedPath == "/v/clip.mp4" -> okResponse("BYTES")
+                        else -> notFoundResponse()
+                    }
+                }
+            base = server.url("/").toString().trimEnd('/')
+
+            val result = downloader(server).download("https://www.reddit.com/r/test/comments/1abc2de/")
+
+            assertEquals("Video", result.title)
+            assertEquals(1, result.items.size)
+        }
+
+    @Test
+    fun `resolves the subreddit from the crawler page for a bare post id`() =
+        runTest {
+            lateinit var base: String
+            lateinit var server: MockWebServer
+            server =
+                startServer { request ->
+                    when {
+                        request.url.encodedPath == "/comments/1abc2de.json" ->
+                            response(403, "<html>blocked</html>")
+                        request.url.encodedPath == "/comments/1abc2de/" ->
+                            okResponse(
+                                """<html><head><meta property="og:url" """ +
+                                    """content="https://www.reddit.com/r/test/comments/1abc2de/clip/"></head></html>""",
+                            )
+                        request.url.encodedPath == "/r/test/comments/1abc2de/" ->
+                            okResponse(embedPage("$base/v/clip.mp4", title = "Bare Id"))
+                        request.url.encodedPath == "/v/clip.mp4" -> okResponse("BYTES")
+                        else -> notFoundResponse()
+                    }
+                }
+            base = server.url("/").toString().trimEnd('/')
+
+            val result = downloader(server).download("https://www.reddit.com/comments/1abc2de/")
+
+            assertEquals("Bare Id", result.title)
+            assertEquals(1, result.items.size)
+        }
+
+    @Test
+    fun `blocked json and blocked embed report a failure`() =
+        runTest {
+            val server = startServer { response(403, "<html>blocked</html>") }
+
+            val error =
+                runCatching {
+                    downloader(server).download("https://www.reddit.com/r/test/comments/1abc2de/")
+                }.exceptionOrNull()
+
+            assertTrue(error is DownloadError.DownloadFailed)
+        }
+
+    private fun embedPage(
+        packagedUrl: String,
+        title: String,
+    ): String =
+        """
+        <html><body>
+          <h1>$title</h1>
+          <shreddit-player src="https://v.redd.it/abc123/HLSPlaylist.m3u8"
+            packaged-media-json="{&quot;playbackMp4s&quot;:{&quot;duration&quot;:34,&quot;permutations&quot;:[
+              {&quot;source&quot;:{&quot;bitrateBps&quot;:140788,&quot;dimensions&quot;:{&quot;height&quot;:220,&quot;width&quot;:392},&quot;url&quot;:&quot;https://packaged-media.redd.it/abc123/pb/m2-res_220p.mp4&quot;}},
+              {&quot;source&quot;:{&quot;bitrateBps&quot;:1723918,&quot;dimensions&quot;:{&quot;height&quot;:720,&quot;width&quot;:1280},&quot;url&quot;:&quot;$packagedUrl&quot;}}
+            ]}}"></shreddit-player>
+          <shreddit-screenview-data data="{&quot;post&quot;:{&quot;id&quot;:&quot;t3_1abc2de&quot;,&quot;url&quot;:&quot;https://v.redd.it/abc123&quot;,&quot;type&quot;:&quot;video&quot;}}"></shreddit-screenview-data>
+        </body></html>
+        """.trimIndent()
+
     private fun downloader(
         server: MockWebServer,
         materializer: CookieMaterializer = FakeCookieMaterializer(null),
         processor: MediaProcessor = FakeMediaProcessor(),
         apiHosts: List<String> = listOf(server.url("/").toString()),
         vRedditBase: String = server.url("/").toString(),
+        embedBase: String = server.url("/").toString(),
         apiClient: OkHttpClient = OkHttpClient.Builder().followRedirects(false).build(),
         cdnClient: OkHttpClient = OkHttpClient(),
     ): RedditDownloader =
@@ -492,6 +608,7 @@ class RedditDownloaderTest {
             cdnClient = cdnClient,
             apiHosts = apiHosts,
             vRedditBase = vRedditBase,
+            embedBase = embedBase,
             tempDirectoryFactory = { File(temporaryFolder.root, "reddit").apply { mkdirs() } },
         )
 

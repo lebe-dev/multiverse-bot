@@ -20,9 +20,9 @@ import java.util.concurrent.TimeUnit
 /**
  * Downloads Reddit videos, GIFs, and image galleries.
  *
- * DASH manifests are parsed to mux the selected video and audio tracks through
- * [MediaProcessor]; HLS and the direct fallback stream are used when DASH is not
- * available.
+ * The comments JSON is the primary source. When Reddit walls it, the embed page
+ * is parsed instead; its progressive MP4 renditions need no muxing. DASH and
+ * HLS manifests are parsed for direct v.redd.it links and older posts.
  */
 class RedditDownloader(
     private val cookieMaterializer: CookieMaterializer,
@@ -32,6 +32,7 @@ class RedditDownloader(
     cdnClient: OkHttpClient = defaultCdnClient(),
     apiHosts: List<String> = DEFAULT_API_HOSTS,
     vRedditBase: String = DEFAULT_VREDDIT_BASE,
+    embedBase: String = DEFAULT_EMBED_BASE,
     private val tempDirectoryFactory: () -> File = ::createTempDirectory,
 ) : Downloader {
     private val client =
@@ -42,6 +43,7 @@ class RedditDownloader(
             cookieMaterializer = cookieMaterializer,
             apiHosts = apiHosts,
             vRedditBase = vRedditBase,
+            embedBase = embedBase,
         )
 
     override fun supports(platform: Platform): Boolean = platform == Platform.REDDIT
@@ -198,6 +200,7 @@ class RedditDownloader(
 
     companion object {
         const val DEFAULT_VREDDIT_BASE: String = "https://v.redd.it"
+        const val DEFAULT_EMBED_BASE: String = "https://embed.reddit.com"
 
         val DEFAULT_API_HOSTS: List<String> = listOf("https://www.reddit.com", "https://old.reddit.com")
 

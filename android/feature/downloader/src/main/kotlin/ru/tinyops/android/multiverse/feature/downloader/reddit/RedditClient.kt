@@ -19,6 +19,7 @@ internal class RedditClient(
     private val cookieMaterializer: CookieMaterializer,
     private val apiHosts: List<String>,
     private val vRedditBase: String,
+    private val embedBase: String,
 ) {
     suspend fun extract(rawUrl: String): ExtractedMedia {
         val sourceUrl = rawUrl.trim()
@@ -34,9 +35,9 @@ internal class RedditClient(
 
         val cookieHeader = cookieHeader()
         RedditUrl.videoId(uri)?.let { videoId ->
-            val postId = attempt { resolvePostId(sourceUrl, cookieHeader) }
-            if (!postId.isNullOrEmpty()) {
-                val media = attempt { fetchAndParsePost(postId, cookieHeader) }
+            val post = attempt { resolvePostRef(sourceUrl, cookieHeader) }
+            if (post != null) {
+                val media = attempt { fetchAndParsePost(post, cookieHeader) }
                 if (media != null) {
                     return media
                 }
@@ -52,24 +53,21 @@ internal class RedditClient(
             )
         }
 
-        val postId = RedditUrl.postId(uri) ?: resolvePostId(sourceUrl, cookieHeader)
-        if (postId.isEmpty()) {
-            throw DownloadError.DownloadFailed("reddit: cannot extract post id from \"$rawUrl\"")
-        }
-        return fetchAndParsePost(postId, cookieHeader)
+        val post = RedditUrl.postRef(uri) ?: resolvePostRef(sourceUrl, cookieHeader)
+        return fetchAndParsePost(post, cookieHeader)
     }
 
     @Suppress("ThrowsCount")
-    fun resolvePostId(
+    fun resolvePostRef(
         startUrl: String,
         cookieHeader: String,
-    ): String {
+    ): RedditPostRef {
         var current = startUrl
         repeat(MAX_REDIRECT_HOPS) {
             val uri =
                 runCatching { URI(current) }.getOrNull()
                     ?: throw DownloadError.DownloadFailed("reddit: invalid redirect url")
-            RedditUrl.postId(uri)?.let { return it }
+            RedditUrl.postRef(uri)?.let { return it }
             RedditUrl.over18Destination(uri)?.let { destination ->
                 current = destination
                 return@repeat
@@ -91,27 +89,104 @@ internal class RedditClient(
                         ?: throw DownloadError.DownloadFailed("reddit: invalid redirect location")
             }
         }
-        runCatching { URI(current) }.getOrNull()?.let { RedditUrl.postId(it) }?.let { return it }
+        runCatching { URI(current) }.getOrNull()?.let { RedditUrl.postRef(it) }?.let { return it }
         throw DownloadError.DownloadFailed("reddit: exceeded redirect limit")
     }
 
     fun fetchAndParsePost(
-        postId: String,
+        post: RedditPostRef,
         cookieHeader: String,
     ): ExtractedMedia {
         var lastError: DownloadError? = null
         for (host in apiHosts) {
-            val endpoint = "${host.trimEnd('/')}/comments/$postId.json?raw_json=1"
+            val endpoint = "${host.trimEnd('/')}/comments/${post.id}.json?raw_json=1"
             try {
                 return RedditPostParser.parse(fetchJson(endpoint, cookieHeader))
-            } catch (error: DownloadError.ContentUnavailable) {
-                throw error
             } catch (error: DownloadError) {
                 lastError = error
             }
         }
-        throw lastError ?: DownloadError.DownloadFailed("reddit: no api host available")
+
+        // The public JSON is blocked with a network-security wall on many networks,
+        // while the embed page keeps serving the same post.
+        val resolved =
+            if (post.subreddit.isNullOrEmpty()) {
+                attempt { canonicalRef(post, cookieHeader) }
+            } else {
+                post
+            }?.takeIf { !it.subreddit.isNullOrEmpty() }
+        var embedError: DownloadError? = null
+        if (resolved != null) {
+            try {
+                return fetchEmbed(resolved, cookieHeader)
+            } catch (error: DownloadError) {
+                embedError = error
+            }
+        }
+        throw selectError(lastError, embedError, post.id)
     }
+
+    @Suppress("ThrowsCount")
+    private fun fetchEmbed(
+        post: RedditPostRef,
+        cookieHeader: String,
+    ): ExtractedMedia {
+        val subreddit = post.subreddit.orEmpty()
+        if (subreddit.isEmpty()) {
+            throw DownloadError.DownloadFailed("reddit: embed needs a subreddit for ${post.id}")
+        }
+        val endpoint = "${embedBase.trimEnd('/')}/r/$subreddit/comments/${post.id}/?embed=true"
+        val uri = URI(endpoint)
+        val request = Request.Builder().url(endpoint).headers(apiHeaders(uri, cookieHeader, HTML_ACCEPT)).build()
+        cdnClient.newCall(request).execute().use { response ->
+            if (response.code != 200) {
+                throw DownloadError.DownloadFailed("reddit embed returned status ${response.code}")
+            }
+            val html =
+                response.body.byteStream().readLimited(MAX_EMBED_SIZE).toString(Charsets.UTF_8)
+            return RedditEmbed.parse(html)
+        }
+    }
+
+    /** Canonical post identity from the link-crawler view, which is not walled. */
+    private fun canonicalRef(
+        post: RedditPostRef,
+        cookieHeader: String,
+    ): RedditPostRef? {
+        val host = apiHosts.firstOrNull()?.trimEnd('/') ?: return null
+        val endpoint = "$host/comments/${post.id}/"
+        val uri = URI(endpoint)
+        val headers =
+            Headers.Builder()
+                .add("User-Agent", CRAWLER_USER_AGENT)
+                .add("Accept", HTML_ACCEPT)
+                .add("Accept-Language", "en-US,en;q=0.9")
+        if (cookieHeader.isNotEmpty()) {
+            headers.add("Cookie", cookieHeader)
+        }
+        val request = Request.Builder().url(endpoint).headers(headers.build()).build()
+        cdnClient.newCall(request).execute().use { response ->
+            if (response.code != 200) {
+                return null
+            }
+            val html = response.body.byteStream().readLimited(MAX_CANONICAL_SIZE).toString(Charsets.UTF_8)
+            return RedditEmbed.canonicalRef(html)?.takeIf { it.id == post.id }
+        }
+    }
+
+    private fun selectError(
+        jsonError: DownloadError?,
+        embedError: DownloadError?,
+        postId: String,
+    ): DownloadError =
+        when {
+            jsonError is DownloadError.ContentUnavailable -> jsonError
+            embedError is DownloadError.ContentUnavailable -> embedError
+            embedError is DownloadError.NoMedia -> embedError
+            embedError != null -> embedError
+            jsonError != null -> jsonError
+            else -> DownloadError.DownloadFailed("reddit: no source answered for $postId")
+        }
 
     fun fetchManifest(manifestUrl: String): ByteArray {
         val request = Request.Builder().url(manifestUrl).header("User-Agent", userAgent).build()
@@ -262,10 +337,16 @@ internal class RedditClient(
         private const val MAX_REDIRECT_HOPS = 10
         private const val MAX_JSON_SIZE = 16 * 1024 * 1024
         private const val MAX_MANIFEST_SIZE = 2 * 1024 * 1024
+        private const val MAX_EMBED_SIZE = 4 * 1024 * 1024
+        private const val MAX_CANONICAL_SIZE = 1024 * 1024
         private const val MAX_MEDIA_SIZE = 512L * 1024 * 1024
         private const val OVER18_COOKIE = "over18=1"
         private const val HTML_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
         private const val JSON_ACCEPT = "application/json,text/plain,*/*"
+
+        /** Link-preview crawler identity; Reddit serves it the canonical page. */
+        private const val CRAWLER_USER_AGENT =
+            "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"
         private val UNAVAILABLE_REASONS = setOf("private", "banned", "quarantined", "gated", "age_gated")
     }
 }

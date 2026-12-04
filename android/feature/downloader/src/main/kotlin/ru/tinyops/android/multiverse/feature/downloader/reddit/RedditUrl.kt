@@ -4,6 +4,12 @@ import ru.tinyops.android.multiverse.core.domain.MediaType
 import java.net.URI
 import java.net.URLDecoder
 
+/** A Reddit post id with its subreddit when the URL path names it. */
+internal data class RedditPostRef(
+    val id: String,
+    val subreddit: String? = null,
+)
+
 /** Reddit URL parsing shared by the downloader and post parser. */
 internal object RedditUrl {
     private val postId = Regex("^[A-Za-z0-9]{4,16}$")
@@ -12,31 +18,39 @@ internal object RedditUrl {
 
     private val imageExtensions = setOf(".jpg", ".jpeg", ".png", ".webp", ".gif")
 
-    fun postId(uri: URI): String? {
+    fun postRef(uri: URI): RedditPostRef? {
         val host = uri.host?.lowercase() ?: return null
         val parts = pathParts(uri)
         if (parts.isEmpty()) {
             return null
         }
         if (host == "redd.it") {
-            return parts[0].takeIf { postId.matches(it) }
+            return parts[0].takeIf { postId.matches(it) }?.let(::RedditPostRef)
         }
         if (!isRedditHost(host)) {
             return null
         }
         over18Destination(uri)?.let { destination ->
             val destinationUri = runCatching { URI(destination) }.getOrNull() ?: return null
-            return postId(destinationUri)
+            return postRef(destinationUri)
         }
         for (index in 0 until parts.size - 1) {
             val marker = parts[index]
             val isPostPath = marker.equals("comments", true) || marker.equals("gallery", true)
             if (isPostPath && postId.matches(parts[index + 1])) {
-                return parts[index + 1]
+                val subreddit =
+                    if (index >= 2 && parts[index - 2].equals("r", true)) {
+                        parts[index - 1]
+                    } else {
+                        null
+                    }
+                return RedditPostRef(parts[index + 1], subreddit)
             }
         }
         return null
     }
+
+    fun postId(uri: URI): String? = postRef(uri)?.id
 
     fun videoId(uri: URI): String? {
         val host = uri.host?.lowercase() ?: return null
