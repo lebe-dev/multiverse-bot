@@ -74,11 +74,16 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -125,8 +130,15 @@ fun LibraryScreen(
 
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
-    val chromeCollapsed = rememberCollapsedChrome(state.layout, state.filter, listState, gridState)
-    LaunchedEffect(chromeCollapsed) { onChromeVisibilityChanged(!chromeCollapsed) }
+    val chromeState =
+        rememberChromeScrollState(
+            layout = state.layout,
+            filter = state.filter,
+            isEmpty = state.visibleItems.isEmpty(),
+            listState = listState,
+            gridState = gridState,
+        )
+    LaunchedEffect(chromeState.collapsed) { onChromeVisibilityChanged(!chromeState.collapsed) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -135,7 +147,7 @@ fun LibraryScreen(
         topBar = {
             Column(Modifier.fillMaxWidth().statusBarsPadding()) {
                 AnimatedVisibility(
-                    visible = !chromeCollapsed,
+                    visible = !chromeState.collapsed,
                     enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
                     exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
                 ) {
@@ -168,7 +180,8 @@ fun LibraryScreen(
             modifier =
                 Modifier
                     .padding(contentPadding)
-                    .fillMaxSize(),
+                    .fillMaxSize()
+                    .nestedScroll(chromeState.nestedScrollConnection),
         ) {
             FilterChips(selected = state.filter, onFilter = callbacks.onFilter)
             if (state.visibleItems.isEmpty()) {
@@ -369,32 +382,86 @@ private fun FilterChips(
 }
 
 /**
- * Tracks whether the top chrome should be collapsed for the current scroll position.
+ * Tracks whether the top chrome should be collapsed for the current scroll gesture.
  *
- * The chrome collapses while the content moves down and expands when it moves up or reaches the top.
+ * Uses [NestedScrollConnection] so viewport-size changes when the bars collapse or expand do not
+ * feed back into the collapsed state at the top or bottom scroll boundaries.
  */
+private class ChromeScrollState(
+    private val thresholdPx: Float,
+) {
+    var collapsed by mutableStateOf(false)
+    private var accumulatedDelta = 0f
+
+    val nestedScrollConnection =
+        object : NestedScrollConnection {
+            override fun onPreScroll(
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (available.y > 0f && collapsed) {
+                    accumulatedDelta = if (accumulatedDelta > 0f) accumulatedDelta + available.y else available.y
+                    if (accumulatedDelta > thresholdPx) {
+                        collapsed = false
+                        accumulatedDelta = 0f
+                    }
+                } else if (available.y < 0f && !collapsed && accumulatedDelta > 0f) {
+                    accumulatedDelta = 0f
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (consumed.y < 0f && !collapsed) {
+                    accumulatedDelta = if (accumulatedDelta < 0f) accumulatedDelta + consumed.y else consumed.y
+                    if (accumulatedDelta < -thresholdPx) {
+                        collapsed = true
+                        accumulatedDelta = 0f
+                    }
+                } else if (consumed.y > 0f && collapsed && accumulatedDelta < 0f) {
+                    accumulatedDelta = 0f
+                }
+                return Offset.Zero
+            }
+        }
+
+    fun reset() {
+        collapsed = false
+        accumulatedDelta = 0f
+    }
+}
+
 @Composable
-private fun rememberCollapsedChrome(
+private fun rememberChromeScrollState(
     layout: LibraryLayout,
     filter: LibraryFilter,
+    isEmpty: Boolean,
     listState: LazyListState,
     gridState: LazyGridState,
-): Boolean {
-    var collapsed by remember { mutableStateOf(false) }
-    LaunchedEffect(layout, filter) {
-        collapsed = false
+): ChromeScrollState {
+    val thresholdPx = with(LocalDensity.current) { SCROLL_CHROME_THRESHOLD_DP.dp.toPx() }
+    val chromeState = remember(thresholdPx) { ChromeScrollState(thresholdPx) }
+    LaunchedEffect(layout, filter, isEmpty) {
+        chromeState.reset()
+        if (isEmpty) return@LaunchedEffect
         var previous = scrollPosition(layout, listState, gridState)
-        snapshotFlow { scrollPosition(layout, listState, gridState) }.collect { current ->
+        snapshotFlow {
+            scrollPosition(layout, listState, gridState) to canScrollForward(layout, listState, gridState)
+        }.collect { (current, canScrollForward) ->
             val delta = current - previous
             previous = current
-            when {
-                current == 0L -> collapsed = false
-                delta > SCROLL_CHROME_THRESHOLD -> collapsed = true
-                delta < -SCROLL_CHROME_THRESHOLD -> collapsed = false
+            if (current == 0L && canScrollForward) {
+                chromeState.reset()
+            } else if (delta > thresholdPx) {
+                chromeState.collapsed = true
             }
         }
     }
-    return collapsed
+    return chromeState
 }
 
 private fun scrollPosition(
@@ -406,6 +473,17 @@ private fun scrollPosition(
         gridState.firstVisibleItemIndex * SCROLL_POSITION_SCALE + gridState.firstVisibleItemScrollOffset
     } else {
         listState.firstVisibleItemIndex * SCROLL_POSITION_SCALE + listState.firstVisibleItemScrollOffset
+    }
+
+private fun canScrollForward(
+    layout: LibraryLayout,
+    listState: LazyListState,
+    gridState: LazyGridState,
+): Boolean =
+    if (layout == LibraryLayout.GRID) {
+        gridState.canScrollForward
+    } else {
+        listState.canScrollForward
     }
 
 @Composable
@@ -1070,8 +1148,8 @@ private fun Platform.label(): String =
 
 private val Cobalt = Color(0xFF314AF2)
 
-/** Scroll distance in pixels that toggles the collapsed top chrome. */
-private const val SCROLL_CHROME_THRESHOLD = 32L
+/** Scroll distance in dp that toggles the collapsed top chrome. */
+private const val SCROLL_CHROME_THRESHOLD_DP = 24
 
 /** Rough pixel height of one list item, used to compare scroll positions across items. */
 private const val SCROLL_POSITION_SCALE = 100_000L

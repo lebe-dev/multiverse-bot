@@ -12,7 +12,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -144,6 +148,46 @@ class LibraryScreenTest {
         compose.onNodeWithText("Videos").assertIsDisplayed()
 
         compose.onNodeWithTag("library_grid").performScrollToIndex(0)
+        compose.waitForIdle()
+        compose.onNodeWithTag("library_storage_pill").assertIsDisplayed()
+    }
+
+    @Test
+    fun `scrolling to the bottom boundary keeps top controls collapsed`() {
+        val items = (1..30).map { testMedia("item$it") }
+        var chromeVisible = true
+        compose.setContent {
+            MaterialTheme {
+                LibraryScreen(
+                    state = LibraryUiState(items = items, now = testNow),
+                    header = {},
+                    onChromeVisibilityChanged = { chromeVisible = it },
+                )
+            }
+        }
+
+        compose.onNodeWithTag("library_grid").performScrollToIndex(29)
+        compose.waitForIdle()
+        assertFalse(chromeVisible)
+        compose.onNodeWithTag("library_storage_pill").assertDoesNotExist()
+
+        compose.onNodeWithTag("library_grid").performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        assertFalse(chromeVisible)
+        compose.onNodeWithTag("library_storage_pill").assertDoesNotExist()
+
+        compose.onNodeWithTag("library_grid").performTouchInput { swipeDown() }
+        compose.waitForIdle()
+        assertTrue(chromeVisible)
+        compose.onNodeWithTag("library_storage_pill").assertIsDisplayed()
+    }
+
+    @Test
+    fun `scrolling down on a non-scrollable list keeps top controls visible`() {
+        val items = listOf(testMedia("only"))
+        setContent(LibraryUiState(items = items, now = testNow))
+
+        compose.onNodeWithTag("library_grid").performTouchInput { swipeUp() }
         compose.waitForIdle()
         compose.onNodeWithTag("library_storage_pill").assertIsDisplayed()
     }
