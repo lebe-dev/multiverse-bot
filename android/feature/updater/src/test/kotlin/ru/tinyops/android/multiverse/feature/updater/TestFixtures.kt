@@ -8,6 +8,7 @@ import ru.tinyops.android.multiverse.core.domain.AppSettings
 import ru.tinyops.android.multiverse.core.domain.SemVer
 import ru.tinyops.android.multiverse.core.domain.SettingsRepository
 import ru.tinyops.android.multiverse.feature.updater.release.GitHubRelease
+import ru.tinyops.android.multiverse.feature.updater.release.ReleaseSelector
 import java.time.Instant
 
 /** In-memory ETag storage. */
@@ -52,7 +53,7 @@ fun release(
     title: String = "Release $tag",
 ): GitHubRelease =
     GitHubRelease(
-        tagName = tag,
+        tagName = ReleaseSelector.TAG_PREFIX + tag,
         title = title,
         body = body,
         draft = draft,

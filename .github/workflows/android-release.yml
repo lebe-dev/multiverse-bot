@@ -3,11 +3,11 @@ name: Android Release
 on:
   push:
     tags:
-      - "[0-9]+.[0-9]+.[0-9]+*"
+      - "android-[0-9]+.[0-9]+.[0-9]+*"
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to preview, defaults to the VERSION file"
+        description: "Release tag to preview, defaults to android-<VERSION-ANDROID>"
         required: false
         type: string
 
@@ -49,18 +49,18 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          version="$(tr -d '[:space:]' < VERSION)"
-          tag="${INPUT_TAG:-$version}"
-          if ! [[ "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
+          version="$(tr -d '[:space:]' < VERSION-ANDROID)"
+          tag="${INPUT_TAG:-android-$version}"
+          if ! [[ "$tag" =~ ^android-[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
             echo "invalid release tag: $tag" >&2
             exit 1
           fi
-          if [ "$tag" != "$version" ]; then
-            echo "tag $tag does not match VERSION $version" >&2
+          if [ "$tag" != "android-$version" ]; then
+            echo "tag $tag does not match android-$version from VERSION-ANDROID" >&2
             exit 1
           fi
           prerelease=false
-          case "$tag" in
+          case "$version" in
             *-*) prerelease=true ;;
           esac
           publish=false
@@ -69,11 +69,13 @@ jobs:
           fi
           {
             echo "RELEASE_TAG=$tag"
+            echo "RELEASE_VERSION=$version"
             echo "PRERELEASE=$prerelease"
             echo "PUBLISH=$publish"
           } >> "$GITHUB_ENV"
           {
             echo "tag=$tag"
+            echo "version=$version"
             echo "prerelease=$prerelease"
             echo "publish=$publish"
           } >> "$GITHUB_OUTPUT"
@@ -132,7 +134,7 @@ jobs:
               echo "missing APK for $abi" >&2
               exit 1
             fi
-            cp "$src" "$dist/multiverse-android-$RELEASE_TAG-$abi.apk"
+            cp "$src" "$dist/multiverse-android-$RELEASE_VERSION-$abi.apk"
           done
           if [ "$PUBLISH" = "true" ] && find "$out" -maxdepth 1 -type f -name "*-unsigned.apk" | grep -q .; then
             echo "release APKs are unsigned" >&2
@@ -140,7 +142,7 @@ jobs:
           fi
           (
             cd "$dist"
-            sha256sum multiverse-android-*.apk > "multiverse-android-$RELEASE_TAG-checksums.txt"
+            sha256sum multiverse-android-*.apk > "multiverse-android-$RELEASE_VERSION-checksums.txt"
           )
           ls -l "$dist"
 
@@ -148,7 +150,7 @@ jobs:
         if: steps.meta.outputs.publish != 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: multiverse-android-${{ steps.meta.outputs.tag }}-dry-run
+          name: multiverse-android-${{ steps.meta.outputs.version }}-dry-run
           path: ${{ runner.temp }}/dist/*
           if-no-files-found: error
           retention-days: 7

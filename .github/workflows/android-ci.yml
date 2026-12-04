@@ -4,14 +4,14 @@ on:
   pull_request:
     paths:
       - "android/**"
-      - "VERSION"
+      - "VERSION-ANDROID"
       - ".github/workflows/android-ci.yml"
   push:
     branches:
       - "**"
     paths:
       - "android/**"
-      - "VERSION"
+      - "VERSION-ANDROID"
       - ".github/workflows/android-ci.yml"
 
 permissions:

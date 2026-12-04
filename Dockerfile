@@ -2,7 +2,7 @@
 FROM golang:1.26-alpine AS builder
 
 ARG TARGETARCH
-# Version is read from the VERSION file, Build is the short git commit hash.
+# Version is read from the VERSION-BOT file, Build is the short git commit hash.
 # Both are passed by the CI/Justfile so the image does not need the .git directory.
 ARG VERSION=dev
 ARG BUILD=unknown

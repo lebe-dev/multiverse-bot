@@ -112,7 +112,7 @@ class UpdateCheckRunnerTest {
             """
             [
               {
-                "tag_name": "0.17.0",
+                "tag_name": "android-0.17.0",
                 "name": "Stable 0.17.0",
                 "body": "notes",
                 "draft": false,

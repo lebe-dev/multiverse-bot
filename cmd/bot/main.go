@@ -35,7 +35,7 @@ import (
 )
 
 // Version and Build are injected at build time via -ldflags "-X main.Version=... -X main.Build=...".
-// Version is read from the VERSION file, Build is the short git commit hash.
+// Version is read from the VERSION-BOT file, Build is the short git commit hash.
 var (
 	Version = "dev"
 	Build   = "unknown"

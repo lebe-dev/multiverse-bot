@@ -96,6 +96,13 @@ class ReleaseSelectorTest {
     }
 
     @Test
+    fun `skips releases without the android tag prefix`() {
+        val botTagged = release("0.18.0").copy(tagName = "0.18.0")
+
+        assertNull(ReleaseSelector.select(listOf(botTagged), installed, arm64Device, includePrereleases = false))
+    }
+
+    @Test
     fun `skips releases without an android apk`() {
         val botOnly = release("0.18.0", assets = listOf(asset("multiverse-bot-linux-amd64")))
         val android = release("0.17.0")

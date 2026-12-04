@@ -9,7 +9,7 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
-val versionFile = rootProject.file("../VERSION")
+val versionFile = rootProject.file("../VERSION-ANDROID")
 val appVersionName: String = versionFile.readText().trim()
 
 val gitHash: String =

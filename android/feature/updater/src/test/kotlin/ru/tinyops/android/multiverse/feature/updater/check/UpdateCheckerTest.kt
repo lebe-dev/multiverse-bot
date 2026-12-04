@@ -180,7 +180,7 @@ class UpdateCheckerTest {
             """
             [
               {
-                "tag_name": "0.18.0-beta.1",
+                "tag_name": "android-0.18.0-beta.1",
                 "name": "Beta 0.18.0",
                 "body": "beta notes",
                 "draft": false,
@@ -200,7 +200,7 @@ class UpdateCheckerTest {
                 ]
               },
               {
-                "tag_name": "0.17.0",
+                "tag_name": "android-0.17.0",
                 "name": "Stable 0.17.0",
                 "body": "stable notes",
                 "draft": false,
@@ -220,8 +220,8 @@ class UpdateCheckerTest {
                 ]
               },
               {
-                "tag_name": "0.17.0-go",
-                "name": "Bot 0.17.0",
+                "tag_name": "0.19.0",
+                "name": "Bot 0.19.0",
                 "body": "",
                 "draft": false,
                 "prerelease": false,

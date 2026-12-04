@@ -1,8 +1,9 @@
-# Version from VERSION file, build number from git short commit hash
+# Bot and Android versions live in separate files, build number from git short commit hash
 
-app_version := `cat VERSION`
+bot_version := `cat VERSION-BOT`
+android_version := `cat VERSION-ANDROID`
 app_build := `git rev-parse --short HEAD 2>/dev/null || echo unknown`
-dev_version := app_version + "-" + app_build
+bot_dev_version := bot_version + "-" + app_build
 image := "tinyops/multiverse-bot"
 android_keystore := env_var_or_default("ANDROID_KEYSTORE_PATH", env_var("HOME") + "/.android-signing/multiverse-release.jks")
 android_key_alias := env_var_or_default("ANDROID_KEY_ALIAS", "multiverse")
@@ -43,7 +44,7 @@ test name="./...":
     go test -v -race {{ name }}
 
 build: lint test
-    go build -ldflags="-X main.Version={{ app_version }} -X main.Build={{ app_build }}" -o bin/multiverse-bot ./cmd/bot
+    go build -ldflags="-X main.Version={{ bot_version }} -X main.Build={{ app_build }}" -o bin/multiverse-bot ./cmd/bot
 
 ########################################
 # ANDROID
@@ -132,7 +133,7 @@ release-android: lint-android test-android
         exit 1
     fi
 
-    osascript -e 'display dialog "Confirm signed release APK build for {{ app_version }} ({{ app_build }})?" with title "Android Release Signing" buttons {"Cancel", "Sign"} default button "Sign"' >/dev/null
+    osascript -e 'display dialog "Confirm signed release APK build for {{ android_version }} ({{ app_build }})?" with title "Android Release Signing" buttons {"Cancel", "Sign"} default button "Sign"' >/dev/null
 
     export ANDROID_KEYSTORE_PATH="{{ android_keystore }}"
     export ANDROID_KEY_ALIAS="{{ android_key_alias }}"
@@ -164,34 +165,34 @@ stop-dev-image:
 
 build-release-image: lint test
     docker build --progress=plain --platform=linux/amd64 \
-        --build-arg VERSION={{ app_version }} \
+        --build-arg VERSION={{ bot_version }} \
         --build-arg BUILD={{ app_build }} \
-        -t {{ image }}:{{ app_version }} -t {{ image }}:latest .
+        -t {{ image }}:{{ bot_version }} -t {{ image }}:latest .
 
 release: build-release-image
-    docker push {{ image }}:{{ app_version }}
+    docker push {{ image }}:{{ bot_version }}
     docker push {{ image }}:latest
 
-# Run the {VERSION} image on the server (compose must use ${IMAGE_TAG:-latest})
+# Run the {BOT VERSION} image on the server (compose must use ${IMAGE_TAG:-latest})
 deploy:
-    ssh kaiman 'cd /opt/multiverse-bot && export IMAGE_TAG={{ app_version }} && docker compose pull && docker compose down && docker compose up -d'
+    ssh kaiman 'cd /opt/multiverse-bot && export IMAGE_TAG={{ bot_version }} && docker compose pull && docker compose down && docker compose up -d'
 
 ########################################
 # DEV RELEASE
 ########################################
 
-# Build and push {VERSION}-{GIT SHORT HASH} image without touching latest
+# Build and push {BOT VERSION}-{GIT SHORT HASH} image without touching latest
 release-dev: lint test
     docker build --progress=plain --platform=linux/amd64 \
-        --build-arg VERSION={{ dev_version }} \
+        --build-arg VERSION={{ bot_dev_version }} \
         --build-arg BUILD={{ app_build }} \
-        -t {{ image }}:{{ dev_version }} .
-    docker push {{ image }}:{{ dev_version }}
+        -t {{ image }}:{{ bot_dev_version }} .
+    docker push {{ image }}:{{ bot_dev_version }}
 
 # The dev image is amd64-only, so the pull pins the platform to work on arm64 hosts.
-# Point latest at the {VERSION}-{GIT SHORT HASH} image and run it on the server
+# Point latest at the {BOT VERSION}-{GIT SHORT HASH} image and run it on the server
 deploy-dev:
-    docker pull --platform=linux/amd64 {{ image }}:{{ dev_version }}
-    docker tag {{ image }}:{{ dev_version }} {{ image }}:latest
+    docker pull --platform=linux/amd64 {{ image }}:{{ bot_dev_version }}
+    docker tag {{ image }}:{{ bot_dev_version }} {{ image }}:latest
     docker push {{ image }}:latest
-    ssh kaiman 'cd /opt/multiverse-bot && export IMAGE_TAG={{ dev_version }} && docker compose pull && docker compose down && docker compose up -d'
+    ssh kaiman 'cd /opt/multiverse-bot && export IMAGE_TAG={{ bot_dev_version }} && docker compose pull && docker compose down && docker compose up -d'

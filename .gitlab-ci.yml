@@ -10,7 +10,7 @@ variables:
   DOCKER_TLS_CERTDIR: ""
 
 before_script:
-  - export APP_VERSION=$(grep 'const Version = ' cmd/bot/main.go | cut -d'"' -f2)
+  - export APP_VERSION=$(cat VERSION-BOT)
 
 test:
   stage: test

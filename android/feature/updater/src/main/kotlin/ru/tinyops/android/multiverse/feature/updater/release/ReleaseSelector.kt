@@ -7,6 +7,7 @@ import ru.tinyops.android.multiverse.feature.updater.ReleaseAsset
 /**
  * Picks the newest installable release from the shared release feed.
  *
+ * Android releases are tagged `android-<version>` so they never collide with bot tags.
  * Asset names follow `multiverse-android-<version>-<abi>.apk` and
  * `multiverse-android-<version>-checksums.txt`. A release without a checksum file is
  * skipped because its APK cannot be verified.
@@ -17,7 +18,11 @@ object ReleaseSelector {
 
     const val UNIVERSAL_ABI = "universal"
 
+    /** Tags of releases published by the Android workflow. */
+    const val TAG_PREFIX = "android-"
+
     private const val ASSET_PREFIX = "multiverse-android-"
+
     private const val CHECKSUMS_SUFFIX = "-checksums.txt"
 
     private val apkPattern =
@@ -51,7 +56,10 @@ object ReleaseSelector {
         if (!includePrereleases && release.prerelease) {
             return null
         }
-        val version = SemVer.parseOrNull(release.tagName) ?: return null
+        if (!release.tagName.startsWith(TAG_PREFIX)) {
+            return null
+        }
+        val version = SemVer.parseOrNull(release.tagName.removePrefix(TAG_PREFIX)) ?: return null
         if (!includePrereleases && !version.isStable) {
             return null
         }
