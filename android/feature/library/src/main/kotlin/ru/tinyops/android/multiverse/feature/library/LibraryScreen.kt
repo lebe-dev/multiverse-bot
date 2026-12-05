@@ -1,6 +1,8 @@
 package ru.tinyops.android.multiverse.feature.library
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -9,6 +11,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,6 +77,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -83,6 +87,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -91,6 +96,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import coil3.compose.AsyncImage
 import ru.tinyops.android.multiverse.core.domain.DownloadedMedia
 import ru.tinyops.android.multiverse.core.domain.MediaType
@@ -130,24 +136,27 @@ fun LibraryScreen(
 
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
+    val isEmpty = state.visibleEntries.isEmpty()
     val chromeState =
         rememberChromeScrollState(
             layout = state.layout,
             filter = state.filter,
-            isEmpty = state.visibleItems.isEmpty(),
+            isEmpty = isEmpty,
             listState = listState,
             gridState = gridState,
         )
-    LaunchedEffect(chromeState.collapsed) { onChromeVisibilityChanged(!chromeState.collapsed) }
+    val chromeVisible = !chromeState.collapsed
+    val chromeTransition = updateTransition(chromeVisible, label = "library_chrome")
+    LaunchedEffect(chromeVisible) { onChromeVisibilityChanged(chromeVisible) }
 
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().statusBarsPadding(),
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
-            Column(Modifier.fillMaxWidth().statusBarsPadding()) {
-                AnimatedVisibility(
-                    visible = !chromeState.collapsed,
+            Column(Modifier.fillMaxWidth()) {
+                chromeTransition.AnimatedVisibility(
+                    visible = { it },
                     enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
                     exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
                 ) {
@@ -179,12 +188,12 @@ fun LibraryScreen(
         Column(
             modifier =
                 Modifier
-                    .padding(contentPadding)
                     .fillMaxSize()
+                    .libraryViewport(contentPadding, chromeTransition)
                     .nestedScroll(chromeState.nestedScrollConnection),
         ) {
             FilterChips(selected = state.filter, onFilter = callbacks.onFilter)
-            if (state.visibleItems.isEmpty()) {
+            if (isEmpty) {
                 EmptyLibrary(retentionDays = state.retentionDays, modifier = Modifier.weight(1f))
             } else if (state.layout == LibraryLayout.GRID) {
                 LibraryGrid(
@@ -237,6 +246,25 @@ fun LibraryScreen(
         )
     }
 }
+
+private fun Modifier.libraryViewport(
+    padding: PaddingValues,
+    chromeTransition: Transition<Boolean>,
+): Modifier =
+    padding(
+        object : PaddingValues by padding {
+            override fun calculateTopPadding() = 0.dp
+        },
+    ).clipToBounds()
+        .layout { measurable, constraints ->
+            val top = padding.calculateTopPadding().roundToPx()
+            // Move the content below the header while keeping the lazy viewport height stable during animation.
+            val reservedTop = if (chromeTransition.currentState && chromeTransition.targetState) top else 0
+            val content = measurable.measure(constraints.offset(vertical = -reservedTop))
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                content.placeWithLayer(0, top)
+            }
+        }
 
 @Composable
 private fun StoragePillButton(
@@ -391,7 +419,10 @@ private class ChromeScrollState(
     private val thresholdPx: Float,
 ) {
     var collapsed by mutableStateOf(false)
+        private set
     private var accumulatedDelta = 0f
+    private var lastSettledIndex: Int? = null
+    private var receivedScrollDelta = false
 
     val nestedScrollConnection =
         object : NestedScrollConnection {
@@ -400,12 +431,12 @@ private class ChromeScrollState(
                 source: NestedScrollSource,
             ): Offset {
                 if (available.y > 0f && collapsed) {
-                    accumulatedDelta = if (accumulatedDelta > 0f) accumulatedDelta + available.y else available.y
+                    accumulatedDelta += available.y
                     if (accumulatedDelta > thresholdPx) {
                         collapsed = false
                         accumulatedDelta = 0f
                     }
-                } else if (available.y < 0f && !collapsed && accumulatedDelta > 0f) {
+                } else if (available.y != 0f && (available.y > 0f) != collapsed) {
                     accumulatedDelta = 0f
                 }
                 return Offset.Zero
@@ -416,22 +447,33 @@ private class ChromeScrollState(
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
+                if (consumed.y != 0f) receivedScrollDelta = true
                 if (consumed.y < 0f && !collapsed) {
-                    accumulatedDelta = if (accumulatedDelta < 0f) accumulatedDelta + consumed.y else consumed.y
+                    accumulatedDelta += consumed.y
                     if (accumulatedDelta < -thresholdPx) {
                         collapsed = true
                         accumulatedDelta = 0f
                     }
-                } else if (consumed.y > 0f && collapsed && accumulatedDelta < 0f) {
-                    accumulatedDelta = 0f
                 }
                 return Offset.Zero
             }
         }
 
-    fun reset() {
-        collapsed = false
-        accumulatedDelta = 0f
+    fun onScrollSettled(
+        firstVisibleItemIndex: Int,
+        atStart: Boolean,
+    ) {
+        val previousIndex = lastSettledIndex
+        if (atStart) {
+            collapsed = false
+            accumulatedDelta = 0f
+        } else if (!receivedScrollDelta && previousIndex != null && firstVisibleItemIndex > previousIndex) {
+            // Accessibility scroll-to-index can jump without dispatching nested scroll deltas.
+            collapsed = true
+            accumulatedDelta = 0f
+        }
+        receivedScrollDelta = false
+        lastSettledIndex = firstVisibleItemIndex
     }
 }
 
@@ -444,47 +486,24 @@ private fun rememberChromeScrollState(
     gridState: LazyGridState,
 ): ChromeScrollState {
     val thresholdPx = with(LocalDensity.current) { SCROLL_CHROME_THRESHOLD_DP.dp.toPx() }
-    val chromeState = remember(thresholdPx) { ChromeScrollState(thresholdPx) }
-    LaunchedEffect(layout, filter, isEmpty) {
-        chromeState.reset()
+    val chromeState = remember(thresholdPx, layout, filter, isEmpty) { ChromeScrollState(thresholdPx) }
+    LaunchedEffect(chromeState) {
         if (isEmpty) return@LaunchedEffect
-        var previous = scrollPosition(layout, listState, gridState)
+        val isGrid = layout == LibraryLayout.GRID
+        val scrollState: ScrollableState = if (isGrid) gridState else listState
         snapshotFlow {
-            scrollPosition(layout, listState, gridState) to canScrollForward(layout, listState, gridState)
-        }.collect { (current, canScrollForward) ->
-            val delta = current - previous
-            previous = current
-            if (current == 0L && canScrollForward) {
-                chromeState.reset()
-            } else if (delta > thresholdPx) {
-                chromeState.collapsed = true
+            if (scrollState.isScrollInProgress) {
+                null
+            } else {
+                val index = if (isGrid) gridState.firstVisibleItemIndex else listState.firstVisibleItemIndex
+                index to (!scrollState.canScrollBackward && scrollState.canScrollForward)
             }
+        }.collect { position ->
+            if (position != null) chromeState.onScrollSettled(position.first, position.second)
         }
     }
     return chromeState
 }
-
-private fun scrollPosition(
-    layout: LibraryLayout,
-    listState: LazyListState,
-    gridState: LazyGridState,
-): Long =
-    if (layout == LibraryLayout.GRID) {
-        gridState.firstVisibleItemIndex * SCROLL_POSITION_SCALE + gridState.firstVisibleItemScrollOffset
-    } else {
-        listState.firstVisibleItemIndex * SCROLL_POSITION_SCALE + listState.firstVisibleItemScrollOffset
-    }
-
-private fun canScrollForward(
-    layout: LibraryLayout,
-    listState: LazyListState,
-    gridState: LazyGridState,
-): Boolean =
-    if (layout == LibraryLayout.GRID) {
-        gridState.canScrollForward
-    } else {
-        listState.canScrollForward
-    }
 
 @Composable
 private fun LibraryGrid(
@@ -1150,9 +1169,6 @@ private val Cobalt = Color(0xFF314AF2)
 
 /** Scroll distance in dp that toggles the collapsed top chrome. */
 private const val SCROLL_CHROME_THRESHOLD_DP = 24
-
-/** Rough pixel height of one list item, used to compare scroll positions across items. */
-private const val SCROLL_POSITION_SCALE = 100_000L
 
 private val LibraryFilter.labelRes: Int
     get() =

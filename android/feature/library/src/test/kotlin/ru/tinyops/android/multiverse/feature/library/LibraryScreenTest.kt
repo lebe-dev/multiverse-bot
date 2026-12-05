@@ -153,6 +153,32 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun `collapsing the header moves the grid without resizing it every frame`() {
+        val items = (1..30).map { testMedia("item$it") }
+        setContent(LibraryUiState(items = items, now = testNow))
+        val grid = compose.onNodeWithTag("library_grid")
+        val expandedHeight = grid.fetchSemanticsNode().size.height
+
+        compose.mainClock.autoAdvance = false
+        try {
+            grid.performScrollToIndex(20)
+            compose.mainClock.advanceTimeBy(64)
+            val start = grid.fetchSemanticsNode()
+            val movingHeight = start.size.height
+            val movingTop = start.positionInRoot.y
+
+            compose.mainClock.advanceTimeBy(64)
+            val later = grid.fetchSemanticsNode()
+
+            assertTrue(movingHeight > expandedHeight)
+            assertEquals(movingHeight, later.size.height)
+            assertTrue(later.positionInRoot.y < movingTop)
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
     fun `scrolling to the bottom boundary keeps top controls collapsed`() {
         val items = (1..30).map { testMedia("item$it") }
         var chromeVisible = true
@@ -190,6 +216,22 @@ class LibraryScreenTest {
         compose.onNodeWithTag("library_grid").performTouchInput { swipeUp() }
         compose.waitForIdle()
         compose.onNodeWithTag("library_storage_pill").assertIsDisplayed()
+    }
+
+    @Test
+    fun `reversing a list scroll restores the top controls away from the first item`() {
+        val items = (1..50).map { testMedia("item$it") }
+        setContent(LibraryUiState(items = items, layout = LibraryLayout.LIST, now = testNow))
+
+        val list = compose.onNodeWithTag("library_list")
+        list.performScrollToIndex(30)
+        compose.onNodeWithTag("library_storage_pill").assertDoesNotExist()
+
+        list.performTouchInput { swipeDown(endY = centerY) }
+
+        compose.onNodeWithTag("library_storage_pill").assertIsDisplayed()
+        compose.onNodeWithText("Videos").assertIsDisplayed()
+        compose.onNodeWithText("Item item1").assertDoesNotExist()
     }
 
     @Test

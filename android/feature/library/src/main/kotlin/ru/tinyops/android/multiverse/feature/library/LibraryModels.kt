@@ -108,12 +108,12 @@ data class LibraryUiState(
         get() = visibleEntries.flatMap { it.items }
 
     /** Downloads represented as one card each. */
-    val entries: List<LibraryEntry>
-        get() = groupLibraryItems(items)
+    val entries: List<LibraryEntry> by lazy { groupLibraryItems(items) }
 
     /** Entries with at least one item matching the active filter. */
-    val visibleEntries: List<LibraryEntry>
-        get() = entries.filter { entry -> entry.items.any { filter.matches(it) } }
+    val visibleEntries: List<LibraryEntry> by lazy {
+        entries.filter { entry -> entry.items.any { filter.matches(it) } }
+    }
 
     val isEmpty: Boolean
         get() = items.isEmpty()
