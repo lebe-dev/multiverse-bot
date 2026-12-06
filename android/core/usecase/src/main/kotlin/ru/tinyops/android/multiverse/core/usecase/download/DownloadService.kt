@@ -259,7 +259,7 @@ class DownloadService(
                 PendingMedia(
                     itemId = UUID.randomUUID().toString(),
                     source = item,
-                    title = result.title.ifBlank { mediaFile.nameWithoutExtension },
+                    title = result.title.trim(),
                     description = result.description.trim(),
                     width = if (metadata.width > 0) metadata.width else item.width,
                     height = if (metadata.height > 0) metadata.height else item.height,

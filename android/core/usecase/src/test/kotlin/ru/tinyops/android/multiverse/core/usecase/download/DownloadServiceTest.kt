@@ -77,6 +77,17 @@ class DownloadServiceTest {
         }
 
     @Test
+    fun `blank backend title stays empty instead of falling back to filename`() =
+        runTest {
+            val fixture = fixture(withQuality = false, compositeTitle = "")
+
+            val outcome = fixture.service.download(DownloadRequest(url = "https://www.threads.com/share/BAeGmFHI3t"))
+
+            assertEquals("", outcome.items.single().title)
+            assertEquals("", fixture.library.saved.single().title)
+        }
+
+    @Test
     fun `default quality from settings is requested`() =
         runTest {
             val fixture = fixture(settings = AppSettings(defaultQuality = Quality.P480))
@@ -262,6 +273,7 @@ class DownloadServiceTest {
         compositeError: Throwable? = null,
         qualityError: Throwable? = null,
         withQuality: Boolean = true,
+        compositeTitle: String = "Clip",
     ): Fixture {
         val storage = FakeStorage(File(temp.toFile(), "work"))
         val library = FakeLibrary()
@@ -281,7 +293,7 @@ class DownloadServiceTest {
                 override fun sweepScratch(olderThan: Instant): Int = 0
             }
         val retention = RetentionService(library, settingsRepository, fileStore, clock)
-        val composite = FakeDownloader(mediaFile("clip.mp4"), platform, compositeError)
+        val composite = FakeDownloader(mediaFile("clip.mp4"), platform, compositeError, compositeTitle)
         val quality = FakeQualityDownloader(mediaFile("audio.m4a"), platform, qualityError)
         val engines =
             object : DownloadEngineProvider {
@@ -495,6 +507,7 @@ private class FakeDownloader(
     private val file: File,
     private val platform: Platform,
     private val error: Throwable? = null,
+    private val title: String = "Clip",
 ) : Downloader {
     var calls = 0
 
@@ -505,7 +518,7 @@ private class FakeDownloader(
         error?.let { throw it }
         return MediaResult(
             items = listOf(MediaItem(MediaType.VIDEO, file.absolutePath, size = file.length(), url = url)),
-            title = "Clip",
+            title = title,
             description = "Post text",
             platform = platform,
             url = url,
