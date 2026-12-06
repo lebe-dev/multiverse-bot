@@ -1,6 +1,7 @@
 package ru.tinyops.android.multiverse.feature.settings
 
 import ru.tinyops.android.multiverse.core.domain.AppSettings
+import ru.tinyops.android.multiverse.core.domain.DiagnosticLogEntry
 import ru.tinyops.android.multiverse.core.domain.ImportResult
 import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.domain.PlayerMode
@@ -71,6 +72,7 @@ data class SettingsUiState(
     val busy: Boolean = false,
     val importResult: ImportResult? = null,
     val message: SettingsMessage? = null,
+    val recentLogs: List<DiagnosticLogEntry> = emptyList(),
 ) {
     /** Cookie rows visible for the current Instagram toggle. */
     val visibleCookies: List<CookiePlatformStatus>

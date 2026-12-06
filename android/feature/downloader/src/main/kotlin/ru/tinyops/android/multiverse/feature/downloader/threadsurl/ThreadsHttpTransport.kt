@@ -4,6 +4,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import ru.tinyops.android.multiverse.core.network.HttpEngine
+import ru.tinyops.android.multiverse.core.network.HttpRequest
 
 /** Status code and Location header of a single HTTP hop. */
 data class ThreadsHttpResponse(
@@ -17,6 +19,29 @@ fun interface ThreadsHttpTransport {
         url: String,
         headers: Map<String, String>,
     ): ThreadsHttpResponse
+}
+
+/** [ThreadsHttpTransport] backed by an [HttpEngine] (e.g. Cronet for Chrome TLS). */
+class EngineThreadsHttpTransport(
+    private val engine: HttpEngine,
+) : ThreadsHttpTransport {
+    override suspend fun get(
+        url: String,
+        headers: Map<String, String>,
+    ): ThreadsHttpResponse {
+        val response =
+            engine.execute(
+                HttpRequest(
+                    url = url,
+                    headers = headers,
+                    followRedirects = false,
+                ),
+            )
+        return ThreadsHttpResponse(
+            statusCode = response.statusCode,
+            location = response.header("Location"),
+        )
+    }
 }
 
 /** [ThreadsHttpTransport] backed by an OkHttp client that does not follow redirects. */

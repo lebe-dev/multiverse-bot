@@ -17,9 +17,14 @@ class OkHttpHttpEngine(
     private val client: OkHttpClient = defaultClient(),
     override val userAgent: String = HttpEngines.MOBILE_USER_AGENT,
 ) : HttpEngine {
+    private val noRedirectClient: OkHttpClient by lazy {
+        client.newBuilder().followRedirects(false).followSslRedirects(false).build()
+    }
+
     override suspend fun execute(request: HttpRequest): HttpResponse =
         withContext(Dispatchers.IO) {
-            val call = client.newCall(toOkHttpRequest(request))
+            val activeClient = if (request.followRedirects) client else noRedirectClient
+            val call = activeClient.newCall(toOkHttpRequest(request))
             val cancelHandle = coroutineContext[Job]?.invokeOnCompletion { if (it != null) call.cancel() }
             try {
                 call.execute().use { response ->

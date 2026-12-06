@@ -141,6 +141,7 @@ fun SettingsRoute(
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshRecentLogs()
         if (updaterState.phase == UpdaterPhase.PERMISSION_REQUIRED) {
             updater.onPermissionResult()
         }

@@ -137,6 +137,28 @@ class ThreadsUrlCanonicalizerTest {
             assertTrue(error is DownloadError.DownloadFailed)
         }
 
+    @Test
+    fun `maps http 429 to rate limited`() =
+        runTest {
+            server.enqueue(MockResponse.Builder().code(429).body("").build())
+
+            val error = runCatching { canonicalizer.resolve(SHARE_URL) }.exceptionOrNull()
+
+            assertTrue(error is DownloadError.RateLimited)
+            assertTrue(error?.message.orEmpty().contains("429"))
+        }
+
+    @Test
+    fun `maps http 500 to download failed`() =
+        runTest {
+            server.enqueue(MockResponse.Builder().code(500).body("").build())
+
+            val error = runCatching { canonicalizer.resolve(SHARE_URL) }.exceptionOrNull()
+
+            assertTrue(error is DownloadError.DownloadFailed)
+            assertTrue(error?.message.orEmpty().contains("500"))
+        }
+
     private fun redirect(location: String) {
         server.enqueue(
             MockResponse.Builder()

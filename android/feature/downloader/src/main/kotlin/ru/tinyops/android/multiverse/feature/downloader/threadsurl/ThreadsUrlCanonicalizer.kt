@@ -70,6 +70,12 @@ class ThreadsUrlCanonicalizer(
 
         repeat(maxRedirects) {
             val response = fetch(current)
+            if (response.statusCode >= HTTP_ERROR_THRESHOLD) {
+                if (hasUnavailableHop(visited)) {
+                    return visited
+                }
+                throw httpStatusError(response.statusCode)
+            }
             val location = response.location
             if (response.statusCode !in REDIRECT_STATUS_CODES || location.isNullOrEmpty()) {
                 if (visited.isEmpty()) {
@@ -78,9 +84,7 @@ class ThreadsUrlCanonicalizer(
                 return visited
             }
 
-            val next =
-                current.toHttpUrl().resolve(location)?.toString()
-                    ?: throw DownloadError.DownloadFailed("threads: invalid redirect location: $location")
+            val next = nextHopUrl(current, location)
             visited += next
             if (canBeCanonicalized(next)) {
                 return visited
@@ -138,7 +142,35 @@ class ThreadsUrlCanonicalizer(
             is DownloadError.RateLimited -> DownloadError.RateLimited(message, this)
         }
 
+    private fun nextHopUrl(
+        current: String,
+        location: String,
+    ): String =
+        current.toHttpUrl().resolve(location)?.toString()
+            ?: throw DownloadError.DownloadFailed("threads: invalid redirect location: $location")
+
+    private fun hasUnavailableHop(visited: List<String>): Boolean =
+        visited.any { url ->
+            try {
+                ThreadsUrl.canonical(url)
+                false
+            } catch (ignored: DownloadError.ContentUnavailable) {
+                true
+            } catch (ignored: DownloadError) {
+                false
+            }
+        }
+
+    private fun httpStatusError(statusCode: Int): DownloadError =
+        if (statusCode == HTTP_TOO_MANY_REQUESTS) {
+            DownloadError.RateLimited("threads: resolve share link: HTTP $statusCode")
+        } else {
+            DownloadError.DownloadFailed("threads: resolve share link: HTTP $statusCode")
+        }
+
     private companion object {
+        const val HTTP_ERROR_THRESHOLD = 400
+        const val HTTP_TOO_MANY_REQUESTS = 429
         val REDIRECT_STATUS_CODES = setOf(301, 302, 303, 307, 308)
     }
 }

@@ -40,6 +40,7 @@ data class HttpRequest(
     val method: String = "GET",
     val headers: Map<String, String> = emptyMap(),
     val body: HttpRequestBody? = null,
+    val followRedirects: Boolean = true,
 )
 
 /** Response with the body buffered in memory. */

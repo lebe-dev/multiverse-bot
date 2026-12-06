@@ -64,6 +64,15 @@ fun buildDiagnosticsLog(
         appendLine("Updates: auto=${onOff(settings.autoUpdateEnabled)}, beta=${onOff(settings.betaChannelEnabled)}")
         appendLine("yt-dlp: ${state.ytdlpVersion ?: "unknown"}")
         appendLine("Sentry: ${onOff(settings.sentryEnabled)}")
+        if (state.recentLogs.isNotEmpty()) {
+            appendLine()
+            appendLine("Recent errors:")
+            state.recentLogs.forEach { entry ->
+                val typeSuffix = entry.errorType?.let { " ($it)" }.orEmpty()
+                val time = LOG_TIME.format(entry.timestamp)
+                appendLine("$time [${entry.level}/${entry.tag}]$typeSuffix: ${entry.message}")
+            }
+        }
     }
 }
 

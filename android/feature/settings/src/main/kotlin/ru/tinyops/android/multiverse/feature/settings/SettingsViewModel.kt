@@ -17,6 +17,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import ru.tinyops.android.multiverse.core.domain.AppSettings
 import ru.tinyops.android.multiverse.core.domain.CookieStore
+import ru.tinyops.android.multiverse.core.domain.DiagnosticLogEntry
+import ru.tinyops.android.multiverse.core.domain.DiagnosticLogStore
 import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.core.domain.ImportResult
 import ru.tinyops.android.multiverse.core.domain.MediaLibraryStore
@@ -47,6 +49,7 @@ class SettingsViewModel
         private val watcherScheduler: WatcherScheduler,
         private val ytdlp: YtDlpRuntimeUpdater,
         private val errorReporter: ErrorReporter = ErrorReporter.NOOP,
+        private val diagnosticLogStore: DiagnosticLogStore = DiagnosticLogStore.EMPTY,
     ) : ViewModel() {
         private data class Extras(
             val cookies: List<CookiePlatformStatus> = defaultCookieStatuses(),
@@ -55,6 +58,7 @@ class SettingsViewModel
             val busy: Boolean = false,
             val importResult: ImportResult? = null,
             val message: SettingsMessage? = null,
+            val recentLogs: List<DiagnosticLogEntry> = emptyList(),
         )
 
         private val extras = MutableStateFlow(Extras())
@@ -75,6 +79,7 @@ class SettingsViewModel
                     busy = extra.busy,
                     importResult = extra.importResult,
                     message = extra.message,
+                    recentLogs = extra.recentLogs,
                 )
             }.stateIn(
                 scope = viewModelScope,
@@ -85,6 +90,11 @@ class SettingsViewModel
         init {
             refreshCookies()
             refreshYtdlpVersion()
+            refreshRecentLogs()
+        }
+
+        fun refreshRecentLogs() {
+            extras.update { it.copy(recentLogs = diagnosticLogStore.recentEntries()) }
         }
 
         fun dismissMessage() {

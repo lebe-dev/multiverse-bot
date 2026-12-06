@@ -94,6 +94,29 @@ class OkHttpHttpEngineTest {
         }
 
     @Test
+    fun `execute with followRedirects false returns the redirect response`() =
+        runTest {
+            server.enqueue(
+                MockResponse.Builder()
+                    .code(302)
+                    .addHeader("Location", "/target")
+                    .build(),
+            )
+
+            val response =
+                engine.execute(
+                    HttpRequest(
+                        url = server.url("/start").toString(),
+                        followRedirects = false,
+                    ),
+                )
+
+            assertEquals(302, response.statusCode)
+            assertEquals("/target", response.header("Location"))
+            assertEquals(1, server.requestCount)
+        }
+
+    @Test
     fun `download streams the body to a file`() =
         runTest {
             server.enqueue(MockResponse.Builder().code(200).body("video-bytes").build())

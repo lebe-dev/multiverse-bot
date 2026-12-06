@@ -25,6 +25,7 @@ import ru.tinyops.android.multiverse.feature.downloader.savevids.SaveVidsDownloa
 import ru.tinyops.android.multiverse.feature.downloader.savevids.defaultSaveVidsClient
 import ru.tinyops.android.multiverse.feature.downloader.threads.ThreadsDirectDownloader
 import ru.tinyops.android.multiverse.feature.downloader.threadsandroid.ThreadsAndroidDownloader
+import ru.tinyops.android.multiverse.feature.downloader.threadsurl.EngineThreadsHttpTransport
 import ru.tinyops.android.multiverse.feature.downloader.threadsurl.ThreadsUrl
 import ru.tinyops.android.multiverse.feature.downloader.threadsurl.ThreadsUrlCanonicalizer
 import ru.tinyops.android.multiverse.feature.downloader.ytdlp.YoutubeDlInitializer
@@ -62,7 +63,9 @@ class AndroidDownloadEngineProvider
         private val redditApiClient: OkHttpClient by lazy { RedditDownloader.defaultApiClient() }
         private val redditCdnClient: OkHttpClient by lazy { RedditDownloader.defaultCdnClient() }
         private val saveVidsClient: OkHttpClient by lazy { defaultSaveVidsClient() }
-        private val threadsCanonicalizer: ThreadsUrlCanonicalizer by lazy { ThreadsUrlCanonicalizer() }
+        private val threadsCanonicalizer: ThreadsUrlCanonicalizer by lazy {
+            ThreadsUrlCanonicalizer(EngineThreadsHttpTransport(threadsEngine))
+        }
 
         override fun detector(settings: AppSettings): PlatformDetector = RegexPlatformDetector(platformGate(settings))
 
