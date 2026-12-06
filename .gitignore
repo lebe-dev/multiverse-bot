@@ -1,12 +1,12 @@
 /multiverse-bot
 .DS_Store
 *.md
-!/docs/*.md
+!/docs/**/*.md
+!/openspec/**/*.md
 !README.md
 !PLUGINS.md
 !DEV.md
 !CHANGELOG.md
-!.claude/rules/*.md
 /.env
 /bin
 /bot
