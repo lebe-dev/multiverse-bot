@@ -11,6 +11,8 @@ import org.junit.Test
 import ru.tinyops.android.multiverse.core.domain.DownloadError
 import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.network.OkHttpHttpEngine
+import ru.tinyops.android.multiverse.feature.downloader.threadsurl.ThreadsHttpResponse
+import ru.tinyops.android.multiverse.feature.downloader.threadsurl.ThreadsUrlCanonicalizer
 import java.io.File
 import java.net.URLDecoder
 import java.nio.file.Files
@@ -114,6 +116,34 @@ class LoveThreadsDownloaderTest {
         assertTrue(downloader.supports(Platform.THREADS))
         assertTrue(!downloader.supports(Platform.YOUTUBE))
     }
+
+    @Test
+    fun `falls back to raw share url when canonicalizer hits rate limit`() =
+        runTest {
+            val videoUrl = server.url("/dl/share.mp4").toString()
+            val data = """<ul><li><a title=\"Download Video\" href=\"$videoUrl\">video</a></li></ul>"""
+            server.enqueue(ok("""{"status":"ok","data":"$data"}"""))
+            server.enqueue(ok("video-bytes"))
+
+            val rateLimitedCanonicalizer =
+                ThreadsUrlCanonicalizer(
+                    transport = { _, _ -> ThreadsHttpResponse(statusCode = 429, location = null) },
+                )
+            val shareDownloader =
+                LoveThreadsDownloader(
+                    engine = OkHttpHttpEngine(),
+                    workDir = workDir,
+                    canonicalizer = rateLimitedCanonicalizer,
+                    apiUrl = server.url("/api/ajaxSearch").toString(),
+                )
+
+            val result = shareDownloader.downloadMedia("https://www.threads.com/share/BAeGmFHI3t")
+
+            assertEquals(1, result.items.size)
+            assertEquals("video-bytes", File(result.items[0].filePath).readText())
+            val form = formValues(server.takeRequest())
+            assertEquals("https://www.threads.com/share/BAeGmFHI3t", form["q"])
+        }
 
     private fun ok(body: String): MockResponse = MockResponse.Builder().code(200).body(body).build()
 

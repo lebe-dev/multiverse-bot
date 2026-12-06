@@ -12,6 +12,7 @@ import ru.tinyops.android.multiverse.core.domain.DownloadJobStore
 import ru.tinyops.android.multiverse.core.domain.DownloadMode
 import ru.tinyops.android.multiverse.core.domain.DownloadStatus
 import ru.tinyops.android.multiverse.core.domain.DownloadedMedia
+import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.core.domain.FormatSummary
 import ru.tinyops.android.multiverse.core.domain.MediaItem
 import ru.tinyops.android.multiverse.core.domain.MediaLibraryStore
@@ -46,6 +47,7 @@ class DownloadService(
     private val previews: MediaPreviewWriter,
     private val retention: RetentionService,
     private val reporter: DownloadErrorReporter,
+    private val errorReporter: ErrorReporter = ErrorReporter.NOOP,
     private val clock: Clock = Clock.systemUTC(),
 ) {
     private val active = ConcurrentHashMap<String, DownloadBackends>()
@@ -324,7 +326,11 @@ class DownloadService(
     }
 
     private fun report(error: Throwable) {
-        if (isReportable(error)) reporter.capture(error)
+        if (isReportable(error)) {
+            reporter.capture(error)
+        } else {
+            errorReporter.reportWarning("DownloadService", error.message ?: error.javaClass.simpleName, error)
+        }
     }
 
     private data class PendingMedia(

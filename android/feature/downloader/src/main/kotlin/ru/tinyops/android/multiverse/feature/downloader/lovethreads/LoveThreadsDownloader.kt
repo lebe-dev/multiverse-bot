@@ -10,6 +10,7 @@ import ru.tinyops.android.multiverse.core.network.HttpEngine
 import ru.tinyops.android.multiverse.core.network.HttpRequest
 import ru.tinyops.android.multiverse.core.network.HttpRequestBody
 import ru.tinyops.android.multiverse.feature.downloader.composite.MediaDownloader
+import ru.tinyops.android.multiverse.feature.downloader.threadsurl.ThreadsUrl
 import ru.tinyops.android.multiverse.feature.downloader.threadsurl.ThreadsUrlCanonicalizer
 import java.io.File
 import java.io.IOException
@@ -62,12 +63,20 @@ class LoveThreadsDownloader(
     private suspend fun canonicalize(url: String): String =
         try {
             canonicalizer.resolve(url)
-        } catch (error: DownloadError) {
-            throw error
         } catch (error: CancellationException) {
             throw error
+        } catch (error: DownloadError.RateLimited) {
+            if (ThreadsUrl.isShareLink(url)) url else throw error
+        } catch (error: DownloadError.DownloadFailed) {
+            if (ThreadsUrl.isShareLink(url)) url else throw error
+        } catch (error: DownloadError) {
+            throw error
         } catch (error: Exception) {
-            throw DownloadError.DownloadFailed("resolve threads URL: ${error.message}", error)
+            if (ThreadsUrl.isShareLink(url)) {
+                url
+            } else {
+                throw DownloadError.DownloadFailed("resolve threads URL: ${error.message}", error)
+            }
         }
 
     private suspend fun extractVideoUrls(postUrl: String): List<String> {

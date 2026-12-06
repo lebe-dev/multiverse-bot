@@ -8,6 +8,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import ru.tinyops.android.multiverse.core.domain.DownloadJobStore
+import ru.tinyops.android.multiverse.core.domain.ErrorReporter
 import ru.tinyops.android.multiverse.core.domain.MediaLibraryStore
 import ru.tinyops.android.multiverse.core.domain.MediaProber
 import ru.tinyops.android.multiverse.core.domain.MediaProcessor
@@ -59,6 +60,7 @@ object DownloadRuntimeModule {
         previews: MediaPreviewWriter,
         retention: RetentionService,
         reporter: DownloadErrorReporter,
+        errorReporter: ErrorReporter,
     ): DownloadService =
         DownloadService(
             settings = settings,
@@ -71,6 +73,7 @@ object DownloadRuntimeModule {
             previews = previews,
             retention = retention,
             reporter = reporter,
+            errorReporter = errorReporter,
             clock = Clock.systemUTC(),
         )
 }
