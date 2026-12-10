@@ -1292,17 +1292,20 @@ func (b *Bot) saveCookiesFromFile(c tele.Context, doc *tele.Document, pending pe
 	}
 	defer func() { _ = reader.Close() }()
 
-	data, err := io.ReadAll(io.LimitReader(reader, maxCookiesSize))
+	data, err := io.ReadAll(io.LimitReader(reader, maxCookiesSize+1))
 	if err != nil {
 		b.log.Error("failed to read cookie file", "user_id", c.Sender().ID, "error", err)
 		return c.Send("Не удалось прочитать файл.")
+	}
+	if len(data) > maxCookiesSize {
+		return c.Send("Файл слишком большой (макс. 1 МБ).")
 	}
 
 	return b.saveCookies(c, pending, data)
 }
 
 func (b *Bot) saveCookiesFromText(c tele.Context, pending pendingCookieUpload) error {
-	data := []byte(strings.TrimSpace(c.Text()))
+	data := []byte(c.Text())
 	if len(data) > maxCookiesSize {
 		return c.Send("Текст слишком большой (макс. 1 МБ).")
 	}
@@ -1310,17 +1313,17 @@ func (b *Bot) saveCookiesFromText(c tele.Context, pending pendingCookieUpload) e
 }
 
 func (b *Bot) saveCookies(c tele.Context, pending pendingCookieUpload, data []byte) error {
-	if !looksLikeNetscapeCookies(data) {
-		return c.Send("⚠️ Содержимое не похоже на Netscape cookies формат.\n" +
-			"Ожидается файл с заголовком <code># Netscape HTTP Cookie File</code> " +
-			"или строки, разделённые табуляцией.", &tele.SendOptions{ParseMode: tele.ModeHTML})
+	label, site := cookieLabel(pending.platform)
+	data, problem := prepareCookieUpload(data, site, time.Now())
+	if problem != "" {
+		return c.Send(fmt.Sprintf("%s Войдите в аккаунт %s, заново экспортируйте cookies в формате Netscape и отправьте их через /add_%s_cookies.",
+			problem, label, pending.platform))
 	}
 
 	if b.cookies == nil {
 		return c.Send("Хранилище cookies не настроено.")
 	}
 
-	label, _ := cookieLabel(pending.platform)
 	if pending.chatID != 0 {
 		if err := b.cookies.SaveChatCookies(context.Background(), pending.chatID, pending.platform, data); err != nil {
 			b.log.Error("failed to save chat cookies", "platform", pending.platform, "chat_id", pending.chatID, "error", err)
@@ -1337,23 +1340,6 @@ func (b *Bot) saveCookies(c tele.Context, pending pendingCookieUpload, data []by
 
 	b.log.Info("cookies updated", "platform", pending.platform, "size", len(data))
 	return c.Send(fmt.Sprintf("✅ %s cookies сохранены (%d байт).", label, len(data)))
-}
-
-func looksLikeNetscapeCookies(data []byte) bool {
-	text := string(data)
-	if strings.Contains(text, "# Netscape HTTP Cookie File") {
-		return true
-	}
-	for _, line := range strings.SplitN(text, "\n", 10) {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		if len(strings.Split(line, "\t")) >= 7 {
-			return true
-		}
-	}
-	return false
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
