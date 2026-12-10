@@ -15,12 +15,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Title
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -39,13 +43,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -162,6 +169,58 @@ private sealed interface SharePhase {
     ) : SharePhase
 }
 
+internal const val SHARE_REMOVE_TITLE_ROW_TAG = "share_remove_title_row"
+
+internal const val SHARE_REMOVE_TITLE_SWITCH_TAG = "share_remove_title_switch"
+
+internal const val SHARE_REMOVE_EMOJIS_ROW_TAG = "share_remove_emojis_row"
+
+internal const val SHARE_REMOVE_EMOJIS_SWITCH_TAG = "share_remove_emojis_switch"
+
+private const val DISABLED_CONTENT_ALPHA = 0.38f
+
+/**
+ * Caption toggles of the share sheet. Both are ephemeral: they start off and never reach app
+ * settings.
+ */
+@Stable
+internal class ShareCaptionToggleState {
+    var removeTitle by mutableStateOf(false)
+        private set
+
+    var removeEmojis by mutableStateOf(false)
+        private set
+
+    /** Caption options matching the current toggles. */
+    val options: ShareCaptionOptions
+        get() = ShareCaptionOptions(removeTitle = removeTitle, removeEmojis = removeEmojis)
+
+    /** Turns both toggles off. */
+    fun reset() {
+        removeTitle = false
+        removeEmojis = false
+    }
+
+    fun toggleRemoveTitle() {
+        removeTitle = !removeTitle
+    }
+
+    /** Ignores the change while [removeTitle] is set, so the remembered value survives it. */
+    fun toggleRemoveEmojis() {
+        if (!removeTitle) {
+            removeEmojis = !removeEmojis
+        }
+    }
+}
+
+/** Remembers the caption toggles and resets them to the default state when [sharedText] changes. */
+@Composable
+internal fun rememberShareCaptionToggleState(sharedText: String): ShareCaptionToggleState {
+    val state = remember { ShareCaptionToggleState() }
+    LaunchedEffect(sharedText) { state.reset() }
+    return state
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ShareSheetHost(
@@ -186,6 +245,7 @@ private fun ShareSheetHost(
     var deleteAfterShare by remember { mutableStateOf(false) }
     var phase by remember { mutableStateOf<SharePhase>(SharePhase.Resolving) }
     var message by remember { mutableStateOf<String?>(null) }
+    val captionToggles = rememberShareCaptionToggleState(sharedText)
 
     LaunchedEffect(sharedText) {
         val supported = detector.firstSupportedUrl(sharedText)
@@ -236,6 +296,7 @@ private fun ShareSheetHost(
         val target = url ?: return
         val selected = quality
         val removeAfterShare = deleteAfterShare
+        val captionOptions = captionToggles.options
         message = null
         phase = SharePhase.Downloading(0)
         scope.launch {
@@ -256,7 +317,7 @@ private fun ShareSheetHost(
                 }
             try {
                 ShareTargets.reportUsage(context)
-                openChooser(context, sharer, outcome.items, settings.current().includeCaptionOnShare)
+                openChooser(context, sharer, outcome.items, settings.current().includeCaptionOnShare, captionOptions)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -300,6 +361,7 @@ private fun ShareSheetHost(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -332,6 +394,7 @@ private fun ShareSheetHost(
             }
             if (phase == SharePhase.Ready || phase is SharePhase.Formats) {
                 MuteRow(muted = muted, onToggle = { muted = !muted })
+                ShareCaptionToggleRows(state = captionToggles)
                 DeleteAfterShareRow(
                     checked = deleteAfterShare,
                     onCheckedChange = ::setDeleteAfterShare,
@@ -377,22 +440,18 @@ private fun ShareSheetHost(
     }
 }
 
-private fun openChooser(
+internal fun openChooser(
     context: Context,
     sharer: MediaShareIntentFactory,
     items: List<DownloadedMedia>,
     includeCaption: Boolean,
+    options: ShareCaptionOptions = ShareCaptionOptions(),
 ) {
     val send = sharer.create(items, includeCaption = false)
     if (includeCaption) {
-        shareCaption(items)?.let { send.putExtra(Intent.EXTRA_TEXT, it) }
+        shareCaption(items, options)?.let { send.putExtra(Intent.EXTRA_TEXT, it) }
     }
-    items
-        .firstOrNull()
-        ?.title
-        ?.trim()
-        ?.takeIf { it.isNotEmpty() }
-        ?.let { send.putExtra(Intent.EXTRA_SUBJECT, it) }
+    shareSubject(items, options)?.let { send.putExtra(Intent.EXTRA_SUBJECT, it) }
     context.startActivity(Intent.createChooser(send, context.getString(R.string.share_chooser)))
 }
 
@@ -433,34 +492,98 @@ private fun MuteRow(
     muted: Boolean,
     onToggle: () -> Unit,
 ) {
+    ShareSwitchRow(
+        title = stringResource(R.string.share_mute),
+        hint = stringResource(R.string.share_mute_hint),
+        icon = Icons.AutoMirrored.Rounded.VolumeOff,
+        checked = muted,
+        onToggle = onToggle,
+    )
+}
+
+/** Caption toggles of the share sheet: title removal and emoji removal. */
+@Composable
+internal fun ShareCaptionToggleRows(
+    state: ShareCaptionToggleState,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ShareSwitchRow(
+            title = stringResource(R.string.share_remove_title),
+            hint = stringResource(R.string.share_remove_title_hint),
+            icon = Icons.Rounded.Title,
+            checked = state.removeTitle,
+            onToggle = { state.toggleRemoveTitle() },
+            rowTag = SHARE_REMOVE_TITLE_ROW_TAG,
+            switchTag = SHARE_REMOVE_TITLE_SWITCH_TAG,
+        )
+        ShareSwitchRow(
+            title = stringResource(R.string.share_remove_emojis),
+            hint = stringResource(R.string.share_remove_emojis_hint),
+            icon = Icons.Rounded.EmojiEmotions,
+            checked = state.removeEmojis,
+            onToggle = { state.toggleRemoveEmojis() },
+            rowTag = SHARE_REMOVE_EMOJIS_ROW_TAG,
+            switchTag = SHARE_REMOVE_EMOJIS_SWITCH_TAG,
+            enabled = !state.removeTitle,
+        )
+    }
+}
+
+@Composable
+private fun ShareSwitchRow(
+    title: String,
+    hint: String,
+    icon: ImageVector,
+    checked: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    rowTag: String? = null,
+    switchTag: String? = null,
+) {
+    val mutedColor = MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_CONTENT_ALPHA)
+    val labelColor = if (enabled) MaterialTheme.colorScheme.onSurface else mutedColor
+    val hintColor = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else mutedColor
+    val iconColor =
+        when {
+            !enabled -> mutedColor
+            checked -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        }
     Row(
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
-                .clickable(onClick = onToggle)
-                .padding(vertical = 4.dp),
+                .clickable(enabled = enabled, onClick = onToggle)
+                .padding(vertical = 4.dp)
+                .testTagIf(rowTag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.VolumeOff,
-            contentDescription = null,
-            tint = if (muted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Icon(imageVector = icon, contentDescription = null, tint = iconColor)
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(R.string.share_mute),
+                text = title,
                 style = MaterialTheme.typography.bodyLarge,
+                color = labelColor,
             )
             Text(
-                text = stringResource(R.string.share_mute_hint),
+                text = hint,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = hintColor,
             )
         }
-        Switch(checked = muted, onCheckedChange = { onToggle() })
+        Switch(
+            checked = checked,
+            onCheckedChange = { onToggle() },
+            enabled = enabled,
+            modifier = Modifier.testTagIf(switchTag),
+        )
     }
 }
+
+private fun Modifier.testTagIf(tag: String?): Modifier = if (tag == null) this else testTag(tag)
 
 @Composable
 private fun DeleteAfterShareRow(
