@@ -20,6 +20,10 @@
     <string name="share_choose_quality">Choose quality</string>
     <string name="share_mute">Remove sound</string>
     <string name="share_mute_hint">Download and share without audio</string>
+    <string name="share_remove_title">Remove title</string>
+    <string name="share_remove_title_hint">Keep only the link when sharing</string>
+    <string name="share_remove_emojis">Remove emojis</string>
+    <string name="share_remove_emojis_hint">Strip emojis from the caption</string>
     <string name="share_delete_after_share">Delete after sharing</string>
     <string name="share_share">Download and share</string>
     <string name="share_preparing">Preparing the file</string>
