@@ -5,7 +5,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.time.Instant
 
-/** Cookie data is empty or does not look like a Netscape cookie file. */
+/** An import has invalid Netscape data or no usable cookies for the selected platform. */
 class InvalidCookieDataException(message: String) : IllegalArgumentException(message)
 
 /** The platform does not accept cookies. */
@@ -13,14 +13,21 @@ class UnsupportedCookiePlatformException(
     val platform: Platform,
 ) : IllegalArgumentException("unsupported cookie platform: ${platform.key}")
 
-/** Minimal Netscape cookie file validation matching the bot importer. */
+/** Validates Netscape cookie imports and checks the expiry of stored cookies. */
 object NetscapeCookies {
     private const val HEADER = "# Netscape HTTP Cookie File"
     private const val FIELD_COUNT = 7
-    private const val SCAN_LINES = 20
-    private const val NAME_FIELD = 5
-    private const val EXPIRY_FIELD = 4
     private const val HTTP_ONLY_PREFIX = "#HttpOnly_"
+    private val expiryPattern = Regex("[0-9]+(?:\\.[0-9]+)?")
+    private val hostPattern = Regex("[a-z0-9-]+(?:\\.[a-z0-9-]+)*")
+    private val namePattern = Regex("[!#$%&'*+.^_\\x60|~0-9A-Za-z-]*")
+    private val platformHosts =
+        mapOf(
+            Platform.YOUTUBE to setOf("youtube.com"),
+            Platform.INSTAGRAM to setOf("instagram.com"),
+            Platform.THREADS to setOf("threads.com", "threads.net", "instagram.com"),
+            Platform.REDDIT to setOf("reddit.com"),
+        )
 
     /** Cookies that carry the session of a platform and decide whether its file is still usable. */
     private val sessionCookies: Map<Platform, Set<String>> =
@@ -44,20 +51,32 @@ object NetscapeCookies {
         )
 
     private data class Cookie(
+        val host: String,
         val name: String,
-        val expiry: Long,
-    )
+        val hasValue: Boolean,
+        val expiry: Double,
+    ) {
+        fun isCurrent(now: Instant): Boolean = expiry == 0.0 || expiry > now.epochSecond
+    }
 
-    /** True when [data] is text and contains the Netscape header or a tab-separated cookie line. */
-    fun looksLikeNetscape(data: ByteArray): Boolean {
-        val text = decodeText(data) ?: return false
-        if (text.contains(HEADER)) {
-            return true
+    fun prepareImport(
+        data: ByteArray,
+        platform: Platform,
+        now: Instant = Instant.now(),
+    ): ByteArray {
+        val text = decodeText(data).orEmpty()
+        val cookies =
+            cookieLines(text).map { line ->
+                parse(line) ?: throw InvalidCookieDataException("invalid Netscape cookie row")
+            }.toList()
+        if (cookies.none { it.isUsableFor(platform) && it.isCurrent(now) }) {
+            throw InvalidCookieDataException("no usable cookies for ${platform.key}")
         }
-        return text.lineSequence()
-            .take(SCAN_LINES)
-            .map { it.trim() }
-            .any { line -> line.isNotEmpty() && !line.startsWith("#") && line.split('\t').size >= FIELD_COUNT }
+        return if (text.startsWith(HEADER) || text.startsWith("# HTTP Cookie File")) {
+            text.toByteArray()
+        } else {
+            "$HEADER\n$text".toByteArray()
+        }
     }
 
     /**
@@ -71,30 +90,41 @@ object NetscapeCookies {
         platform: Platform,
         now: Instant = Instant.now(),
     ): Boolean {
-        val cookies = parse(data)
-        if (cookies.isEmpty()) return false
+        val text = decodeText(data) ?: return false
+        val cookies = cookieLines(text).mapNotNull(::parse).filter { it.isUsableFor(platform) }.toList()
 
         val sessionNames = sessionCookies[platform].orEmpty()
         val session = cookies.filter { it.name in sessionNames }
         val relevant = if (session.isEmpty()) cookies else session
-        if (relevant.none { it.expiry > 0 }) return false
-        if (relevant.any { it.expiry == 0L }) return false
-        return relevant.all { it.expiry <= now.epochSecond }
+        return relevant.isNotEmpty() && relevant.none { it.isCurrent(now) }
     }
 
-    private fun parse(data: ByteArray): List<Cookie> {
-        val text = decodeText(data) ?: return emptyList()
-        val cookies = mutableListOf<Cookie>()
-        text.lineSequence().forEach { raw ->
-            val line = raw.trim()
-            if (line.isEmpty()) return@forEach
-            if (line.startsWith("#") && !line.startsWith(HTTP_ONLY_PREFIX)) return@forEach
-            val fields = line.split('\t')
-            if (fields.size < FIELD_COUNT) return@forEach
-            val expiry = fields[EXPIRY_FIELD].trim().toLongOrNull() ?: return@forEach
-            cookies += Cookie(name = fields[NAME_FIELD].trim(), expiry = expiry)
-        }
-        return cookies
+    private fun Cookie.isUsableFor(platform: Platform): Boolean =
+        name.isNotEmpty() && hasValue && platformHosts[platform].orEmpty().any { host == it || host.endsWith(".$it") }
+
+    private fun cookieLines(text: String): Sequence<String> =
+        text.lineSequence()
+            .filter { it.isNotBlank() && (!it.startsWith("#") || it.startsWith(HTTP_ONLY_PREFIX)) }
+            .map { it.removePrefix(HTTP_ONLY_PREFIX) }
+
+    private fun parse(line: String): Cookie? {
+        val fields = line.split('\t')
+        if (fields.size != FIELD_COUNT || line.any { it.isISOControl() && it != '\t' }) return null
+
+        val (domain, includeSubdomains, path) = fields
+        val secure = fields[3]
+        val expires = fields[4]
+        val host = domain.removePrefix(".").lowercase()
+        if (!hostPattern.matches(host) || !path.startsWith("/") || !namePattern.matches(fields[5])) return null
+        if (includeSubdomains != (if (domain.startsWith(".")) "TRUE" else "FALSE")) return null
+        if (secure != "TRUE" && secure != "FALSE") return null
+        val expiry =
+            when {
+                expires.isEmpty() -> 0.0
+                expiryPattern.matches(expires) -> expires.toDoubleOrNull()?.takeIf { it.isFinite() } ?: return null
+                else -> return null
+            }
+        return Cookie(host, fields[5], fields[6].isNotBlank(), expiry)
     }
 
     private fun decodeText(data: ByteArray): String? {
@@ -107,6 +137,6 @@ object NetscapeCookies {
                 .onUnmappableCharacter(CodingErrorAction.REPORT)
                 .decode(ByteBuffer.wrap(data))
                 .toString()
-        }.getOrNull()
+        }.getOrNull()?.removePrefix("\uFEFF")?.trimStart('\r', '\n')
     }
 }

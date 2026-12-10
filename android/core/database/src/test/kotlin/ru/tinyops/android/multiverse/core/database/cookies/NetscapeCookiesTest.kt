@@ -1,6 +1,8 @@
 package ru.tinyops.android.multiverse.core.database.cookies
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -11,40 +13,57 @@ import java.time.Instant
 @RunWith(JUnit4::class)
 class NetscapeCookiesTest {
     @Test
-    fun `accepts a file with the netscape header`() {
-        assertTrue(NetscapeCookies.looksLikeNetscape("# Netscape HTTP Cookie File\n".toByteArray()))
+    fun `validates Netscape imports for each supported platform`() {
+        for (platform in CookieManager.SUPPORTED_PLATFORMS) {
+            val row = cookieLine(platform, expiry = 0)
+            val valid = "# a comment\r\n#HttpOnly_$row\r\n"
+            assertEquals(
+                "$header\n$valid",
+                NetscapeCookies.prepareImport("\uFEFF$valid".toByteArray(), platform, now).decodeToString(),
+            )
+            val otherPlatform = if (platform == Platform.YOUTUBE) Platform.REDDIT else Platform.YOUTUBE
+            val invalidInputs =
+                mapOf(
+                    "empty" to byteArrayOf(),
+                    "binary" to byteArrayOf(0, 1, 2, 0xFF.toByte()),
+                    "invalid UTF-8" to byteArrayOf(0xC3.toByte(), 0x28),
+                    "plain text" to "hello world".toByteArray(),
+                    "header and comments" to "$header\n# Exported cookies\n".toByteArray(),
+                    "truncated row" to "$header\n${row.substringBeforeLast('\t')}\n".toByteArray(),
+                    "invalid row after a valid row" to "$row\ncorrupt".toByteArray(),
+                    "invalid boolean" to row.replace("\tTRUE\t/", "\twrong\t/").toByteArray(),
+                    "invalid expiry" to row.replace("\t0\t", "\tinvalid\t").toByteArray(),
+                    "invalid name" to row.replace("\tPREF\t", "\tbad name\t").toByteArray(),
+                    "expired" to cookieLine(platform, expiry = now.epochSecond).toByteArray(),
+                    "empty value" to row.replace("hl=en", "").toByteArray(),
+                    "wrong site" to cookieLine(otherPlatform).toByteArray(),
+                    "lookalike site" to cookieLine(platform, domain = ".fake-${platform.key}.com").toByteArray(),
+                )
+            for ((description, data) in invalidInputs) {
+                assertThrows("$platform rejects $description", InvalidCookieDataException::class.java) {
+                    NetscapeCookies.prepareImport(data, platform, now)
+                }
+            }
+        }
     }
 
     @Test
-    fun `accepts a tab-separated cookie line without a header`() {
-        assertTrue(NetscapeCookies.looksLikeNetscape(cookieLine(Platform.YOUTUBE).toByteArray()))
+    fun `accepts Threads cookies from supported alternate domains`() {
+        for (domain in listOf(".threads.net", ".instagram.com")) {
+            val data = "$header\n${cookieLine(Platform.THREADS, domain, name = "sessionid")}\n"
+            val imported = NetscapeCookies.prepareImport(data.toByteArray(), Platform.THREADS, now)
+            assertEquals(data, imported.decodeToString())
+        }
     }
 
     @Test
-    fun `rejects empty input`() {
-        assertFalse(NetscapeCookies.looksLikeNetscape(ByteArray(0)))
-    }
-
-    @Test
-    fun `rejects binary data`() {
-        assertFalse(NetscapeCookies.looksLikeNetscape(byteArrayOf(0, 1, 2, 0xFF.toByte())))
-        assertFalse(NetscapeCookies.looksLikeNetscape(byteArrayOf(0xC3.toByte(), 0x28)))
-    }
-
-    @Test
-    fun `rejects plain text`() {
-        assertFalse(NetscapeCookies.looksLikeNetscape("hello world".toByteArray()))
-    }
-
-    @Test
-    fun `rejects lines with too few fields`() {
-        assertFalse(NetscapeCookies.looksLikeNetscape(".youtube.com\tTRUE\t/\tTRUE\t1893456000\tPREF".toByteArray()))
-    }
-
-    @Test
-    fun `ignores comment lines before a valid cookie line`() {
-        val data = "# a comment\n# another comment\n${cookieLine(Platform.YOUTUBE)}\n"
-        assertTrue(NetscapeCookies.looksLikeNetscape(data.toByteArray()))
+    fun `accepts blank and fractional expiry fields and a mix of current and expired cookies`() {
+        val current = cookieLine(Platform.REDDIT, name = "reddit_session", expiry = 0)
+        val expired = cookieLine(Platform.REDDIT, name = "old", expiry = 1)
+        for (expiry in listOf("", "1900000000.125")) {
+            val data = "$header\n${current.replace("\t0\t", "\t$expiry\t")}\n$expired\n"
+            assertEquals(data, NetscapeCookies.prepareImport(data.toByteArray(), Platform.REDDIT, now).decodeToString())
+        }
     }
 
     @Test
@@ -106,4 +125,7 @@ class NetscapeCookiesTest {
         name: String = "PREF",
         expiry: Long = 1_893_456_000,
     ): String = listOf(domain, "TRUE", "/", "TRUE", expiry.toString(), name, "hl=en").joinToString("\t")
+
+    private val header = "# Netscape HTTP Cookie File"
+    private val now = Instant.ofEpochSecond(1_800_000_000)
 }

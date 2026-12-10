@@ -99,7 +99,7 @@
     <string name="settings_cookie_paste_hint">Paste the contents of a Netscape cookies.txt file</string>
     <string name="settings_cookie_saved">Cookies saved</string>
     <string name="settings_cookie_deleted">Cookies deleted</string>
-    <string name="settings_cookie_invalid">That text is not a Netscape cookies file.</string>
+    <string name="settings_cookie_invalid">No usable cookies found. Export a new Netscape cookies.txt file and try again.</string>
     <string name="settings_cookie_import_failed">Could not read the cookies file.</string>
 
     <string name="settings_section_backup">Backup</string>

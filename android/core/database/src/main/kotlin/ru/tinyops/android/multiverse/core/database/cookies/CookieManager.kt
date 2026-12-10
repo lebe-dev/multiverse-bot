@@ -37,11 +37,12 @@ class CookieManager
             platform: Platform,
             data: ByteArray,
         ) {
-            validate(platform, data)
+            requireSupported(platform)
+            val cookies = NetscapeCookies.prepareImport(data, platform)
             dao.upsert(
                 CookieEntity(
                     platform = platform.key,
-                    encryptedData = crypto.encrypt(data),
+                    encryptedData = crypto.encrypt(cookies),
                     updatedAt = Instant.now().toEpochMilli(),
                 ),
             )
@@ -85,20 +86,6 @@ class CookieManager
         override suspend fun clear() {
             fileMutex.withLock {
                 cookieDirectory(create = false).listFiles()?.forEach { it.delete() }
-            }
-        }
-
-        /** Throws [InvalidCookieDataException] when [data] is not a Netscape cookie file. */
-        fun validate(
-            platform: Platform,
-            data: ByteArray,
-        ) {
-            requireSupported(platform)
-            if (!NetscapeCookies.looksLikeNetscape(data)) {
-                throw InvalidCookieDataException(
-                    "cookies are not in Netscape format: expected a tab-separated cookie line " +
-                        "or the Netscape header",
-                )
             }
         }
 

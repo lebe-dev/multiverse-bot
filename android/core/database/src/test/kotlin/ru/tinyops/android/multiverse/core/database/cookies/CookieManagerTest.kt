@@ -16,6 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import ru.tinyops.android.multiverse.core.database.MultiverseDatabase
+import ru.tinyops.android.multiverse.core.database.entity.CookieEntity
 import ru.tinyops.android.multiverse.core.database.expectFailure
 import ru.tinyops.android.multiverse.core.domain.Platform
 import java.io.File
@@ -77,7 +78,7 @@ class CookieManagerTest {
     fun `lists stored supported platforms`() =
         runTest {
             manager.save(Platform.YOUTUBE, cookieData())
-            manager.save(Platform.REDDIT, cookieData())
+            manager.save(Platform.REDDIT, cookieData(Platform.REDDIT))
 
             assertEquals(listOf(Platform.REDDIT, Platform.YOUTUBE), manager.storedPlatforms())
         }
@@ -91,14 +92,38 @@ class CookieManagerTest {
             val status = manager.status(Platform.YOUTUBE)
             assertTrue(status != null && !status.expired)
 
-            manager.save(Platform.YOUTUBE, expiredCookieData())
+            database.cookieDao().upsert(
+                CookieEntity(
+                    platform = Platform.YOUTUBE.key,
+                    encryptedData = CookieCrypto(ReversingCookieCipher()).encrypt(cookieData(expiry = 1)),
+                    updatedAt = 1,
+                ),
+            )
             assertTrue(manager.status(Platform.YOUTUBE)?.expired == true)
+        }
+
+    @Test
+    fun `invalid imports preserve each platform's stored cookies and materialized file`() =
+        runTest {
+            for (platform in CookieManager.SUPPORTED_PLATFORMS) {
+                val valid = cookieData(platform)
+                manager.save(platform, valid)
+                val file = requireNotNull(manager.materialize(platform))
+                val status = manager.status(platform)
+                val emptyExport = "$header\n# Exported cookies\n".toByteArray()
+                for (invalid in listOf(emptyExport, cookieData(platform, expiry = 1))) {
+                    expectFailure<InvalidCookieDataException> { manager.save(platform, invalid) }
+                    assertEquals(status, manager.status(platform))
+                    assertArrayEquals(valid, manager.get(platform))
+                    assertArrayEquals(valid, file.readBytes())
+                }
+            }
         }
 
     @Test
     fun `materializes a private cookie file`() =
         runTest {
-            manager.save(Platform.THREADS, cookieData())
+            manager.save(Platform.THREADS, cookieData(Platform.THREADS))
 
             val file = manager.materialize(Platform.THREADS)
 
@@ -106,7 +131,7 @@ class CookieManagerTest {
             assertEquals("threads.txt", file?.name)
             assertEquals("cookies", file?.parentFile?.name)
             assertTrue(file?.parentFile?.parentFile == context.noBackupFilesDir)
-            assertArrayEquals(cookieData(), file?.readBytes())
+            assertArrayEquals(cookieData(Platform.THREADS), file?.readBytes())
         }
 
     @Test
@@ -118,7 +143,7 @@ class CookieManagerTest {
     @Test
     fun `deleting cookies removes the stored row and materialized file`() =
         runTest {
-            manager.save(Platform.INSTAGRAM, cookieData())
+            manager.save(Platform.INSTAGRAM, cookieData(Platform.INSTAGRAM))
             val file = manager.materialize(Platform.INSTAGRAM)
             assertTrue(file?.exists() == true)
 
@@ -146,7 +171,7 @@ class CookieManagerTest {
     fun `clear removes every materialized file`() =
         runTest {
             manager.save(Platform.YOUTUBE, cookieData())
-            manager.save(Platform.REDDIT, cookieData())
+            manager.save(Platform.REDDIT, cookieData(Platform.REDDIT))
             manager.materialize(Platform.YOUTUBE)
             manager.materialize(Platform.REDDIT)
 
@@ -157,15 +182,10 @@ class CookieManagerTest {
 
     private fun cookieDirectory(): File = File(context.noBackupFilesDir, "cookies")
 
-    private fun cookieData(): ByteArray =
-        (
-            "# Netscape HTTP Cookie File\n" +
-                ".youtube.com\tTRUE\t/\tTRUE\t1893456000\tPREF\thl=en\n"
-        ).toByteArray()
+    private fun cookieData(
+        platform: Platform = Platform.YOUTUBE,
+        expiry: Long = 0,
+    ): ByteArray = "$header\n.${platform.key}.com\tTRUE\t/\tTRUE\t$expiry\tauth\tsynthetic\n".toByteArray()
 
-    private fun expiredCookieData(): ByteArray =
-        (
-            "# Netscape HTTP Cookie File\n" +
-                ".youtube.com\tTRUE\t/\tTRUE\t1000000000\tPREF\thl=en\n"
-        ).toByteArray()
+    private val header = "# Netscape HTTP Cookie File"
 }

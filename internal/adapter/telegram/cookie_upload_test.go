@@ -68,6 +68,43 @@ func TestPrepareCookieUpload(t *testing.T) {
 	}
 }
 
+func TestCookieUploadValidationForEveryPlatform(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	for _, platform := range []string{"youtube", "instagram", "threads", "reddit"} {
+		t.Run(platform, func(t *testing.T) {
+			_, site := cookieLabel(platform)
+			row := "." + site + "\tTRUE\t/\tTRUE\t0\tsession\tsynthetic\n"
+			if _, problem := prepareCookieUpload([]byte(row), site, now); problem != "" {
+				t.Fatalf("valid upload rejected: %s", problem)
+			}
+			for name, input := range map[string]string{
+				"header only":      emptyCookieExport,
+				"invalid format":   emptyCookieExport + "arbitrary text",
+				"invalid name":     strings.Replace(row, "\tsession\t", "\tbad name\t", 1),
+				"invalid domain":   strings.Replace(row, "."+site, ".."+site, 1),
+				"wrong platform":   strings.Replace(row, site, "example.com", 1),
+				"expired":          strings.Replace(row, "\t0\t", "\t1800000000\t", 1),
+				"empty value":      strings.Replace(row, "synthetic", "", 1),
+				"truncated record": strings.TrimSuffix(row, "\tsynthetic\n"),
+			} {
+				t.Run(name, func(t *testing.T) {
+					if data, problem := prepareCookieUpload([]byte(input), site, now); data != nil || problem == "" {
+						t.Fatalf("invalid upload accepted")
+					}
+				})
+			}
+		})
+	}
+	t.Run("Threads domain aliases", func(t *testing.T) {
+		for _, domain := range []string{"threads.net", "instagram.com"} {
+			row := "." + domain + "\tTRUE\t/\tTRUE\t0\tsessionid\tsynthetic\n"
+			if _, problem := prepareCookieUpload([]byte(row), "threads.com", now); problem != "" {
+				t.Errorf("valid %s upload rejected: %s", domain, problem)
+			}
+		}
+	})
+}
+
 func TestCookieUploadRejectsEmptyReplacement(t *testing.T) {
 	store, err := sqlite.New(":memory:")
 	if err != nil {

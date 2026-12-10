@@ -6,12 +6,17 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
 const netscapeCookieHeader = "# Netscape HTTP Cookie File"
 
-var cookieExpiryPattern = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)?$`)
+var (
+	cookieExpiryPattern = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)?$`)
+	cookieHostPattern   = regexp.MustCompile(`^[a-z0-9-]+(?:\.[a-z0-9-]+)*$`)
+	cookieNamePattern   = regexp.MustCompile(`^[!#$%&'*+.^_\x60|~0-9A-Za-z-]*$`)
+)
 
 func prepareCookieUpload(data []byte, site string, now time.Time) ([]byte, string) {
 	const invalidFormat = "Не удалось прочитать cookies в формате Netscape."
@@ -28,8 +33,12 @@ func prepareCookieUpload(data []byte, site string, now time.Time) ([]byte, strin
 		}
 
 		fields := strings.Split(strings.TrimPrefix(line, "#HttpOnly_"), "\t")
-		if len(fields) != 7 || fields[0] == "" || strings.ContainsAny(fields[0], " /\r") ||
-			!strings.HasPrefix(fields[2], "/") || strings.ContainsRune(line, '\r') {
+		if len(fields) != 7 || !strings.HasPrefix(fields[2], "/") ||
+			strings.IndexFunc(line, func(r rune) bool { return r != '\t' && unicode.IsControl(r) }) >= 0 {
+			return nil, invalidFormat
+		}
+		host := strings.TrimPrefix(strings.ToLower(fields[0]), ".")
+		if !cookieHostPattern.MatchString(host) || !cookieNamePattern.MatchString(fields[5]) {
 			return nil, invalidFormat
 		}
 		subdomains := "FALSE"
@@ -49,8 +58,7 @@ func prepareCookieUpload(data []byte, site string, now time.Time) ([]byte, strin
 		}
 
 		hasRows = true
-		host := strings.TrimPrefix(strings.ToLower(fields[0]), ".")
-		if cookieHostMatches(host, site) && strings.TrimSpace(fields[5]) != "" &&
+		if cookieHostMatches(host, site) && fields[5] != "" &&
 			strings.TrimSpace(fields[6]) != "" && (expires == 0 || expires > float64(now.Unix())) {
 			hasUsableCookies = true
 		}
