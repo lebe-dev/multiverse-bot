@@ -3,6 +3,7 @@
 - [Android appearance](#android-appearance)
 - [Android library and download history](#android-library-and-download-history)
 - [Android media viewer](#android-media-viewer)
+- [Android share sheet](#android-share-sheet)
 - [Bot architecture](../architecture.md)
 
 ## Android appearance
@@ -22,3 +23,9 @@ The full-screen viewer uses Media3 with its stock controller disabled for video.
 The built-in player remembers where a video stopped and resumes from that position. The Settings screen controls the shortest video that keeps a position (one minute by default). Positions are stored per library item and saved while playing, on pause, and when the viewer closes; reaching the end forgets the position so the next play starts over.
 
 yt-dlp downloads Russian and English subtitles, including automatic captions, as sidecar files next to the video. Subtitle tracks are optional: when they cannot be fetched, the video itself is still delivered. The viewer lists those files together with any text tracks embedded in the container. Subtitles are off until the user picks a track in the top bar menu, which also offers an "Off" entry. The viewer keeps the screen awake while it is open, and the Download screen does the same while a job is active.
+
+## Android share sheet
+
+The share activity accepts shared text links, detects a supported URL, and offers Download, Download and share, audio-only, quality selection, sound removal, and delete-after-sharing. Captions follow the "Include caption on share" setting and combine title, post text, and source link without duplicates.
+
+The share sheet has two transient caption toggles that start off and reset when the shared text changes: "Remove title" keeps only the source link in the caption and clears the share subject, while "Remove emojis" strips emojis from the title, post text, and subject without changing the link. "Remove emojis" is disabled while "Remove title" is active and remembers its previous value when title removal is turned off. Neither toggle is stored in app settings.

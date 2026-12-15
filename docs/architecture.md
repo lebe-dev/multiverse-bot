@@ -25,7 +25,7 @@ internal/
     watcher/             # Platform pollers (YouTube RSS, Instagram stories/posts)
 ```
 
-Adapters depend only on `internal/domain` and never import each other.
+Adapters implement `internal/domain` interfaces and do not import `internal/usecase` or `internal/adapter/telegram`; adapters may share helpers inside `internal/adapter` such as `dlutil`, `probe`, `cookies`, and `threadsurl`.
 
 ## Domain (`internal/domain`)
 
@@ -61,7 +61,7 @@ Core abstractions:
 4. **YouTube** (selected via `YOUTUBE_ENGINE`):
    - `savevids`: `savevids` (vidssave.com API), registered before `ytdlp` when selected.
    - `default`: `ytdlp` (`yt-dlp` CLI wrapper with width+height format caps and cookie file support).
-5. **Fallback** (`ytdlp`, then `cobalt`): `ytdlp` handles YouTube, Reddit, and Instagram; `cobalt` serves as the final fallback (including Instagram and Twitter/X).
+5. **Fallback** (`ytdlp`, then `cobalt`): `ytdlp` handles YouTube, Instagram, Twitter/X, and Reddit; `cobalt` serves as the final fallback for Instagram, Twitter/X, and Reddit.
 
 When all matching backends fail, `composite.Downloader` combines all backend error messages and preserves the error class (`errors.Is`) from the first definitive answer (`ErrContentUnavailable` or `ErrNoMedia`), or from the last backend otherwise.
 
