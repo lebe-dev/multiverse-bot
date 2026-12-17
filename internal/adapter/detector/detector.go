@@ -19,7 +19,7 @@ func New() *RegexDetector {
 	return &RegexDetector{
 		patterns: []entry{
 			{domain.PlatformYouTube, regexp.MustCompile(`(?i)(?:youtube\.com|youtu\.be)/`)},
-			{domain.PlatformInstagram, regexp.MustCompile(`(?i)instagram\.com/(?:p|reel|reels|tv)/`)},
+			{domain.PlatformInstagram, regexp.MustCompile(`(?i)instagram\.com/(?:p|reel|reels|tv|share)/`)},
 			{domain.PlatformTwitter, regexp.MustCompile(`(?i)(?:twitter\.com|x\.com)/`)},
 			{domain.PlatformThreads, regexp.MustCompile(`(?i)threads\.(?:net|com)/`)},
 			{domain.PlatformGiphy, regexp.MustCompile(`(?i)(?:(?:^|[/.])giphy\.com/(?:gifs|stickers|embed|media)/|i\.giphy\.com/|gph\.is/)`)},

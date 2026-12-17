@@ -20,6 +20,8 @@ func TestRegexDetector_Detect(t *testing.T) {
 		{"instagram reel", "https://www.instagram.com/reel/ABC123/", domain.PlatformInstagram},
 		{"instagram post", "https://www.instagram.com/p/ABC123/", domain.PlatformInstagram},
 		{"instagram reels", "https://www.instagram.com/reels/ABC123/", domain.PlatformInstagram},
+		{"instagram share", "https://www.instagram.com/share/K8Ovi7qyV", domain.PlatformInstagram},
+		{"instagram share reel", "https://instagram.com/share/reel/ABC123/?igsh=xyz", domain.PlatformInstagram},
 		{"twitter", "https://twitter.com/user/status/123456", domain.PlatformTwitter},
 		{"x.com", "https://x.com/user/status/123456", domain.PlatformTwitter},
 		{"threads.net", "https://www.threads.net/@user/post/ABC123", domain.PlatformThreads},
