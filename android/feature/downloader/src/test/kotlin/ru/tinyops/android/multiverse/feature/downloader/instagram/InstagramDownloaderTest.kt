@@ -70,6 +70,45 @@ class InstagramDownloaderTest {
         }
 
     @Test
+    fun `downloads a reel from an Instagram share link`() =
+        runTest {
+            val shareUrl = "http://www.instagram.com/share/K8Ovi7qyV"
+            server.enqueue(redirect("/share/reel/AnotherToken/?igsh=abc"))
+            server.enqueue(redirect("/reel/ActualShortcode/?igsh=abc"))
+            val media =
+                """
+                {"if_not_gated_logged_out":{
+                  "media_type":2,
+                  "video_versions":[{"url":"${server.url("/reel.mp4")}"}]}}
+                """.trimIndent()
+            server.enqueue(ok(page(media)))
+            server.enqueue(ok("video"))
+
+            val result = downloader.downloadMedia(shareUrl)
+
+            assertEquals(shareUrl, result.url)
+            assertEquals(MediaType.VIDEO, result.items.single().type)
+            assertEquals("video", File(result.items.single().filePath).readText())
+            assertEquals("/share/K8Ovi7qyV", server.takeRequest().url.encodedPath)
+            val intermediate = server.takeRequest().url
+            assertEquals("/share/reel/AnotherToken/", intermediate.encodedPath)
+            assertEquals("igsh=abc", intermediate.encodedQuery)
+            assertEquals("/p/ActualShortcode/", server.takeRequest().url.encodedPath)
+        }
+
+    @Test
+    fun `an expired share link reports content unavailable`() =
+        runTest {
+            server.enqueue(MockResponse.Builder().code(404).build())
+
+            val error =
+                runCatching { downloader.downloadMedia("http://www.instagram.com/share/Expired/") }.exceptionOrNull()
+
+            assertTrue(error is DownloadError.ContentUnavailable)
+            assertEquals(1, server.requestCount)
+        }
+
+    @Test
     fun `downloads every carousel slide`() =
         runTest {
             val media =
@@ -164,6 +203,9 @@ class InstagramDownloaderTest {
     }
 
     private fun ok(body: String): MockResponse = MockResponse.Builder().code(200).body(body).build()
+
+    private fun redirect(location: String): MockResponse =
+        MockResponse.Builder().code(302).addHeader("Location", location).build()
 
     private fun page(media: String): String =
         """<html><script>{"require":[{"__bbox":{"result":{"data":{"xig_polaris_media":$media}}}}]}</script></html>"""

@@ -58,6 +58,18 @@ class SharedLinkDetectorTest {
         }
 
     @Test
+    fun `instagram share links respect the download setting`() =
+        runTest {
+            val url = "https://www.instagram.com/share/K8Ovi7qyV"
+            val enabled = SharedLinkDetector(FakeSettings(AppSettings(instagramDownloadsEnabled = true)))
+            val disabled = SharedLinkDetector(FakeSettings(AppSettings(instagramDownloadsEnabled = false)))
+
+            assertEquals(Platform.INSTAGRAM, enabled.detect(url))
+            assertEquals(url, enabled.firstSupportedUrl("Instagram $url"))
+            assertNull(disabled.firstSupportedUrl(url))
+        }
+
+    @Test
     fun `text without a supported link returns null`() =
         runTest {
             val detector = SharedLinkDetector(FakeSettings(AppSettings()))

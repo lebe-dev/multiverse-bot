@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
+import okhttp3.HttpUrl
 import ru.tinyops.android.multiverse.core.domain.CookieMaterializer
 import ru.tinyops.android.multiverse.core.domain.DownloadError
 import ru.tinyops.android.multiverse.core.domain.MediaItem
@@ -18,6 +19,7 @@ import ru.tinyops.android.multiverse.core.network.HttpEngine
 import ru.tinyops.android.multiverse.core.network.HttpRequest
 import ru.tinyops.android.multiverse.feature.downloader.composite.MediaDownloader
 import java.io.File
+import java.io.IOException
 import java.net.URLEncoder
 
 /**
@@ -40,6 +42,7 @@ class InstagramDownloader(
     override suspend fun downloadMedia(url: String): MediaResult {
         val shortcode =
             InstagramUrl.shortcode(url)
+                ?: InstagramUrl.shareLink(url)?.let { resolveShareLink(it) }
                 ?: throw DownloadError.UnsupportedPlatform("instagram: unsupported URL: $url")
         val post = fetchPost(shortcode)
         val items = downloadSources(post.sources)
@@ -53,6 +56,34 @@ class InstagramDownloader(
             platform = Platform.INSTAGRAM,
             url = url,
         )
+    }
+
+    @Suppress("ThrowsCount")
+    private suspend fun resolveShareLink(shareLink: HttpUrl): String {
+        var current = shareLink
+        repeat(MAX_SHARE_REDIRECTS) {
+            val response =
+                try {
+                    engine.execute(
+                        HttpRequest(
+                            url = current.toString(),
+                            headers = pageHeaders(cookies = null),
+                            followRedirects = false,
+                        ),
+                    )
+                } catch (error: IOException) {
+                    throw DownloadError.DownloadFailed("instagram: resolve share link: ${error.message}", error)
+                }
+            val location = response.header("Location")
+            val next = location?.let { current.resolve(it) }?.let { InstagramUrl.parse(it.toString()) }
+            if (response.statusCode !in REDIRECT_STATUS_CODES || next == null) {
+                throw pageFailure(response.statusCode, response.finalUrl, response.bodyText())
+                    ?: DownloadError.ContentUnavailable("instagram: share link did not resolve to a post")
+            }
+            InstagramUrl.shortcode(next.toString())?.let { return it }
+            current = next
+        }
+        throw DownloadError.DownloadFailed("instagram: too many share link redirects")
     }
 
     @Suppress("ThrowsCount")
@@ -256,6 +287,8 @@ class InstagramDownloader(
     private companion object {
         const val DEFAULT_REFERER = "https://www.instagram.com"
         const val MAX_TITLE_LENGTH = 120
+        const val MAX_SHARE_REDIRECTS = 10
+        val REDIRECT_STATUS_CODES = setOf(301, 302, 303, 307, 308)
     }
 }
 
