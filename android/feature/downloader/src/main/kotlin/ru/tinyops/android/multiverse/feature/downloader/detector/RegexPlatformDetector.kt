@@ -21,7 +21,7 @@ class RegexPlatformDetector(
         val patterns: List<Pair<Platform, Regex>> =
             listOf(
                 Platform.YOUTUBE to regex("""(?:youtube\.com|youtu\.be)/"""),
-                Platform.INSTAGRAM to regex("""instagram\.com/(?:p|reel|reels|tv)/"""),
+                Platform.INSTAGRAM to regex("""instagram\.com/(?:p|reel|reels|tv|share)/"""),
                 Platform.TWITTER to regex("""(?:twitter\.com|x\.com)/"""),
                 Platform.THREADS to regex("""threads\.(?:net|com)/"""),
                 Platform.GIPHY to
