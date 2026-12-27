@@ -5,8 +5,11 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import okhttp3.OkHttpClient
 import ru.tinyops.android.multiverse.core.domain.AppSettings
 import ru.tinyops.android.multiverse.core.domain.CookieMaterializer
+import ru.tinyops.android.multiverse.core.domain.DownloadError
 import ru.tinyops.android.multiverse.core.domain.Downloader
 import ru.tinyops.android.multiverse.core.domain.MediaProcessor
+import ru.tinyops.android.multiverse.core.domain.MediaResult
+import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.domain.PlatformDetector
 import ru.tinyops.android.multiverse.core.network.HttpEngine
 import ru.tinyops.android.multiverse.core.network.HttpEngines
@@ -90,13 +93,21 @@ class AndroidDownloadEngineProvider
                     onProgress = onProgress,
                 )
 
+            lateinit var composite: CompositeDownloader
+            val linkedDownloader: suspend (String) -> MediaResult = { linkedUrl ->
+                if (detector.detect(linkedUrl) != Platform.INSTAGRAM) {
+                    throw DownloadError.NoMedia("threads: post links to external media: $linkedUrl")
+                }
+                composite.download(linkedUrl, Platform.INSTAGRAM)
+            }
             val backends =
                 DownloadBackendPlanner.plan(settings).map { kind ->
-                    create(kind, settings, scratchDirectory, ytDlp)
+                    create(kind, settings, scratchDirectory, ytDlp, linkedDownloader)
                 }
+            composite = CompositeDownloader(detector, backends)
 
             return DownloadBackends(
-                downloader = CompositeDownloader(detector, backends),
+                downloader = composite,
                 qualityDownloader = ytDlp,
                 cancel = ytDlp::cancel,
             )
@@ -107,6 +118,7 @@ class AndroidDownloadEngineProvider
             settings: AppSettings,
             scratch: File,
             ytDlp: JobYtDlpDownloader,
+            linkedDownloader: suspend (String) -> MediaResult,
         ): Downloader =
             when (kind) {
                 DownloadBackendKind.LOVETHREADS ->
@@ -127,6 +139,7 @@ class AndroidDownloadEngineProvider
                         engine = threadsEngine,
                         workDir = directory(scratch, "threads-direct"),
                         canonicalizer = threadsCanonicalizer,
+                        linkedDownloader = linkedDownloader,
                     )
                 DownloadBackendKind.GIPHY ->
                     GiphyDownloader(

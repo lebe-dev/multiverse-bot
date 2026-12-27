@@ -151,6 +151,7 @@ func main() {
 	cobaltDownloader := cobalt.New(cfg.CobaltAPIURL, log)
 
 	var threadsDownloaders []domain.Downloader
+	var threadsDirect *threads.Downloader
 	switch cfg.ThreadsEngine {
 	case "lovethreads":
 		threadsDownloaders = []domain.Downloader{lovethreads.New(log)}
@@ -158,13 +159,15 @@ func main() {
 	case "android":
 		// The direct scraper is the fallback when the session is missing or rejected.
 		threadsCookiePath := func() string { return cookieMgr.CookieFilePath("threads") }
+		threadsDirect = threads.New(cfg.BrowserUserAgent, log)
 		threadsDownloaders = []domain.Downloader{
 			threadsandroid.New(threadsCookiePath, log),
-			threads.New(cfg.BrowserUserAgent, log),
+			threadsDirect,
 		}
 		log.Info("threads engine: android (falls back to direct)")
 	default:
-		threadsDownloaders = []domain.Downloader{threads.New(cfg.BrowserUserAgent, log)}
+		threadsDirect = threads.New(cfg.BrowserUserAgent, log)
+		threadsDownloaders = []domain.Downloader{threadsDirect}
 		log.Info("threads engine: default (direct)")
 	}
 
@@ -183,6 +186,14 @@ func main() {
 	}
 	backends = append(backends, ytdlpDownloader, cobaltDownloader)
 	comp := composite.New(log, backends...)
+	if threadsDirect != nil {
+		threadsDirect.SetLinkedDownloader(func(ctx context.Context, linkedURL string) (*domain.Video, error) {
+			if det.Detect(linkedURL) != domain.PlatformInstagram {
+				return nil, domain.ErrNoMedia
+			}
+			return comp.Download(ctx, linkedURL, domain.PlatformInstagram)
+		})
+	}
 
 	svc := usecase.NewVideoService(det, comp, log, cfg.TGLimit)
 

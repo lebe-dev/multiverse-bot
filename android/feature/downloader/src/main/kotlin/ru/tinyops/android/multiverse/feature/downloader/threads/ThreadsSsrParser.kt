@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import ru.tinyops.android.multiverse.core.domain.DownloadError
 import ru.tinyops.android.multiverse.core.domain.MediaType
 
@@ -44,6 +45,13 @@ internal object ThreadsSsrParser {
     private val attachmentKeys = listOf("quoted_attachment_post", "reposted_post", "quoted_post")
 
     private val embedSource = Regex("<source\\s+src=\"([^\"]+)\"")
+    private val embedLinkAttachment =
+        Regex(
+            """class="[^"]*\bLinkAttachmentOuterContainer\b[^"]*"[^>]*>.*?<a\s[^>]*href="([^"]+)"""",
+            setOf(RegexOption.DOT_MATCHES_ALL),
+        )
+    private val metaRedirectHosts =
+        setOf("l.facebook.com", "lm.facebook.com", "l.instagram.com", "l.threads.com", "l.threads.net")
 
     fun parsePost(
         html: String,
@@ -129,6 +137,20 @@ internal object ThreadsSsrParser {
         val match = embedSource.find(html) ?: fail("no source tag found in embed page")
         val url = match.groupValues[1].replace("&amp;", "&")
         return listOf(ThreadsMediaSource(url, MediaType.VIDEO))
+    }
+
+    /** Extracts the destination URL of a link attachment card from a Threads embed page. */
+    fun parseEmbedLinkedUrl(html: String): String? {
+        val match = embedLinkAttachment.find(html) ?: return null
+        val rawUrl = match.groupValues[1].replace("&amp;", "&")
+        val parsed = rawUrl.toHttpUrlOrNull() ?: return null
+        if (parsed.host.lowercase() in metaRedirectHosts) {
+            val target = parsed.queryParameter("u")?.takeIf { it.isNotEmpty() }
+            if (target != null) {
+                return target.takeIf { it.toHttpUrlOrNull() != null }
+            }
+        }
+        return rawUrl
     }
 
     fun mediaFromPost(post: JsonObject): ThreadsPostMedia {

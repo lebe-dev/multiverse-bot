@@ -27,6 +27,7 @@ class ThreadsDirectDownloader(
     private val workDir: File,
     private val canonicalizer: ThreadsUrlCanonicalizer = ThreadsUrlCanonicalizer(),
     private val baseUrl: String = DEFAULT_BASE_URL,
+    private val linkedDownloader: (suspend (String) -> MediaResult)? = null,
 ) : MediaDownloader {
     override fun supports(platform: Platform): Boolean = platform == Platform.THREADS
 
@@ -34,15 +35,24 @@ class ThreadsDirectDownloader(
 
     override suspend fun downloadMedia(url: String): MediaResult {
         val postUrl = canonicalize(url)
-        val post = extractPost(postUrl)
-        val items = post.sources.mapIndexed { index, source -> downloadSource(source, index) }
-        return MediaResult(
-            items = items,
-            title = post.caption,
-            description = post.caption,
-            platform = Platform.THREADS,
-            url = url,
-        )
+        return when (val extracted = extractPost(postUrl)) {
+            is ExtractedPost.Direct -> {
+                val items = extracted.media.sources.mapIndexed { index, source -> downloadSource(source, index) }
+                MediaResult(
+                    items = items,
+                    title = extracted.media.caption,
+                    description = extracted.media.caption,
+                    platform = Platform.THREADS,
+                    url = url,
+                )
+            }
+            is ExtractedPost.Linked -> {
+                val delegate =
+                    linkedDownloader
+                        ?: throw DownloadError.NoMedia("threads: post links to external media: ${extracted.url}")
+                delegate(extracted.url).copy(platform = Platform.THREADS, url = url)
+            }
+        }
     }
 
     private suspend fun canonicalize(url: String): String =
@@ -56,10 +66,10 @@ class ThreadsDirectDownloader(
             throw DownloadError.DownloadFailed("threads: resolve URL: ${error.message}", error)
         }
 
-    private suspend fun extractPost(postUrl: String): ThreadsPostMedia {
+    private suspend fun extractPost(postUrl: String): ExtractedPost {
         val mainError =
             try {
-                return fetchPostMedia(postUrl)
+                return ExtractedPost.Direct(fetchPostMedia(postUrl))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
@@ -70,14 +80,30 @@ class ThreadsDirectDownloader(
     }
 
     @Suppress("SwallowedException")
-    private suspend fun fetchEmbedMedia(postUrl: String): ThreadsPostMedia? =
+    private suspend fun fetchEmbedMedia(postUrl: String): ExtractedPost? =
         try {
-            ThreadsPostMedia(ThreadsSsrParser.parseEmbed(fetchPage(embedUrl(postUrl))))
+            val html = fetchPage(embedUrl(postUrl))
+            val sources = runCatching { ThreadsSsrParser.parseEmbed(html) }.getOrNull()
+            when {
+                sources != null -> ExtractedPost.Direct(ThreadsPostMedia(sources))
+                linkedDownloader != null -> ThreadsSsrParser.parseEmbedLinkedUrl(html)?.let(ExtractedPost::Linked)
+                else -> null
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (ignored: Throwable) {
             null
         }
+
+    private sealed interface ExtractedPost {
+        data class Direct(
+            val media: ThreadsPostMedia,
+        ) : ExtractedPost
+
+        data class Linked(
+            val url: String,
+        ) : ExtractedPost
+    }
 
     private suspend fun fetchPostMedia(postUrl: String): ThreadsPostMedia =
         ThreadsSsrParser.parsePost(fetchPage(pageUrl(postUrl)), ThreadsUrl.shortcode(postUrl))

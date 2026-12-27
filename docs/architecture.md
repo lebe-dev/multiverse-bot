@@ -56,6 +56,7 @@ Core abstractions:
    - `lovethreads`: `lovethreads` (lovethreads.net proxy).
    - `android`: `threadsandroid` (Android app private API on `i.instagram.com`, requires `threads` cookies), falling back to `threads`.
    - `threadsurl` canonicalizes `/share/` redirects and `/?injected_media_ids=[...]` links before downloading.
+   - When the post and embed pages have no inline video, the direct scraper reads a link attachment from the embed page, unwraps Meta redirect URLs, and delegates Instagram targets to the composite downloader, preserving the Threads platform and original URL.
 2. **GIPHY** (`giphy`): extracts the GIF ID from GIPHY URLs and fetches the MP4 rendition (with GIF fallback) as `MediaAnimation`.
 3. **Reddit** (`reddit`): extracts Reddit post media, muxes video/audio streams with `ffmpeg`, and uses per-chat Reddit cookies when configured.
 4. **YouTube** (selected via `YOUTUBE_ENGINE`):

@@ -9,9 +9,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -88,32 +90,36 @@ func newClient(userAgent string) *client {
 	}
 }
 
-// extract fetches the Threads post page and returns found videos.
-func (c *client) extract(ctx context.Context, postURL string) ([]video, error) {
+// extract fetches the Threads post page and returns found videos, or a linked
+// media URL found on the embed page when the post itself carries no video.
+func (c *client) extract(ctx context.Context, postURL string) ([]video, string, error) {
 	postURL, err := threadsurl.Resolve(ctx, c.pageClient, c.userAgent, postURL)
 	if err != nil {
-		return nil, fmt.Errorf("threads: resolve URL: %w", err)
+		return nil, "", fmt.Errorf("threads: resolve URL: %w", err)
 	}
 
 	// Primary: parse SSR data from the main page.
 	videos, err := c.extractFromMainPage(ctx, postURL)
 	if err == nil && len(videos) > 0 {
-		return videos, nil
+		return videos, "", nil
 	}
 
 	// Fallback: parse the embed page.
-	videos, embedErr := c.extractFromEmbed(ctx, postURL)
+	videos, linkedURL, embedErr := c.extractFromEmbed(ctx, postURL)
 	if embedErr == nil && len(videos) > 0 {
-		return videos, nil
+		return videos, "", nil
+	}
+	if embedErr == nil && linkedURL != "" {
+		return nil, linkedURL, nil
 	}
 
 	if err != nil {
-		return nil, fmt.Errorf("threads: main page extraction failed: %w", err)
+		return nil, "", fmt.Errorf("threads: main page extraction failed: %w", err)
 	}
 	if embedErr != nil {
-		return nil, fmt.Errorf("threads: embed extraction failed: %w", embedErr)
+		return nil, "", fmt.Errorf("threads: embed extraction failed: %w", embedErr)
 	}
-	return nil, fmt.Errorf("%w: threads post has no video", domain.ErrNoMedia)
+	return nil, "", fmt.Errorf("%w: threads post has no video", domain.ErrNoMedia)
 }
 
 func (c *client) extractFromMainPage(ctx context.Context, postURL string) ([]video, error) {
@@ -124,13 +130,20 @@ func (c *client) extractFromMainPage(ctx context.Context, postURL string) ([]vid
 	return parseSSRData(body)
 }
 
-func (c *client) extractFromEmbed(ctx context.Context, postURL string) ([]video, error) {
+func (c *client) extractFromEmbed(ctx context.Context, postURL string) ([]video, string, error) {
 	embedURL := strings.TrimRight(postURL, "/") + "/embed"
 	body, err := c.fetchPage(ctx, embedURL)
 	if err != nil {
-		return nil, fmt.Errorf("fetch embed: %w", err)
+		return nil, "", fmt.Errorf("fetch embed: %w", err)
 	}
-	return parseEmbedPage(body)
+	videos, err := parseEmbedPage(body)
+	if err == nil && len(videos) > 0 {
+		return videos, "", nil
+	}
+	if linkedURL := parseEmbedLinkedURL(body); linkedURL != "" {
+		return nil, linkedURL, nil
+	}
+	return nil, "", err
 }
 
 // fetchPage performs an HTTP GET with browser-like headers required by Threads.
@@ -389,11 +402,43 @@ func findMatchingBracket(s string, start int) (int, error) {
 
 var embedSourceRe = regexp.MustCompile(`<source\s+src="([^"]+)"`)
 
-func parseEmbedPage(html string) ([]video, error) {
-	matches := embedSourceRe.FindStringSubmatch(html)
+var embedLinkAttachmentRe = regexp.MustCompile(`(?s)class="[^"]*\bLinkAttachmentOuterContainer\b[^"]*"[^>]*>.*?<a\s[^>]*href="([^"]+)"`)
+
+func parseEmbedPage(pageHTML string) ([]video, error) {
+	matches := embedSourceRe.FindStringSubmatch(pageHTML)
 	if len(matches) < 2 {
 		return nil, fmt.Errorf("no <source> tag found in embed page")
 	}
-	videoURL := strings.ReplaceAll(matches[1], "&amp;", "&")
+	videoURL := html.UnescapeString(matches[1])
 	return []video{{URL: videoURL}}, nil
+}
+
+// parseEmbedLinkedURL extracts the destination URL of a link attachment card
+// from a Threads embed page, unwrapping Meta redirect links when present.
+func parseEmbedLinkedURL(pageHTML string) string {
+	matches := embedLinkAttachmentRe.FindStringSubmatch(pageHTML)
+	if len(matches) < 2 {
+		return ""
+	}
+	rawURL := html.UnescapeString(matches[1])
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		return ""
+	}
+	candidate := rawURL
+	switch strings.ToLower(parsed.Hostname()) {
+	case "l.facebook.com", "lm.facebook.com", "l.instagram.com", "l.threads.com", "l.threads.net":
+		if target := parsed.Query().Get("u"); target != "" {
+			candidate = target
+			targetParsed, err := url.Parse(candidate)
+			if err != nil {
+				return ""
+			}
+			parsed = targetParsed
+		}
+	}
+	if parsed.Scheme == "http" || parsed.Scheme == "https" {
+		return candidate
+	}
+	return ""
 }

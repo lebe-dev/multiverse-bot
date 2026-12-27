@@ -125,6 +125,46 @@ class ThreadsSsrParserTest {
     }
 
     @Test
+    fun `parses a linked url from an embed link attachment`() {
+        val href =
+            "https://l.facebook.com/l.php?" +
+                "u=https%3A%2F%2Fwww.instagram.com%2Freel%2FDgupRFghHBg%2F&amp;h=ABC"
+        val html =
+            """<div class="LinkAttachmentOuterContainer LinkAttachmentOuterContainerWithImage" id="u_0_2_2z">""" +
+                """<a target="_blank" href="$href">link</a></div>"""
+
+        assertEquals(
+            "https://www.instagram.com/reel/DgupRFghHBg/",
+            ThreadsSsrParser.parseEmbedLinkedUrl(html),
+        )
+    }
+
+    @Test
+    fun `parses a direct url from an embed link attachment`() {
+        val href = "https://www.instagram.com/reel/DgupRFghHBg/?a=1&amp;b=2"
+        val html = """<div class="LinkAttachmentOuterContainer"><a href="$href">link</a></div>"""
+
+        assertEquals(
+            "https://www.instagram.com/reel/DgupRFghHBg/?a=1&b=2",
+            ThreadsSsrParser.parseEmbedLinkedUrl(html),
+        )
+    }
+
+    @Test
+    fun `rejects non-http redirect targets in embed link attachments`() {
+        val href = "https://l.facebook.com/l.php?u=javascript%3Aalert(1)&amp;h=ABC"
+        val html = """<div class="LinkAttachmentOuterContainer"><a href="$href">link</a></div>"""
+
+        assertNull(ThreadsSsrParser.parseEmbedLinkedUrl(html))
+    }
+
+    @Test
+    fun `returns null when embed has no link attachment`() {
+        val html = """<div class="Embed"><a href="https://www.threads.com/@user">p</a></div>"""
+        assertNull(ThreadsSsrParser.parseEmbedLinkedUrl(html))
+    }
+
+    @Test
     fun `finds the matching bracket`() {
         assertEquals(6, ThreadsSsrParser.findMatchingBracket("[1,2,3]", 0))
         assertEquals(10, ThreadsSsrParser.findMatchingBracket("[1,[2,3],4]", 0))
