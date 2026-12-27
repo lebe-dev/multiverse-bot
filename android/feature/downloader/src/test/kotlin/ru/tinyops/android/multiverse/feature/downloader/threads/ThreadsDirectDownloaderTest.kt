@@ -10,6 +10,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import ru.tinyops.android.multiverse.core.domain.DownloadError
+import ru.tinyops.android.multiverse.core.domain.MediaItem
+import ru.tinyops.android.multiverse.core.domain.MediaResult
 import ru.tinyops.android.multiverse.core.domain.MediaType
 import ru.tinyops.android.multiverse.core.domain.Platform
 import ru.tinyops.android.multiverse.core.network.HttpEngine
@@ -206,6 +208,62 @@ class ThreadsDirectDownloaderTest {
             val pageRequest = server.takeRequest()
             assertEquals("/@bob/post/DbiawtjDKPP", pageRequest.url.encodedPath)
             assertEquals("xmt=tok", pageRequest.url.encodedQuery)
+        }
+
+    @Test
+    fun `delegates to linked downloader when embed wraps a link attachment`() =
+        runTest {
+            val client = OkHttpClient.Builder().proxy(server.proxyAddress).build()
+            val engine: HttpEngine = OkHttpHttpEngine(client)
+            val redirectClient =
+                OkHttpClient.Builder()
+                    .proxy(server.proxyAddress)
+                    .followRedirects(false)
+                    .followSslRedirects(false)
+                    .build()
+            var delegatedUrl: String? = null
+            val linkedFile = File(workDir, "linked.mp4").apply { writeText("ig-video") }
+            val delegating =
+                ThreadsDirectDownloader(
+                    engine = engine,
+                    workDir = workDir,
+                    canonicalizer = ThreadsUrlCanonicalizer(OkHttpThreadsHttpTransport(redirectClient)),
+                    baseUrl = server.url("/").toString().trimEnd('/'),
+                    linkedDownloader = { linkedUrl ->
+                        delegatedUrl = linkedUrl
+                        MediaResult(
+                            items =
+                                listOf(
+                                    MediaItem(
+                                        type = MediaType.VIDEO,
+                                        filePath = linkedFile.absolutePath,
+                                        size = linkedFile.length(),
+                                        mimeType = "video/mp4",
+                                    ),
+                                ),
+                            title = "reel",
+                            platform = Platform.INSTAGRAM,
+                            url = linkedUrl,
+                        )
+                    },
+                )
+            server.enqueue(ok("""<html>BarcelonaPostPage "edges":[]</html>"""))
+            val embedLink =
+                "https://l.facebook.com/l.php?" +
+                    "u=https%3A%2F%2Fwww.instagram.com%2Freel%2FDgupRFghHBg%2F&amp;h=ABC"
+            server.enqueue(
+                ok(
+                    """<div class="LinkAttachmentOuterContainer"><a href="$embedLink">link</a></div>""",
+                ),
+            )
+
+            val result = delegating.downloadMedia("https://www.threads.com/t/DhYhws2jV1u")
+
+            assertEquals("https://www.instagram.com/reel/DgupRFghHBg/", delegatedUrl)
+            assertEquals(Platform.THREADS, result.platform)
+            assertEquals("https://www.threads.com/t/DhYhws2jV1u", result.url)
+            assertEquals("reel", result.title)
+            assertEquals(1, result.items.size)
         }
 
     @Test

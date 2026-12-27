@@ -113,6 +113,43 @@ func TestParseEmbedPage(t *testing.T) {
 	}
 }
 
+func TestParseEmbedLinkedURL(t *testing.T) {
+	tests := []struct {
+		name string
+		html string
+		want string
+	}{
+		{
+			name: "facebook redirect wrapper",
+			html: `<div class="LinkAttachmentOuterContainer LinkAttachmentOuterContainerWithImage" id="u_0_2_2z"><a target="_blank" href="https://l.facebook.com/l.php?u=https%3A%2F%2Fwww.instagram.com%2Freel%2FDgupRFghHBg%2F&amp;h=ABC">link</a></div>`,
+			want: "https://www.instagram.com/reel/DgupRFghHBg/",
+		},
+		{
+			name: "direct link attachment",
+			html: `<div class="LinkAttachmentOuterContainer"><a href="https://www.instagram.com/reel/DgupRFghHBg/?foo=1&amp;bar=2">link</a></div>`,
+			want: "https://www.instagram.com/reel/DgupRFghHBg/?foo=1&bar=2",
+		},
+		{
+			name: "non-http redirect target",
+			html: `<div class="LinkAttachmentOuterContainer"><a href="https://l.facebook.com/l.php?u=javascript%3Aalert(1)&amp;h=ABC">link</a></div>`,
+			want: "",
+		},
+		{
+			name: "no link attachment",
+			html: `<div class="Embed"><a href="https://www.threads.com/@user">profile</a></div>`,
+			want: "",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := parseEmbedLinkedURL(tt.html); got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestFindMatchingBracket(t *testing.T) {
 	tests := []struct {
 		name    string
