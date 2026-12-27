@@ -18,8 +18,7 @@ internal object InstagramUrl {
         return segments.getOrNull(index + 1)?.takeIf(SHORTCODE::matches)
     }
 
-    fun shareLink(rawUrl: String): HttpUrl? =
-        parse(rawUrl)?.takeIf { it.pathSegments.first() == "share" }
+    fun shareLink(rawUrl: String): HttpUrl? = parse(rawUrl)?.takeIf { it.pathSegments.first() == "share" }
 
     fun parse(rawUrl: String): HttpUrl? =
         rawUrl.toHttpUrlOrNull()?.takeIf { it.host == "instagram.com" || it.host.endsWith(".instagram.com") }
