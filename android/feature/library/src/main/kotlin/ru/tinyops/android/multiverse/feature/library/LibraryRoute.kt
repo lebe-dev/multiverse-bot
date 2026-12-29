@@ -58,17 +58,18 @@ fun LibraryRoute(
     val scope = rememberCoroutineScope()
 
     var viewerRequest by remember { mutableStateOf<ViewerRequest?>(null) }
-    var pendingDelete by remember { mutableStateOf<List<DownloadedMedia>?>(null) }
+    var pendingDelete by remember { mutableStateOf<PendingDelete?>(null) }
 
     fun groupOf(media: DownloadedMedia): List<DownloadedMedia> {
         val groupId = media.groupId ?: return listOf(media)
         return state.items.filter { it.groupId == groupId }.ifEmpty { listOf(media) }
     }
 
-    suspend fun saveToGallery(media: DownloadedMedia) {
+    suspend fun saveToGallery(items: List<DownloadedMedia>) {
+        if (items.isEmpty()) return
         try {
             var allExported = true
-            groupOf(media).forEach { item ->
+            items.forEach { item ->
                 when (actions.saveToGallery(item)) {
                     is ExportResult.Exported -> Unit
                     ExportResult.SourceMissing, is ExportResult.Failed -> allExported = false
@@ -117,9 +118,10 @@ fun LibraryRoute(
         }
     }
 
-    fun share(media: DownloadedMedia) {
+    fun share(items: List<DownloadedMedia>) {
+        if (items.isEmpty()) return
         try {
-            val send = actions.share(groupOf(media), state.includeCaptionOnShare)
+            val send = actions.share(items, state.includeCaptionOnShare)
             context.startActivity(Intent.createChooser(send, context.getString(R.string.library_share_chooser)))
         } catch (error: Exception) {
             errorReporter.reportError("LibraryRoute", "failed to share media", error)
@@ -164,13 +166,26 @@ fun LibraryRoute(
             onLayout = viewModel::setLayout,
             onSeen = ::markSeen,
             onOpen = ::openMedia,
-            onShare = ::share,
-            onSaveToGallery = { media -> scope.launch { saveToGallery(media) } },
+            onShare = { media -> share(groupOf(media)) },
+            onSaveToGallery = { media -> scope.launch { saveToGallery(groupOf(media)) } },
             onTogglePin = { media -> viewModel.togglePinned(groupOf(media)) },
-            onDelete = { media -> pendingDelete = groupOf(media) },
+            onDelete = { media -> pendingDelete = PendingDelete(groupOf(media), isSelection = false) },
             onOpenOriginal = ::openOriginal,
             onCleanExpired = viewModel::cleanExpired,
             onDeleteAllVideos = viewModel::deleteAllVideos,
+            onToggleSelect = { entry -> viewModel.toggleSelection(entry.id) },
+            onSelectAll = viewModel::selectAllVisible,
+            onClearSelection = viewModel::clearSelection,
+            onShareSelected = { share(state.selectedItems) },
+            onSaveSelectedToGallery = {
+                val selected = state.selectedItems
+                if (selected.isNotEmpty()) scope.launch { saveToGallery(selected) }
+            },
+            onTogglePinSelected = { viewModel.togglePinned(state.selectedItems) },
+            onDeleteSelected = {
+                val selected = state.selectedItems
+                if (selected.isNotEmpty()) pendingDelete = PendingDelete(selected, isSelection = true)
+            },
         )
 
     LibraryScreen(
@@ -200,19 +215,26 @@ fun LibraryRoute(
     }
 
     val deleteRequest = pendingDelete
-    if (deleteRequest != null) {
-        val first = deleteRequest.first()
+    if (deleteRequest != null && deleteRequest.items.isNotEmpty()) {
+        val first = deleteRequest.items.first()
         DeleteMediaDialog(
             media = first,
-            count = deleteRequest.size,
+            count = deleteRequest.items.size,
+            isSelection = deleteRequest.isSelection,
             onConfirm = {
-                viewModel.deleteItems(deleteRequest)
+                viewModel.deleteItems(deleteRequest.items)
+                if (deleteRequest.isSelection) viewModel.clearSelection()
                 pendingDelete = null
             },
             onDismiss = { pendingDelete = null },
         )
     }
 }
+
+private data class PendingDelete(
+    val items: List<DownloadedMedia>,
+    val isSelection: Boolean,
+)
 
 private data class ViewerRequest(
     val ids: List<String>,
