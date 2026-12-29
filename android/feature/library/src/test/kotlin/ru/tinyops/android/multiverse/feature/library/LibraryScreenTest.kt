@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -289,6 +290,128 @@ class LibraryScreenTest {
 
         compose.onNodeWithText("Nothing here yet").assertIsDisplayed()
         compose.onNodeWithText("Downloads you keep appear here for 7 days.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `long pressing a card requests selection without marking seen`() {
+        val seen = mutableListOf<String>()
+        val toggled = mutableListOf<String>()
+        setContent(
+            LibraryUiState(items = listOf(testMedia("a")), now = testNow),
+            callbacks =
+                LibraryCallbacks(
+                    onSeen = { seen += it.id },
+                    onToggleSelect = { toggled += it.id },
+                ),
+        )
+
+        compose.onNodeWithText("Item a").performTouchInput { longClick() }
+
+        assertEquals(listOf("item:a"), toggled)
+        assertTrue(seen.isEmpty())
+    }
+
+    @Test
+    fun `selection mode shows bars hides bottom nav chrome and triggers bulk actions`() {
+        val toggled = mutableListOf<String>()
+        var closed = false
+        var selectedAll = false
+        var shared = false
+        var saved = false
+        var toggledPin = false
+        var deleted = false
+        var chromeVisible = true
+        val state =
+            LibraryUiState(
+                items = listOf(testMedia("a"), testMedia("b")),
+                selectedEntryIds = setOf("item:a"),
+                now = testNow,
+            )
+
+        compose.setContent {
+            MaterialTheme {
+                LibraryScreen(
+                    state = state,
+                    header = {},
+                    callbacks =
+                        LibraryCallbacks(
+                            onToggleSelect = { toggled += it.id },
+                            onSelectAll = { selectedAll = true },
+                            onClearSelection = { closed = true },
+                            onShareSelected = { shared = true },
+                            onSaveSelectedToGallery = { saved = true },
+                            onTogglePinSelected = { toggledPin = true },
+                            onDeleteSelected = { deleted = true },
+                        ),
+                    onChromeVisibilityChanged = { chromeVisible = it },
+                )
+            }
+        }
+
+        compose.waitForIdle()
+        assertFalse(chromeVisible)
+        compose.onNodeWithTag("library_selection_top_bar").assertIsDisplayed()
+        compose.onNodeWithTag("library_selection_action_bar").assertIsDisplayed()
+        compose.onNodeWithText("1 selected").assertIsDisplayed()
+        compose.onNodeWithText("Videos").assertIsDisplayed()
+        compose.onAllNodesWithContentDescription("More actions").assertCountEquals(0)
+
+        compose.onNodeWithText("Item b").performClick()
+        assertEquals(listOf("item:b"), toggled)
+
+        compose.onNodeWithContentDescription("Select all").performClick()
+        compose.onNodeWithContentDescription("Close selection").performClick()
+        compose.onNodeWithContentDescription("Share").performClick()
+        compose.onNodeWithContentDescription("Save to Gallery").performClick()
+        compose.onNodeWithContentDescription("Pin").performClick()
+        compose.onNodeWithContentDescription("Delete now").performClick()
+
+        assertTrue(selectedAll)
+        assertTrue(closed)
+        assertTrue(shared)
+        assertTrue(saved)
+        assertTrue(toggledPin)
+        assertTrue(deleted)
+    }
+
+    @Test
+    fun `delete dialog uses bulk wording for multiple selected items`() {
+        var confirmed = false
+        compose.setContent {
+            MaterialTheme {
+                DeleteMediaDialog(
+                    media = testMedia("a"),
+                    count = 3,
+                    isSelection = true,
+                    onConfirm = { confirmed = true },
+                    onDismiss = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Delete 3 items?").assertIsDisplayed()
+        compose.onNodeWithText("Selected items will be removed from your library. This cannot be undone.")
+            .assertIsDisplayed()
+        compose.onNodeWithText("Delete now").performClick()
+
+        assertTrue(confirmed)
+    }
+
+    @Test
+    fun `delete dialog uses single wording for a single selected item`() {
+        compose.setContent {
+            MaterialTheme {
+                DeleteMediaDialog(
+                    media = testMedia("a"),
+                    count = 1,
+                    isSelection = true,
+                    onConfirm = {},
+                    onDismiss = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Delete this item?").assertIsDisplayed()
     }
 
     private fun setContent(

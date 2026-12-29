@@ -230,6 +230,104 @@ class LibraryViewModelTest {
             assertEquals(300_000L, viewModel.uiState.value.resumePlaybackMinDurationMs)
         }
 
+    @Test
+    fun `toggles selection selects all and clears`() =
+        runTest(mainRule.dispatcher) {
+            val store =
+                FakeMediaLibraryStore(
+                    listOf(
+                        testMedia("a"),
+                        testMedia("b"),
+                    ),
+                )
+            val viewModel = viewModel(store)
+            advanceUntilIdle()
+
+            viewModel.toggleSelection("item:a")
+            advanceUntilIdle()
+            assertEquals(setOf("item:a"), viewModel.uiState.value.selectedEntryIds)
+            assertTrue(viewModel.uiState.value.isSelectionMode)
+
+            viewModel.selectAllVisible()
+            advanceUntilIdle()
+            assertEquals(setOf("item:a", "item:b"), viewModel.uiState.value.selectedEntryIds)
+
+            viewModel.selectAllVisible()
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.selectedEntryIds.isEmpty())
+
+            viewModel.toggleSelection("item:b")
+            advanceUntilIdle()
+            viewModel.clearSelection()
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.selectedEntryIds.isEmpty())
+        }
+
+    @Test
+    fun `clears selection on filter switch and prunes deleted items`() =
+        runTest(mainRule.dispatcher) {
+            val store =
+                FakeMediaLibraryStore(
+                    listOf(
+                        testMedia("video", type = MediaType.VIDEO),
+                        testMedia("audio", type = MediaType.AUDIO),
+                    ),
+                )
+            val viewModel = viewModel(store)
+            advanceUntilIdle()
+
+            viewModel.toggleSelection("item:video")
+            advanceUntilIdle()
+            assertEquals(setOf("item:video"), viewModel.uiState.value.selectedEntryIds)
+
+            viewModel.setFilter(LibraryFilter.AUDIO)
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.selectedEntryIds.isEmpty())
+
+            viewModel.toggleSelection("item:audio")
+            advanceUntilIdle()
+            assertEquals(setOf("item:audio"), viewModel.uiState.value.selectedEntryIds)
+
+            viewModel.deleteNow(store.items.getValue("audio"))
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.selectedEntryIds.isEmpty())
+        }
+
+    @Test
+    fun `ignores selection toggle for non-visible entries`() =
+        runTest(mainRule.dispatcher) {
+            val store =
+                FakeMediaLibraryStore(
+                    listOf(
+                        testMedia("video", type = MediaType.VIDEO),
+                        testMedia("audio", type = MediaType.AUDIO),
+                    ),
+                )
+            val viewModel = viewModel(store)
+            viewModel.setFilter(LibraryFilter.VIDEOS)
+            advanceUntilIdle()
+
+            viewModel.toggleSelection("item:audio")
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.selectedEntryIds.isEmpty())
+        }
+
+    @Test
+    fun `ignores pin toggle for an empty selection`() =
+        runTest(mainRule.dispatcher) {
+            val store = FakeMediaLibraryStore(listOf(testMedia("a")))
+            val viewModel = viewModel(store)
+            val events = mutableListOf<LibraryEvent>()
+            val job = launch { viewModel.events.collect { events.add(it) } }
+
+            viewModel.togglePinned(emptyList())
+            advanceUntilIdle()
+
+            assertTrue(events.isEmpty())
+            job.cancel()
+        }
+
     private fun viewModel(
         store: FakeMediaLibraryStore,
         settings: AppSettings = AppSettings(maxCacheBytes = 1_000),

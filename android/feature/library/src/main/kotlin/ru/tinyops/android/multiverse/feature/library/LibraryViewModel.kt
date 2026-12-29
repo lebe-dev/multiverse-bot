@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.tinyops.android.multiverse.core.domain.DownloadedMedia
 import ru.tinyops.android.multiverse.core.domain.ErrorReporter
@@ -33,6 +34,7 @@ class LibraryViewModel
     ) : ViewModel() {
         private val filter = MutableStateFlow(LibraryFilter.ALL)
         private val layout = MutableStateFlow(LibraryLayout.GRID)
+        private val selectedEntryIds = MutableStateFlow<Set<String>>(emptySet())
         private val mutableEvents = MutableSharedFlow<LibraryEvent>(extraBufferCapacity = 8)
 
         val events: SharedFlow<LibraryEvent> = mutableEvents
@@ -43,7 +45,14 @@ class LibraryViewModel
                 settings.settings,
                 filter,
                 layout,
-            ) { items, appSettings, activeFilter, activeLayout ->
+                selectedEntryIds,
+            ) { items, appSettings, activeFilter, activeLayout, selectedIds ->
+                val visibleIds =
+                    groupLibraryItems(items)
+                        .asSequence()
+                        .filter { entry -> entry.items.any { activeFilter.matches(it) } }
+                        .map { it.id }
+                        .toSet()
                 LibraryUiState(
                     items = items,
                     filter = activeFilter,
@@ -55,6 +64,7 @@ class LibraryViewModel
                     resumePlaybackMinDurationMs = appSettings.resumePlaybackMinDurationMs,
                     includeCaptionOnShare = appSettings.includeCaptionOnShare,
                     now = clock.instant(),
+                    selectedEntryIds = selectedIds.intersect(visibleIds),
                 )
             }.stateIn(
                 scope = viewModelScope,
@@ -63,11 +73,34 @@ class LibraryViewModel
             )
 
         fun setFilter(value: LibraryFilter) {
-            filter.value = value
+            if (filter.value != value) {
+                filter.value = value
+                selectedEntryIds.value = emptySet()
+            }
         }
 
         fun setLayout(value: LibraryLayout) {
             layout.value = value
+        }
+
+        fun toggleSelection(entryId: String) {
+            val visible = uiState.value.visibleEntries.map { it.id }.toSet()
+            if (entryId !in visible) return
+            selectedEntryIds.update { current ->
+                val active = current.intersect(visible)
+                if (entryId in active) active - entryId else active + entryId
+            }
+        }
+
+        fun selectAllVisible() {
+            val visible = uiState.value.visibleEntries.map { it.id }.toSet()
+            selectedEntryIds.update { current ->
+                if (visible.isNotEmpty() && current.containsAll(visible)) emptySet() else visible
+            }
+        }
+
+        fun clearSelection() {
+            selectedEntryIds.value = emptySet()
         }
 
         fun markSeen(media: DownloadedMedia) = markSeen(listOf(media))
@@ -88,12 +121,14 @@ class LibraryViewModel
 
         fun togglePinned(media: DownloadedMedia) = togglePinned(listOf(media))
 
-        fun togglePinned(items: List<DownloadedMedia>) =
+        fun togglePinned(items: List<DownloadedMedia>) {
+            if (items.isEmpty()) return
             perform {
                 val pinned = !items.all { it.pinned }
                 items.forEach { retention.setPinned(it.id, pinned) }
                 LibraryEvent.PinChanged(pinned)
             }
+        }
 
         fun deleteNow(media: DownloadedMedia) = deleteItems(listOf(media))
 

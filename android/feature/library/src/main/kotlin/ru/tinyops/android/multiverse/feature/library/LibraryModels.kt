@@ -102,6 +102,7 @@ data class LibraryUiState(
     val resumePlaybackMinDurationMs: Long = AppSettings.DEFAULT_RESUME_PLAYBACK_MIN_DURATION_MS,
     val includeCaptionOnShare: Boolean = true,
     val now: Instant = Instant.EPOCH,
+    val selectedEntryIds: Set<String> = emptySet(),
 ) {
     /** Items matching the active filter. */
     val visibleItems: List<DownloadedMedia>
@@ -114,6 +115,22 @@ data class LibraryUiState(
     val visibleEntries: List<LibraryEntry> by lazy {
         entries.filter { entry -> entry.items.any { filter.matches(it) } }
     }
+
+    val isSelectionMode: Boolean
+        get() = selectedEntries.isNotEmpty()
+
+    val selectedEntries: List<LibraryEntry> by lazy {
+        visibleEntries.filter { it.id in selectedEntryIds }
+    }
+
+    val selectedItems: List<DownloadedMedia>
+        get() = selectedEntries.flatMap { it.items }
+
+    val allVisibleSelected: Boolean
+        get() = visibleEntries.isNotEmpty() && visibleEntries.all { it.id in selectedEntryIds }
+
+    val allSelectedPinned: Boolean
+        get() = selectedEntries.isNotEmpty() && selectedEntries.all { it.pinned }
 
     val isEmpty: Boolean
         get() = items.isEmpty()

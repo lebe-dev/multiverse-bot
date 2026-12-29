@@ -118,4 +118,43 @@ class LibraryModelsTest {
         assertEquals(2, state.visibleEntries.single().count)
         assertEquals(listOf("photo", "video"), state.visibleItems.map { it.id })
     }
+
+    @Test
+    fun `selection derived properties reflect selected visible entries`() {
+        val state =
+            LibraryUiState(
+                items =
+                    listOf(
+                        testMedia("a", groupId = "job-1", pinned = true),
+                        testMedia("b", groupId = "job-1", pinned = true),
+                        testMedia("c", pinned = false),
+                    ),
+                selectedEntryIds = setOf("group:job-1"),
+            )
+
+        assertTrue(state.isSelectionMode)
+        assertEquals(listOf("group:job-1"), state.selectedEntries.map { it.id })
+        assertEquals(listOf("a", "b"), state.selectedItems.map { it.id })
+        assertFalse(state.allVisibleSelected)
+        assertTrue(state.allSelectedPinned)
+
+        val allSelected = state.copy(selectedEntryIds = setOf("group:job-1", "item:c"))
+        assertTrue(allSelected.allVisibleSelected)
+        assertFalse(allSelected.allSelectedPinned)
+    }
+
+    @Test
+    fun `empty selection is not in selection mode`() {
+        val state = LibraryUiState(items = listOf(testMedia("a")))
+
+        assertFalse(state.isSelectionMode)
+        assertTrue(state.selectedEntries.isEmpty())
+        assertTrue(state.selectedItems.isEmpty())
+        assertFalse(state.allVisibleSelected)
+        assertFalse(state.allSelectedPinned)
+
+        val nonVisibleSelection = state.copy(selectedEntryIds = setOf("item:missing"))
+        assertFalse(nonVisibleSelection.isSelectionMode)
+        assertTrue(nonVisibleSelection.selectedEntries.isEmpty())
+    }
 }

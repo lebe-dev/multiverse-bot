@@ -14,6 +14,8 @@ In dark mode, the Download screen draws up to three ships behind the controls us
 
 ## Android library and download history
 
+The library supports multi-selection for all card entries (videos, animations, audio, photos, and albums) via long-press. Selection mode replaces the top controls with a count and select-all bar, hides the bottom navigation dock, and shows a bulk action bar for sharing, saving to Gallery, pinning/unpinning, and deleting with confirmation. Switching filters clears the selection, and confirmed deletion clears it after removing the selected items.
+
 The Library storage sheet offers a destructive "Delete all videos" action. A confirmation states that the operation cannot be undone; confirming removes every video from the library, including pinned ones, along with its files. The Download screen keeps the last ten completed jobs in a "Downloaded" section, and its "Clear" action asks for confirmation before removing those history entries. Downloaded files stay in the library.
 
 ## Android media viewer

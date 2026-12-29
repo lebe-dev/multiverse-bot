@@ -45,6 +45,13 @@
     <string name="library_delete_body">%1$s will be removed from your library. This cannot be undone.</string>
     <string name="library_delete_album_title">Delete this album?</string>
     <string name="library_delete_album_body">All %1$d items from this download will be removed from your library. This cannot be undone.</string>
+    <string name="library_delete_selected_title">Delete %1$d items?</string>
+    <string name="library_delete_selected_body">Selected items will be removed from your library. This cannot be undone.</string>
+    <string name="library_selection_count">%1$d selected</string>
+    <string name="library_selection_close">Close selection</string>
+    <string name="library_selection_select_all">Select all</string>
+    <string name="library_selection_deselect_all">Deselect all</string>
+    <string name="library_selection_selected">Selected</string>
     <string name="library_delete_all_videos">Delete all videos</string>
     <string name="library_delete_all_videos_title">Delete all videos?</string>
     <string name="library_delete_all_videos_body">All videos, including pinned ones, will be removed from your library. This cannot be undone.</string>

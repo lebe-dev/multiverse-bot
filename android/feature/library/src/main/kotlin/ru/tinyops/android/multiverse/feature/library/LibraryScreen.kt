@@ -1,5 +1,6 @@
 package ru.tinyops.android.multiverse.feature.library
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.updateTransition
@@ -11,6 +12,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -41,7 +44,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.ViewList
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Deselect
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Image
@@ -49,6 +55,8 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -118,6 +126,13 @@ data class LibraryCallbacks(
     val onOpenOriginal: (DownloadedMedia) -> Unit = {},
     val onCleanExpired: () -> Unit = {},
     val onDeleteAllVideos: () -> Unit = {},
+    val onToggleSelect: (LibraryEntry) -> Unit = {},
+    val onSelectAll: () -> Unit = {},
+    val onClearSelection: () -> Unit = {},
+    val onShareSelected: () -> Unit = {},
+    val onSaveSelectedToGallery: () -> Unit = {},
+    val onTogglePinSelected: () -> Unit = {},
+    val onDeleteSelected: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -145,9 +160,11 @@ fun LibraryScreen(
             listState = listState,
             gridState = gridState,
         )
-    val chromeVisible = !chromeState.collapsed
-    val chromeTransition = updateTransition(chromeVisible, label = "library_chrome")
+    val chromeVisible = !chromeState.collapsed && !state.isSelectionMode
+    val topBarVisible = !chromeState.collapsed || state.isSelectionMode
+    val chromeTransition = updateTransition(topBarVisible, label = "library_chrome")
     LaunchedEffect(chromeVisible) { onChromeVisibilityChanged(chromeVisible) }
+    BackHandler(enabled = state.isSelectionMode) { callbacks.onClearSelection() }
 
     Scaffold(
         modifier = modifier.fillMaxSize().statusBarsPadding(),
@@ -160,27 +177,47 @@ fun LibraryScreen(
                     enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
                     exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
                 ) {
-                    Column(Modifier.fillMaxWidth()) {
-                        header()
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 18.dp, end = 6.dp, top = 8.dp, bottom = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                StoragePillButton(
-                                    state = state,
-                                    onClick = { storageSheetOpen = true },
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                LayoutToggle(layout = state.layout, onLayout = callbacks.onLayout)
+                    if (state.isSelectionMode) {
+                        SelectionTopBar(
+                            count = state.selectedEntries.size,
+                            allSelected = state.allVisibleSelected,
+                            onSelectAll = callbacks.onSelectAll,
+                            onClose = callbacks.onClearSelection,
+                        )
+                    } else {
+                        Column(Modifier.fillMaxWidth()) {
+                            header()
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 18.dp, end = 6.dp, top = 8.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    StoragePillButton(
+                                        state = state,
+                                        onClick = { storageSheetOpen = true },
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    LayoutToggle(layout = state.layout, onLayout = callbacks.onLayout)
+                                }
                             }
                         }
                     }
                 }
+            }
+        },
+        bottomBar = {
+            if (state.isSelectionMode) {
+                SelectionActionBar(
+                    allPinned = state.allSelectedPinned,
+                    onShare = callbacks.onShareSelected,
+                    onSaveToGallery = callbacks.onSaveSelectedToGallery,
+                    onTogglePin = callbacks.onTogglePinSelected,
+                    onDelete = callbacks.onDeleteSelected,
+                )
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -524,6 +561,8 @@ private fun LibraryGrid(
             LibraryGridCard(
                 entry = entry,
                 now = state.now,
+                isSelectionMode = state.isSelectionMode,
+                selected = entry.id in state.selectedEntryIds,
                 onOpen = {
                     callbacks.onSeen(entry.primary)
                     callbacks.onOpen(entry.primary)
@@ -532,6 +571,7 @@ private fun LibraryGrid(
                     callbacks.onSeen(entry.primary)
                     onMore(entry)
                 },
+                onToggleSelect = { callbacks.onToggleSelect(entry) },
             )
         }
     }
@@ -554,6 +594,8 @@ private fun LibraryList(
             LibraryListCard(
                 entry = entry,
                 now = state.now,
+                isSelectionMode = state.isSelectionMode,
+                selected = entry.id in state.selectedEntryIds,
                 onOpen = {
                     callbacks.onSeen(entry.primary)
                     callbacks.onOpen(entry.primary)
@@ -562,6 +604,7 @@ private fun LibraryList(
                     callbacks.onSeen(entry.primary)
                     onMore(entry)
                 },
+                onToggleSelect = { callbacks.onToggleSelect(entry) },
             )
         }
     }
@@ -573,18 +616,36 @@ internal fun LibraryGridCard(
     now: Instant,
     onOpen: () -> Unit,
     onMore: () -> Unit,
+    isSelectionMode: Boolean = false,
+    selected: Boolean = false,
+    onToggleSelect: () -> Unit = {},
 ) {
     val media = entry.primary
+    val containerColor =
+        if (selected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f)
+        }
+    val border =
+        if (selected) {
+            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+        }
     Surface(
         shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f),
+        color = containerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+        border = border,
         modifier =
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
-                .clickable(onClick = onOpen),
+                .combinedClickable(
+                    onClick = if (isSelectionMode) onToggleSelect else onOpen,
+                    onLongClick = onToggleSelect,
+                ),
     ) {
         Column {
             Box {
@@ -632,13 +693,21 @@ internal fun LibraryGridCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    IconButton(onClick = onMore, modifier = Modifier.size(28.dp)) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreHoriz,
-                            contentDescription = stringResource(R.string.library_action_more),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
+                    if (isSelectionMode) {
+                        SelectionIndicatorButton(
+                            selected = selected,
+                            onClick = onToggleSelect,
+                            modifier = Modifier.size(28.dp),
                         )
+                    } else {
+                        IconButton(onClick = onMore, modifier = Modifier.size(28.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreHoriz,
+                                contentDescription = stringResource(R.string.library_action_more),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
                 Row(
@@ -667,18 +736,36 @@ internal fun LibraryListCard(
     now: Instant,
     onOpen: () -> Unit,
     onMore: () -> Unit,
+    isSelectionMode: Boolean = false,
+    selected: Boolean = false,
+    onToggleSelect: () -> Unit = {},
 ) {
     val media = entry.primary
+    val containerColor =
+        if (selected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f)
+        }
+    val border =
+        if (selected) {
+            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+        }
     Surface(
         shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f),
+        color = containerColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+        border = border,
         modifier =
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
-                .clickable(onClick = onOpen),
+                .combinedClickable(
+                    onClick = if (isSelectionMode) onToggleSelect else onOpen,
+                    onLongClick = onToggleSelect,
+                ),
     ) {
         Row(
             modifier = Modifier.padding(8.dp),
@@ -743,14 +830,136 @@ internal fun LibraryListCard(
                     TtlBadgeText(media = media, now = now)
                 }
             }
-            IconButton(onClick = onMore) {
-                Icon(
-                    imageVector = Icons.Rounded.MoreHoriz,
-                    contentDescription = stringResource(R.string.library_action_more),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            if (isSelectionMode) {
+                SelectionIndicatorButton(selected = selected, onClick = onToggleSelect)
+            } else {
+                IconButton(onClick = onMore) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreHoriz,
+                        contentDescription = stringResource(R.string.library_action_more),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun SelectionIndicatorButton(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(onClick = onClick, modifier = modifier) {
+        Icon(
+            imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+            contentDescription = if (selected) stringResource(R.string.library_selection_selected) else null,
+            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+private fun SelectionTopBar(
+    count: Int,
+    allSelected: Boolean,
+    onSelectAll: () -> Unit,
+    onClose: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp)
+                .testTag("library_selection_top_bar"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onClose) {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = stringResource(R.string.library_selection_close),
+            )
+        }
+        Text(
+            text = stringResource(R.string.library_selection_count, count),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+        )
+        IconButton(onClick = onSelectAll) {
+            val selectAllRes =
+                if (allSelected) R.string.library_selection_deselect_all else R.string.library_selection_select_all
+            Icon(
+                imageVector = if (allSelected) Icons.Rounded.Deselect else Icons.Rounded.SelectAll,
+                contentDescription = stringResource(selectAllRes),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SelectionActionBar(
+    allPinned: Boolean,
+    onShare: () -> Unit,
+    onSaveToGallery: () -> Unit,
+    onTogglePin: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        tonalElevation = 3.dp,
+        modifier = Modifier.fillMaxWidth().testTag("library_selection_action_bar"),
+    ) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SelectionActionButton(
+                icon = Icons.Rounded.Share,
+                label = stringResource(R.string.library_action_share),
+                onClick = onShare,
+            )
+            SelectionActionButton(
+                icon = Icons.Rounded.Download,
+                label = stringResource(R.string.library_action_save_gallery),
+                onClick = onSaveToGallery,
+            )
+            SelectionActionButton(
+                icon = Icons.Rounded.PushPin,
+                label = stringResource(if (allPinned) R.string.library_action_unpin else R.string.library_action_pin),
+                onClick = onTogglePin,
+            )
+            SelectionActionButton(
+                icon = Icons.Rounded.Delete,
+                label = stringResource(R.string.library_action_delete),
+                tint = MaterialTheme.colorScheme.error,
+                onClick = onDelete,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SelectionActionButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    IconButton(onClick = onClick) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = tint,
+        )
     }
 }
 
@@ -969,30 +1178,30 @@ internal fun DeleteAllVideosDialog(
 internal fun DeleteMediaDialog(
     media: DownloadedMedia,
     count: Int = 1,
+    isSelection: Boolean = false,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val title =
+        when {
+            isSelection && count > 1 -> stringResource(R.string.library_delete_selected_title, count)
+            count > 1 -> stringResource(R.string.library_delete_album_title)
+            else -> stringResource(R.string.library_delete_title)
+        }
+    val body =
+        when {
+            isSelection && count > 1 -> stringResource(R.string.library_delete_selected_body)
+            count > 1 -> stringResource(R.string.library_delete_album_body, count)
+            else ->
+                stringResource(
+                    R.string.library_delete_body,
+                    media.title.ifBlank { displayLink(media.sourceUrl) },
+                )
+        }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                stringResource(
-                    if (count > 1) R.string.library_delete_album_title else R.string.library_delete_title,
-                ),
-            )
-        },
-        text = {
-            Text(
-                if (count > 1) {
-                    stringResource(R.string.library_delete_album_body, count)
-                } else {
-                    stringResource(
-                        R.string.library_delete_body,
-                        media.title.ifBlank { displayLink(media.sourceUrl) },
-                    )
-                },
-            )
-        },
+        title = { Text(title) },
+        text = { Text(body) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(stringResource(R.string.library_action_delete))
